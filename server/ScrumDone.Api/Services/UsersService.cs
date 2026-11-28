@@ -67,7 +67,6 @@ namespace ScrumDone.Api.Services
             }
 
             if (dto.SetProperties.Contains(nameof(dto.Name))) user.Name = dto.Name;
-            if (dto.SetProperties.Contains(nameof(dto.ProfilePictureUrl))) user.ProfilePictureUrl = dto.ProfilePictureUrl;
 
             await _context.SaveChangesAsync();
             var userDto = user.ToSummaryDto();
@@ -97,12 +96,17 @@ namespace ScrumDone.Api.Services
 
             var roleIds = dto.RolesIds.Distinct().ToList();
 
-            var rolesNames = await _roleManager.Roles
+            var rolesAddNames = await _roleManager.Roles
                 .Where(r => roleIds.Contains(r.Id))
                 .Select(r => r.Name!)
                 .ToListAsync();
 
-            if (rolesNames.Count != roleIds.Count)
+            var rolesRemoveNames = await _roleManager.Roles
+                .Where(r => !roleIds.Contains(r.Id))
+                .Select(r => r.Name!)
+                .ToListAsync();
+
+            if (rolesAddNames.Count != roleIds.Count)
                 throw new BadRequestException("One or more roles were not found.");
 
             var user = await _userManager.FindByIdAsync(id.ToString());
@@ -111,25 +115,26 @@ namespace ScrumDone.Api.Services
                 throw new NotFoundException(nameof(User), id);
             }
 
-            var existingRoles = await _userManager.GetRolesAsync(user);
-            var rolesToModify = rolesNames.ToList();
-
-            if (rolesToModify.Count == 0)
+            if (rolesAddNames.Count == 0)
                 return;
 
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
-            foreach (var role in rolesToModify)
+            foreach (var role in rolesAddNames)
             {
-                if (await _userManager.IsInRoleAsync(user, role))
+                if (!await _userManager.IsInRoleAsync(user, role))
                 {
-                    var result = await _userManager.RemoveFromRoleAsync(user, role);    
+                    var result = await _userManager.AddToRoleAsync(user, role);
                     if (!result.Succeeded)
                         throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
                 }
-                else
+            }
+
+            foreach (var role in rolesRemoveNames)
+            {
+                if (await _userManager.IsInRoleAsync(user, role))
                 {
-                    var result = await _userManager.AddToRoleAsync(user, role);
+                    var result = await _userManager.RemoveFromRoleAsync(user, role);
                     if (!result.Succeeded)
                         throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
                 }

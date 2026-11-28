@@ -268,7 +268,7 @@ public class UsersEndpointTests
     }
 
     [Fact]
-    public async Task EditCurrentUser_UpdateNameOnly_UpdatesNameAndPreservesOtherFields()
+    public async Task EditCurrentUser_UpdateName_UpdatesNameAndPreservesOtherFields()
     {
         using var app = new ScrumDoneApiFactory();
         var user = await SeedUser(app, userName: "bob", name: "Original Bob");
@@ -287,61 +287,6 @@ public class UsersEndpointTests
         var dbUser = await userManager.FindByIdAsync(user.Id.ToString());
         Assert.NotNull(dbUser);
         Assert.Equal("Updated Bob", dbUser!.Name);
-    }
-
-    [Fact]
-    public async Task EditCurrentUser_UpdateProfilePictureUrlOnly_UpdatesUrlAndLeavesNameUntouched()
-    {
-        using var app = new ScrumDoneApiFactory();
-        var user = await SeedUser(app, userName: "charlie", name: "Charlie Chaplin");
-        using var client = await CreateAuthenticatedClient(app, "charlie");
-
-        var payload = new StringContent(
-            "{\"ProfilePictureUrl\":\"https://example.com/avatar.png\"}",
-            Encoding.UTF8,
-            "application/json");
-
-        var response = await client.PatchAsync("/api/users/current", payload);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        var updated = await TestResponse.ReadJsonAsync<UserSummaryDto>(response);
-        Assert.Equal("Charlie Chaplin", updated.Name);
-
-        using var scope = app.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        var dbUser = await userManager.FindByIdAsync(user.Id.ToString());
-        Assert.NotNull(dbUser);
-        Assert.Equal("https://example.com/avatar.png", dbUser!.ProfilePictureUrl);
-    }
-
-    [Fact]
-    public async Task EditCurrentUser_ExplicitNullProfilePictureUrl_ClearsField()
-    {
-        using var app = new ScrumDoneApiFactory();
-        var user = await SeedUser(app, userName: "david", name: "David");
-
-        await app.SeedDatabaseAsync(async db =>
-        {
-            var u = await db.Users.FindAsync(user.Id);
-            if (u != null)
-            {
-                u.ProfilePictureUrl = "https://example.com/old-avatar.png";
-            }
-        });
-
-        using var client = await CreateAuthenticatedClient(app, "david");
-
-        var payload = new StringContent("{\"ProfilePictureUrl\":null}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync("/api/users/current", payload);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        using var scope = app.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        var dbUser = await userManager.FindByIdAsync(user.Id.ToString());
-        Assert.NotNull(dbUser);
-        Assert.Null(dbUser!.ProfilePictureUrl);
     }
 
     [Fact]
@@ -420,7 +365,7 @@ public class UsersEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
-    // PATCH /api/users/remove/{id}
+    // PATCH /api/users/block/{id} & /api/users/remove/{id}
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -504,10 +449,10 @@ public class UsersEndpointTests
     }
 
     [Fact]
-    public async Task PutRoles_TogglesRoles_AddsMissingAndRemovesExisting()
+    public async Task PutRoles_ReplacesRoles_AssignsProvidedAndRemovesUnlisted()
     {
         using var app = new ScrumDoneApiFactory();
-        var targetUser = await SeedUser(app, userName: "toggleuser", email: "toggle@example.com");
+        var targetUser = await SeedUser(app, userName: "replaceuser", email: "replace@example.com");
         Guid roleToKeepId = Guid.Empty;
         Guid roleToRemoveId = Guid.Empty;
         Guid roleToAddId = Guid.Empty;
@@ -521,6 +466,7 @@ public class UsersEndpointTests
         });
 
         string keepRoleName = "";
+        string removeRoleName = "";
         string addRoleName = "";
 
         // Stan początkowy: użytkownik ma roleToKeep oraz roleToRemove
@@ -535,18 +481,18 @@ public class UsersEndpointTests
             var roleAdd = await db.Roles.FindAsync(roleToAddId);
 
             keepRoleName = roleKeep!.Name!;
+            removeRoleName = roleRemove!.Name!;
             addRoleName = roleAdd!.Name!;
 
-            await userManager.AddToRolesAsync(dbUser!, new[] { keepRoleName, roleRemove!.Name! });
+            await userManager.AddToRolesAsync(dbUser!, new[] { keepRoleName, removeRoleName });
         }
 
         using var client = app.CreateClient();
 
-        // Wysyłamy roleToRemove (już ma -> zostanie usunięta) oraz roleToAdd (nie ma -> zostanie dodana)
-        // roleToKeep nie wysyłamy -> powinna pozostać nietknięta
+        // Wysyłamy docelowy zestaw ról: roleToKeep oraz roleToAdd (pomijamy roleToRemove -> ma zostać usunięta)
         var dto = new UserAddRolesDto
         {
-            RolesIds = new List<Guid> { roleToRemoveId, roleToAddId }
+            RolesIds = new List<Guid> { roleToKeepId, roleToAddId }
         };
 
         var response = await client.PutAsJsonAsync($"/api/users/{targetUser.Id}/roles", dto);
@@ -563,7 +509,29 @@ public class UsersEndpointTests
             Assert.Equal(2, currentRoles.Count);
             Assert.Contains(keepRoleName, currentRoles);
             Assert.Contains(addRoleName, currentRoles);
+            Assert.DoesNotContain(removeRoleName, currentRoles);
         }
+    }
+
+    [Fact]
+    public async Task PutRoles_EmptyList_ReturnsBadRequestProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "emptyrolesuser", email: "emptyroles@example.com");
+        using var client = app.CreateClient();
+
+        var dto = new UserAddRolesDto
+        {
+            RolesIds = new List<Guid>()
+        };
+
+        var response = await client.PutAsJsonAsync($"/api/users/{targetUser.Id}/roles", dto);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await TestResponse.ReadJsonAsync<ValidationProblemDetails>(response);
+        Assert.Equal(400, problem.Status);
+        Assert.True(TestResponse.HasValidationError(problem, "RolesIds"));
     }
 
     [Fact]

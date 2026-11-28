@@ -32,11 +32,6 @@ namespace ScrumDone.Api.DTOs.Users
             get => field;
             set { field = value; _setProperties.Add(nameof(Name)); }
         }
-        public string? ProfilePictureUrl
-        {
-            get => field;
-            set { field = value; _setProperties.Add(nameof(ProfilePictureUrl)); }
-        }
     }
 
     public class UserQueryDto
