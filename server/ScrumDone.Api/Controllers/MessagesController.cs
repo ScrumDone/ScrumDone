@@ -22,7 +22,7 @@ namespace ScrumDone.Api.Controllers
             _messagesService = messagesService;
         }
 
-        [HttpGet("assignment/{id}/[controller]")]
+        [HttpGet("assignments/{id}/[controller]")]
         [ProducesResponseType(typeof(PagedResultDto<MessageDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetMessages(
@@ -34,7 +34,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _messagesService.GetMessagesForAssignmentAsync(id, query));
         }
 
-        [HttpPost("assignment/{id}/[controller]")]
+        [HttpPost("assignments/{id}/[controller]")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -92,7 +92,7 @@ public class MessagesEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
-    // GET /api/messages/{id} (Messages for assignment)
+    // GET /api/assignments/{assignmentId}/messages
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -109,7 +109,7 @@ public class MessagesEndpointTests
 
         using var client = app.CreateClient();
 
-        var response = await client.GetAsync($"/api/messages/{assignmentId}?page=1&limit=20");
+        var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages?page=1&limit=20");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -131,7 +131,7 @@ public class MessagesEndpointTests
 
         using var client = app.CreateClient();
 
-        var response = await client.GetAsync($"/api/messages/{assignmentId}");
+        var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -143,7 +143,7 @@ public class MessagesEndpointTests
         using var client = app.CreateClient();
         var assignmentId = Guid.NewGuid();
 
-        var response = await client.GetAsync($"/api/messages/{assignmentId}?page=0&limit=50");
+        var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages?page=0&limit=50");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -161,7 +161,7 @@ public class MessagesEndpointTests
         using var client = app.CreateClient();
         var assignmentId = Guid.NewGuid();
 
-        var response = await client.GetAsync($"/api/messages/{assignmentId}?page=1&limit={invalidLimit}");
+        var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages?page=1&limit={invalidLimit}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -171,7 +171,7 @@ public class MessagesEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
-    // POST /api/messages/{id} (Create message for assignment)
+    // POST /api/assignments/{assignmentId}/messages
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -186,7 +186,7 @@ public class MessagesEndpointTests
             Text = "Unauthorized attempt"
         };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{assignmentId}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -212,7 +212,7 @@ public class MessagesEndpointTests
             ParentMessageId = null
         };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{assignmentId}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
@@ -256,7 +256,7 @@ public class MessagesEndpointTests
             ParentMessageId = parentMessageId
         };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{assignmentId}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
@@ -282,7 +282,7 @@ public class MessagesEndpointTests
 
         var request = new MessageCreateDto { Text = "" };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{assignmentId}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -308,7 +308,7 @@ public class MessagesEndpointTests
 
         var request = new MessageCreateDto { Text = new string('A', 1001) };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{assignmentId}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -334,7 +334,7 @@ public class MessagesEndpointTests
 
         var request = new MessageCreateDto { Text = new string('A', 1000) };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{assignmentId}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
@@ -348,13 +348,13 @@ public class MessagesEndpointTests
 
         var request = new MessageCreateDto { Text = "Message for missing assignment" };
 
-        var response = await client.PostAsJsonAsync($"/api/messages/{Guid.NewGuid()}", request);
+        var response = await client.PostAsJsonAsync($"/api/assignments/{Guid.NewGuid()}/messages", request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     // ─────────────────────────────────────────────────────────
-    // PATCH /api/messages/{id} (Update message)
+    // PATCH /api/messages/{id}
     // ─────────────────────────────────────────────────────────
 
     [Fact]

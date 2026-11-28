@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using ScrumDone.Api.DTOs.Messages;
 
-namespace ScrumDone.Api.Validators.Companies
+namespace ScrumDone.Api.Validators.Messages
 {
     public sealed class MessageQueryDtoValidator : AbstractValidator<MessagesQueryDto>
     {

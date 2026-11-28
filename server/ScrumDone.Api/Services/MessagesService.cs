@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualBasic;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
@@ -19,31 +20,43 @@ namespace ScrumDone.Api.Services
         public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query)
         {
             var messagesFromDb = await _context.Messages
+                .AsNoTracking()
                 .Where(n => n.AssignmentId == id)
                 .OrderBy(n => n.CreatedAt)
                 .Include(n => n.Author)
                 .ToListAsync();
-            
-            var flatSorted = new List<MessageDto>();
-            var rootMessages = messagesFromDb.Where(m => m.ParentMessageId == null).Reverse();
 
-            Flatten(rootMessages, flatSorted);
+            var childrenLookup = messagesFromDb
+                .Where(m => m.ParentMessageId != null)
+                .ToLookup(m => m.ParentMessageId!.Value);
+
+            var flatSorted = new List<MessageDto>();
+            var rootMessages = messagesFromDb
+                .Where(m => m.ParentMessageId == null)
+                .Reverse();
+
+            Flatten(rootMessages, childrenLookup, flatSorted);
 
             var total = flatSorted.Count;
-            var messages = flatSorted.Skip((query.Page - 1) * query.Limit).Take(query.Limit).ToList();
+            var messages = flatSorted
+                .Skip((query.Page - 1) * query.Limit)
+                .Take(query.Limit)
+                .ToList();
 
             var  messagesPaginated = new PagedResultDto<MessageDto>(messages, query.Page, query.Limit, total);
             return messagesPaginated;
         }
 
-        private void Flatten(IEnumerable<Message> messages, List<MessageDto> flatSorted)
+        private void Flatten(IEnumerable<Message> messages, ILookup<Guid, Message> lookup, List<MessageDto> flatSorted)
         {
             foreach (var message in messages)
             {
                 flatSorted.Add(message.ToDto());
-                if (message.Responses.Count > 0)
+
+                var responses = lookup[message.Id];
+                if (responses.Any())
                 {
-                    Flatten(message.Responses, flatSorted);                    
+                    Flatten(responses, lookup, flatSorted);                    
                 }
             }
         }
