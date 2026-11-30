@@ -481,27 +481,30 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
         ))}
       </div>
 
-      <ProjectEditModal
-        isOpen={isEditModalOpen}
-        projectId={projectId}
-        draft={draft}
-        members={teamMembers}
-        isActive={projectData?.isActive ?? true}
-        onClose={closeEditModal}
-        onSave={saveProjectChanges}
-        onChangeClient={handleChangeClient}
-        onArchive={handleArchiveProject}
-        onDelete={handleDeleteProject}
-        onDraftChange={setDraft}
-        onToggleMember={toggleMember}
-        methodology={viewMode}
-        onMethodologyChange={requestViewModeChange}
-        isMethodologySaving={isSavingProject && isChangingMethodology}
-        isSaving={isSaving && !isChangingMethodology}
-        isArchiving={isArchiving}
-        isDeleting={isDeleting}
-        errorMessage={errorMessage}
-      />
+      {/* Gdy nad edycją projektu otwarta jest zmiana klienta lub metodyki, edycja jest ukryta (nie zamknięta) - widać tylko jeden popup */}
+      <div hidden={isChangeClientModalOpen || pendingMethodology !== null}>
+        <ProjectEditModal
+          isOpen={isEditModalOpen}
+          projectId={projectId}
+          draft={draft}
+          members={teamMembers}
+          isActive={projectData?.isActive ?? true}
+          onClose={closeEditModal}
+          onSave={saveProjectChanges}
+          onChangeClient={handleChangeClient}
+          onArchive={handleArchiveProject}
+          onDelete={handleDeleteProject}
+          onDraftChange={setDraft}
+          onToggleMember={toggleMember}
+          methodology={viewMode}
+          onMethodologyChange={requestViewModeChange}
+          isMethodologySaving={isSavingProject && isChangingMethodology}
+          isSaving={isSaving && !isChangingMethodology}
+          isArchiving={isArchiving}
+          isDeleting={isDeleting}
+          errorMessage={errorMessage}
+        />
+      </div>
 
       <ProjectMethodologyChangeDialog
         isOpen={pendingMethodology !== null}

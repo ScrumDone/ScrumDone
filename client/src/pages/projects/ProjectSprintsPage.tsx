@@ -1341,23 +1341,26 @@ const ProjectSprintsPage: React.FC = () => {
         errorMessage={createSprintErrorMessage}
       />
 
-      <SprintEditModal
-        isOpen={isSprintEditOpen}
-        draft={sprintDraft}
-        onClose={closeSprintEditModal}
-        onSave={handleSprintDraftSave}
-        onDraftChange={(nextDraft) => {
-          resetUpdateSprint();
-          setSprintModalMessage(null);
-          setSprintDraft(nextDraft);
-        }}
-        onStartNextSprint={handleStartNextSprint}
-        onExtendSprint={() => adjustEditingSprintEndDate(7)}
-        onShortenSprint={() => adjustEditingSprintEndDate(-7)}
-        onDeleteSprint={handleDeleteSprint}
-        isSaving={isSavingSprint}
-        errorMessage={sprintModalErrorMessage}
-      />
+      {/* Gdy nad edycją sprintu otwarte jest zakończenie sprintu, edycja jest ukryta (nie zamknięta) - widać tylko jeden popup */}
+      <div hidden={closeSprintTarget !== null}>
+        <SprintEditModal
+          isOpen={isSprintEditOpen}
+          draft={sprintDraft}
+          onClose={closeSprintEditModal}
+          onSave={handleSprintDraftSave}
+          onDraftChange={(nextDraft) => {
+            resetUpdateSprint();
+            setSprintModalMessage(null);
+            setSprintDraft(nextDraft);
+          }}
+          onStartNextSprint={handleStartNextSprint}
+          onExtendSprint={() => adjustEditingSprintEndDate(7)}
+          onShortenSprint={() => adjustEditingSprintEndDate(-7)}
+          onDeleteSprint={handleDeleteSprint}
+          isSaving={isSavingSprint}
+          errorMessage={sprintModalErrorMessage}
+        />
+      </div>
 
       <CloseAndStartSprintDialog
         isOpen={closeSprintTarget !== null}
