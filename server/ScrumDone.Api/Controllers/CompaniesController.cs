@@ -102,10 +102,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyNotesAsync(id, query));
         }
         
-
-        // Autorem notatki jest zalogowany użytkownik, więc bez sesji nie da się jej utworzyć
         [HttpPost("{id}/notes")]
-        [Authorize]
         [ProducesResponseType(typeof(CompanyNoteDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -220,9 +217,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyLogsAsync(id, query));
         }
 
-        // Autorem wpisu historii współpracy jest zalogowany użytkownik
         [HttpPost("{id}/logs")]
-        [Authorize]
         [ProducesResponseType(typeof(CooperationLogDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

@@ -141,7 +141,6 @@ namespace ScrumDone.Api.Services
                 throw new NotFoundException(nameof(Company), id);
             }
 
-            // Autor to zalogowany użytkownik (Id z sesji przekazuje kontroler)
             var currentUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == authorId)
                 ?? throw new NotFoundException(nameof(User), authorId);
 
@@ -317,7 +316,6 @@ namespace ScrumDone.Api.Services
                 throw new NotFoundException(nameof(Company), id);
             }
 
-            // Autor to zalogowany użytkownik (Id z sesji przekazuje kontroler)
             var currentUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == authorId)
                 ?? throw new NotFoundException(nameof(User), authorId);
 
