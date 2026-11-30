@@ -23,6 +23,7 @@ import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import Avatar from '../../components/common/Avatar';
+import ScrollableTaskList from '../../components/common/ScrollableTaskList';
 import CalendarPeopleFilter from '../../components/common/PeopleFilter';
 import SprintEditModal, { type SprintEditDraft } from '../../components/sprints/SprintEditModal';
 import SprintCreateModal from '../../components/sprints/SprintCreateModal';
@@ -1218,7 +1219,7 @@ const ProjectSprintsPage: React.FC = () => {
                     </p>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <ScrollableTaskList visibleCount={5} className="flex flex-col gap-2">
                     {backlogTasks.map((task, index) => (
                       <React.Fragment key={task.id}>
                         {backlogGhost?.index === index ? backlogGhostCard : null}
@@ -1226,7 +1227,7 @@ const ProjectSprintsPage: React.FC = () => {
                       </React.Fragment>
                     ))}
                     {backlogGhost?.index === backlogTasks.length ? backlogGhostCard : null}
-                  </div>
+                  </ScrollableTaskList>
                 )}
               </BacklogDropZone>
               
