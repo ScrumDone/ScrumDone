@@ -1248,17 +1248,20 @@ const CompanyDetailsPage: React.FC = () => {
         </div>
       </main>
 
-      <CompanyEditModal
-        isOpen={isEditModalOpen}
-        draft={draft}
-        onClose={closeEditModal}
-        onSave={saveCompanyChanges}
-        onDelete={handleDeleteCompany}
-        onDraftChange={setDraft}
-        onAddEvent={openEventCreateModal}
-        isSaving={isSavingCompany}
-        errorMessage={isUpdateCompanyError ? updateCompanyError?.message : null}
-      />
+      {/* Gdy nad edycją firmy otwarte jest okno wydarzenia, edycja jest ukryta (nie zamknięta) - widać tylko jeden popup */}
+      <div hidden={eventModalMode !== null}>
+        <CompanyEditModal
+          isOpen={isEditModalOpen}
+          draft={draft}
+          onClose={closeEditModal}
+          onSave={saveCompanyChanges}
+          onDelete={handleDeleteCompany}
+          onDraftChange={setDraft}
+          onAddEvent={openEventCreateModal}
+          isSaving={isSavingCompany}
+          errorMessage={isUpdateCompanyError ? updateCompanyError?.message : null}
+        />
+      </div>
 
       <CompanyContactAddModal
         isOpen={isContactAddModalOpen}
