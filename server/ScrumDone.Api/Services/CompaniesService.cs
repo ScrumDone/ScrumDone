@@ -132,7 +132,7 @@ namespace ScrumDone.Api.Services
             return notesPaginated;
         }
 
-        public async Task<CompanyNoteDto> CreateCompanyNoteAsync(Guid id, CompanyNoteCreateDto query)
+        public async Task<CompanyNoteDto> CreateCompanyNoteAsync(Guid id, CompanyNoteCreateDto query, Guid authorId)
         {            
             var companyExist = await _context.Companies.AnyAsync(c => c.Id == id);
             
@@ -141,7 +141,9 @@ namespace ScrumDone.Api.Services
                 throw new NotFoundException(nameof(Company), id);
             }
 
-            var currentUser = await _context.Users.FirstAsync();
+            // Autor to zalogowany użytkownik (Id z sesji przekazuje kontroler)
+            var currentUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == authorId)
+                ?? throw new NotFoundException(nameof(User), authorId);
 
             var note = new CompanyNote
             {
@@ -306,7 +308,7 @@ namespace ScrumDone.Api.Services
             return contactsPaginated;
         }
 
-        public async Task<CooperationLogDto> CreateCompanyLogAsync(Guid id, CooperationLogCreateDto dto)
+        public async Task<CooperationLogDto> CreateCompanyLogAsync(Guid id, CooperationLogCreateDto dto, Guid authorId)
         {
             var companyExist = await _context.Companies.AnyAsync(c => c.Id == id);
             
@@ -315,7 +317,9 @@ namespace ScrumDone.Api.Services
                 throw new NotFoundException(nameof(Company), id);
             }
 
-            var currentUser = await _context.Users.FirstAsync();
+            // Autor to zalogowany użytkownik (Id z sesji przekazuje kontroler)
+            var currentUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == authorId)
+                ?? throw new NotFoundException(nameof(User), authorId);
 
             var log = new CooperationLog{
                 Id = Guid.NewGuid(),

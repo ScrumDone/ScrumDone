@@ -1,9 +1,11 @@
 ﻿using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Companies;
 using ScrumDone.Api.Services;
+using ScrumDone.Api.Utilities;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection.Metadata.Ecma335;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
@@ -101,17 +103,25 @@ namespace ScrumDone.Api.Controllers
         }
         
 
+        // Autorem notatki jest zalogowany użytkownik, więc bez sesji nie da się jej utworzyć
         [HttpPost("{id}/notes")]
+        [Authorize]
         [ProducesResponseType(typeof(CompanyNoteDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CreateCompanyNote(
             [FromRoute] Guid id, 
             [FromBody] CompanyNoteCreateDto dto,
             [FromServices] IValidator<CompanyNoteCreateDto> validator)
         {
+            if (User.GetUserId() is not Guid authorId)
+            {
+                return Unauthorized();
+            }
+
             await validator.ValidateAndThrowAsync(dto);
-            return Ok(await _companiesService.CreateCompanyNoteAsync(id, dto));
+            return Ok(await _companiesService.CreateCompanyNoteAsync(id, dto, authorId));
         }
 
         [HttpPatch("{id}/notes/{noteId}")]
@@ -210,17 +220,25 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyLogsAsync(id, query));
         }
 
+        // Autorem wpisu historii współpracy jest zalogowany użytkownik
         [HttpPost("{id}/logs")]
+        [Authorize]
         [ProducesResponseType(typeof(CooperationLogDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CreateCompanyLog(
             [FromRoute] Guid id,
             [FromBody] CooperationLogCreateDto dto,
             [FromServices] IValidator<CooperationLogCreateDto> validator)
         {
+            if (User.GetUserId() is not Guid authorId)
+            {
+                return Unauthorized();
+            }
+
             await validator.ValidateAndThrowAsync(dto);
-            var result = await _companiesService.CreateCompanyLogAsync(id, dto);
+            var result = await _companiesService.CreateCompanyLogAsync(id, dto, authorId);
             return CreatedAtAction(nameof(GetCompanyLogs), new { id = result.Id }, result);
         }
 

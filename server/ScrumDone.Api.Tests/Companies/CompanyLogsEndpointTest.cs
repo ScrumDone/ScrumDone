@@ -18,17 +18,16 @@ public class CompanyLogsEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var companyId = Guid.NewGuid();
-        var authorId = Guid.NewGuid();
 
-        // Seedujemy firmę oraz autora (User), aby klucze obce były poprawne
         await app.SeedDatabaseAsync(db =>
         {
             db.Companies.Add(new Company { Id = companyId, Name = "Test Company" });
-            db.Users.Add(new User { Id = authorId, Name = "Log Author", Email = "test1@example.com", UserName = "test1example.com" });
             return Task.CompletedTask;
         });
+        // Autor wpisu to zalogowany użytkownik
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Log Author");
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var request = new CooperationLogCreateDto
         {
@@ -52,12 +51,61 @@ public class CompanyLogsEndpointTests
     }
 
     [Fact]
-    public async Task CreateCompanyLog_WithEmptyTitle_ReturnsBadRequestProblem()
+    public async Task CreateCompanyLog_AuthorIsLoggedInUser_NotFirstUserInDatabase()
     {
         using var app = new ScrumDoneApiFactory();
         var companyId = Guid.NewGuid();
 
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Companies.Add(new Company { Id = companyId, Name = "Test Company" });
+            return Task.CompletedTask;
+        });
+        // Najpierw inny użytkownik - wcześniej to on zostawał autorem (Users.FirstAsync())
+        await TestAuth.SeedUserWithPasswordAsync(app, "first", "First User");
+        var authorId = await TestAuth.SeedUserWithPasswordAsync(app, "author", "Logged In User");
+
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
+
+        var response = await client.PostAsJsonAsync($"/api/companies/{companyId}/logs",
+            new CooperationLogCreateDto { Title = "Podpisanie umowy" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var log = await TestResponse.ReadJsonAsync<CooperationLogDto>(response);
+        Assert.Equal(authorId, log.Author.Id);
+        Assert.Equal("Logged In User", log.Author.Name);
+    }
+
+    [Fact]
+    public async Task CreateCompanyLog_WithoutSession_ReturnsUnauthorized()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var companyId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Companies.Add(new Company { Id = companyId, Name = "Test Company" });
+            return Task.CompletedTask;
+        });
+        await TestAuth.SeedUserWithPasswordAsync(app, "someone", "Someone");
+
         using var client = app.CreateClient();
+
+        var response = await client.PostAsJsonAsync($"/api/companies/{companyId}/logs",
+            new CooperationLogCreateDto { Title = "Anonimowy wpis" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateCompanyLog_WithEmptyTitle_ReturnsBadRequestProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var companyId = Guid.NewGuid();
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Log Author");
+
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         // Tytuł jest wymagany (required), więc pusta wartość powinna wywołać błąd walidacji
         var request = new CooperationLogCreateDto { Title = "" };
