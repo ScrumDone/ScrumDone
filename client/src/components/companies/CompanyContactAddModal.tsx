@@ -16,6 +16,8 @@ type CompanyContactAddModalProps = {
   onClose: () => void;
   onSave: () => void;
   onDraftChange: (updater: (prev: CompanyContactDraft) => CompanyContactDraft) => void;
+  // Firma ma już innego głównego kontaktu - zaznaczenie checkboxa go zastąpi
+  hasOtherMainContact?: boolean;
   isSaving?: boolean;
   errorMessage?: string | null;
 };
@@ -26,6 +28,7 @@ const CompanyContactAddModal: React.FC<CompanyContactAddModalProps> = ({
   onClose,
   onSave,
   onDraftChange,
+  hasOtherMainContact = false,
   isSaving = false,
   errorMessage = null,
 }) => {
@@ -122,7 +125,7 @@ const CompanyContactAddModal: React.FC<CompanyContactAddModalProps> = ({
               onChange={(event) => onDraftChange((prev) => ({ ...prev, isMainContact: event.target.checked }))}
               className="h-5 w-5 rounded border-slate-200 text-scrumdone-blue-main focus:ring-scrumdone-blue-main"
             />
-            <span>Główny kontakt</span>
+            <span>{hasOtherMainContact ? 'Zastąp główny kontakt' : 'Główny kontakt'}</span>
           </label>
         </div>
 

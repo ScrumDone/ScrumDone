@@ -448,6 +448,9 @@ const CompanyDetailsPage: React.FC = () => {
 
   const contactsToShow = displayedCompany.contacts;
   const mainContactId = resolveMainContact(contactsToShow)?.id;
+  // Tylko kontakt z flagą isPrimary w bazie - bez zastępczego "pierwszego kontaktu" z resolveMainContact
+  const hasPrimaryContact = contactsToShow.some((contact) => contact.isPrimary);
+  const hasOtherPrimaryContact = contactsToShow.some((contact) => contact.isPrimary && contact.id !== editingContactId);
 
   const openEditModal = () => {
     resetUpdateCompany();
@@ -1263,6 +1266,7 @@ const CompanyDetailsPage: React.FC = () => {
         onClose={closeContactAddModal}
         onSave={saveContactChanges}
         onDraftChange={setContactDraft}
+        hasOtherMainContact={hasPrimaryContact}
         isSaving={isAddingContact}
         errorMessage={isAddContactError ? addContactError?.message : null}
       />
@@ -1273,6 +1277,7 @@ const CompanyDetailsPage: React.FC = () => {
         onClose={closeContactEditModal}
         onSave={saveContactEditChanges}
         onDraftChange={setContactEditDraft}
+        hasOtherMainContact={hasOtherPrimaryContact}
         isSaving={isUpdatingContact}
         errorMessage={isUpdateContactError ? updateContactError?.message : null}
       />
