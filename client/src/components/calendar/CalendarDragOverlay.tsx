@@ -3,6 +3,7 @@ import { DragOverlay } from '@dnd-kit/core'
 import CalendarTaskItem from './CalendarTaskItem'
 import { CalendarNoDeadlineTaskCard, type CalendarNoDeadlineTask } from './CalendarNoDeadlineTasks'
 import type { CalendarTask } from '../../types/calendar'
+import { DRAG_FRAME_RING } from '../../lib/dndStyles'
 
 interface CalendarDragOverlayProps {
     activeId: string | null
@@ -18,11 +19,11 @@ const CalendarDragOverlay: React.FC<CalendarDragOverlayProps> = ({ activeId, cal
     return (
         <DragOverlay dropAnimation={null}>
             {activeTask ? (
-                <div className="cursor-grabbing">
+                <div className={`cursor-grabbing rounded-lg shadow-lg ${DRAG_FRAME_RING}`}>
                     <CalendarTaskItem id={activeTask.id} title={activeTask.title} colorVariant={activeTask.colorVariant} priorityHexColor={activeTask.priorityHexColor} projectHexColor={activeTask.projectHexColor} />
                 </div>
             ) : activeNoDeadlineTask ? (
-                <div className="cursor-grabbing">
+                <div className={`cursor-grabbing rounded-xl shadow-lg ${DRAG_FRAME_RING}`}>
                     <CalendarNoDeadlineTaskCard task={activeNoDeadlineTask} />
                 </div>
             ) : null}

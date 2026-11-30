@@ -10,4 +10,8 @@ export type CalendarTask = {
     date: string // yyyy-MM-dd w strefie lokalnej, patrz toDayKey
     priorityHexColor?: string | null | undefined
     projectHexColor?: string | null | undefined
+    // Kolejność priorytetu (wyższa = ważniejsze) - do ustawienia ghosta w dniu podczas przeciągania
+    priorityOrder?: number | undefined
+    assigneeInitials?: string | undefined
+    assigneeName?: string | undefined
 }

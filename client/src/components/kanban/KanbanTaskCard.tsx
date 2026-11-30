@@ -1,78 +1,92 @@
 import React from 'react';
-import { EllipsisVerticalIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { EllipsisVerticalIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { useDraggable } from '@dnd-kit/core';
 import Avatar from '../common/Avatar';
 import { assignmentToKanbanCard } from '../../lib/assignmentMappers';
+import { DRAG_GHOST } from '../../lib/dndStyles';
 import { ASSIGNMENT_CARD_ATTRIBUTE } from '../../utils/kanbanAssignmentCache';
 import { LabelChip } from '../tasks/LabelChip';
 
 export type KanbanCardVM = ReturnType<typeof assignmentToKanbanCard>;
 
-export const KanbanTaskCard: React.FC<{
+// card    - zwykła karta w kolumnie (przeciągalna, z menu)
+// overlay - karta "pod kursorem" w trakcie przeciągania
+// ghost   - podgląd w kolumnie docelowej, w miejscu, gdzie karta wyląduje po puszczeniu
+type KanbanCardVariant = 'card' | 'overlay' | 'ghost';
+
+type KanbanCardRootProps = React.HTMLAttributes<HTMLElement> & {
+  ref?: React.Ref<HTMLElement>;
+  [dataAttribute: `data-${string}`]: string | undefined;
+};
+
+type KanbanTaskCardViewProps = {
   task: KanbanCardVM;
-  isDragOverlay?: boolean;
+  variant: KanbanCardVariant;
+  isDragging?: boolean;
   isMenuOpen?: boolean;
-  onMenuToggle?: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
-  menuRef?: React.RefObject<HTMLDivElement | null>;
-  onClick?: () => void;
-}> = ({
+  onMenuToggle?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+  menuRef?: React.RefObject<HTMLDivElement | null> | undefined;
+  onClick?: (() => void) | undefined;
+  rootProps?: KanbanCardRootProps;
+};
+
+// Sam wygląd karty, bez hooków dnd-kit. Ghost nie może rejestrować drugiego draggable z tym samym id -
+// nadpisałby w dnd-kit węzeł karty, która jest właśnie przeciągana.
+const KanbanTaskCardView: React.FC<KanbanTaskCardViewProps> = ({
   task,
-  isDragOverlay = false,
+  variant,
+  isDragging = false,
   isMenuOpen = false,
   onMenuToggle,
-  onEdit,
   onDelete,
   menuRef,
   onClick,
+  rootProps,
 }) => {
-  const sortable = useSortable({ id: task.id, disabled: isDragOverlay });
-  const style = isDragOverlay ? undefined : { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition };
+  const isStatic = variant !== 'card';
+
+  const stateClass = {
+    card: `cursor-grab active:cursor-grabbing ${isDragging ? 'border-scrumdone-blue-main opacity-50' : 'border-slate-200 active:border-scrumdone-blue-main'}`,
+    overlay: 'w-full box-border cursor-grabbing border-scrumdone-blue-main',
+    ghost: `border-slate-200 ${DRAG_GHOST}`,
+  }[variant];
 
   return (
     <article
-      ref={isDragOverlay ? undefined : sortable.setNodeRef}
-      {...(isDragOverlay ? {} : { [ASSIGNMENT_CARD_ATTRIBUTE]: task.id })}
-      style={style}
-      {...(isDragOverlay ? {} : sortable.attributes)}
-      {...(isDragOverlay ? {} : sortable.listeners)}
-      onClick={onClick}
-      className={`group rounded-[10px] border bg-white px-3 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-grab transition-colors active:cursor-grabbing ${
-        isDragOverlay || sortable.isDragging
-          ? 'border-scrumdone-blue-main'
-          : 'border-slate-200 active:border-scrumdone-blue-main'
-      } ${isDragOverlay ? 'w-full box-border cursor-grabbing' : ''} ${sortable.isDragging ? 'opacity-50' : ''}`}
+      {...rootProps}
+      aria-hidden={variant === 'ghost' ? true : undefined}
+      onClick={isStatic ? undefined : onClick}
+      className={`group rounded-[10px] border bg-white px-3 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors ${stateClass}`}
     >
       <div className="flex items-start justify-between gap-3">
         <h3 title={task.name} className="min-w-0 flex-1 break-words line-clamp-2 font-segoe-ui text-[14px] leading-5 font-medium tracking-[-0.15px] text-slate-900 antialiased transition-colors group-hover:text-scrumdone-blue-main">{task.name}</h3>
         <div
-          className={`relative shrink-0 ${isDragOverlay ? 'pointer-events-none' : ''}`}
-          ref={!isDragOverlay && isMenuOpen ? menuRef : undefined}
+          className={`relative shrink-0 ${isStatic ? 'pointer-events-none' : ''}`}
+          ref={!isStatic && isMenuOpen ? menuRef : undefined}
         >
           <button
             type="button"
             aria-label="Opcje zadania"
             aria-expanded={isMenuOpen}
             aria-haspopup="menu"
-            tabIndex={isDragOverlay ? -1 : undefined}
+            tabIndex={isStatic ? -1 : undefined}
             onPointerDown={(e) => {
-              if (!isDragOverlay) e.stopPropagation();
+              if (!isStatic) e.stopPropagation();
             }}
             onClick={(e) => {
-              if (isDragOverlay) return;
+              if (isStatic) return;
               e.stopPropagation();
               onMenuToggle?.();
             }}
             className={`rounded-md p-1 text-slate-700 transition-colors hover:bg-slate-50 ${
-              isMenuOpen && !isDragOverlay ? 'border border-slate-200 bg-white' : ''
-            } ${isDragOverlay ? 'invisible' : ''}`}
+              isMenuOpen && !isStatic ? 'border border-slate-200 bg-white' : ''
+            } ${isStatic ? 'invisible' : ''}`}
           >
             <EllipsisVerticalIcon className="h-4 w-4" />
           </button>
 
-          {!isDragOverlay && isMenuOpen && (
+          {!isStatic && isMenuOpen && (
             <div
               role="menu"
               className="absolute right-0 top-full z-20 mt-1  overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
@@ -154,3 +168,54 @@ export const KanbanTaskCard: React.FC<{
     </article>
   );
 };
+
+type KanbanTaskCardProps = {
+  task: KanbanCardVM;
+  isMenuOpen?: boolean;
+  onMenuToggle?: () => void;
+  // Na razie nieużywane - przycisk "Edytuj" w menu jest zakomentowany
+  onEdit?: () => void;
+  onDelete?: () => void;
+  menuRef?: React.RefObject<HTMLDivElement | null>;
+  onClick?: () => void;
+};
+
+// Karta w kolumnie. Używa useDraggable (a nie useSortable), więc karty w kolumnie źródłowej
+// nie rozsuwają się w trakcie przeciągania - miejsce docelowe pokazuje wyłącznie ghost.
+export const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
+  task,
+  isMenuOpen = false,
+  onMenuToggle,
+  onDelete,
+  menuRef,
+  onClick,
+}) => {
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: task.id });
+
+  return (
+    <KanbanTaskCardView
+      task={task}
+      variant="card"
+      isDragging={isDragging}
+      isMenuOpen={isMenuOpen}
+      onMenuToggle={onMenuToggle}
+      onDelete={onDelete}
+      menuRef={menuRef}
+      onClick={onClick}
+      rootProps={{
+        ref: setNodeRef,
+        [ASSIGNMENT_CARD_ATTRIBUTE]: task.id,
+        ...attributes,
+        ...listeners,
+      }}
+    />
+  );
+};
+
+export const KanbanTaskCardOverlay: React.FC<{ task: KanbanCardVM }> = ({ task }) => (
+  <KanbanTaskCardView task={task} variant="overlay" />
+);
+
+export const KanbanTaskCardGhost: React.FC<{ task: KanbanCardVM }> = ({ task }) => (
+  <KanbanTaskCardView task={task} variant="ghost" />
+);

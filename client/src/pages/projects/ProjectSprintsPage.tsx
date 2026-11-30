@@ -12,19 +12,13 @@ import {
   pointerWithin,
   useSensor,
   useSensors,
+  useDraggable,
   useDroppable,
   type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 import ProjectTopBar from '../../components/projects/ProjectTopBar';
@@ -67,9 +61,10 @@ import {
 } from '../../utils/sprintTaskMappers';
 import { useUpdateAssignmentSprint } from '../../hooks/assignments/useUpdateAssignmentSprint';
 import { useAssignmentMoveNotice } from '../../hooks/assignments/useOptimisticAssignmentUpdate';
-import type { AssignmentPriority } from '../../types/assignment';
+import type { Assignment, AssignmentPriority } from '../../types/assignment';
 import { taskDropAnimation } from '../../lib/dndDropAnimation';
-import { compareAssignments } from '../../utils/assignmentOrder';
+import { compareAssignments, insertAssignmentSorted } from '../../utils/assignmentOrder';
+import { DRAG_GHOST } from '../../lib/dndStyles';
 import { ASSIGNMENT_CARD_ATTRIBUTE } from '../../utils/kanbanAssignmentCache';
 
 const BACKLOG_ID = 'backlog';
@@ -103,106 +98,143 @@ const sprintStatusBadgeMap: Record<string, string> = {
   Ukończony: 'bg-green-100 text-green-700',
 };
 
-type BacklogTaskCardProps = {
-  task: SprintBacklogTask;
-  isDragOverlay?: boolean;
-  onClick?: () => void;
+// card    - zwykła karta (przeciągalna)
+// overlay - karta "pod kursorem" w trakcie przeciągania
+// ghost   - podgląd w miejscu, w którym zadanie wyląduje po puszczeniu
+type TaskCardVariant = 'card' | 'overlay' | 'ghost';
+
+type DraggableTaskCardProps = {
+  taskId: string;
+  className: string;
+  onClick?: (() => void) | undefined;
+  children: React.ReactNode;
 };
 
-const BacklogTaskCard: React.FC<BacklogTaskCardProps> = ({ task, isDragOverlay = false, onClick }) => {
-  const sortable = useSortable({ id: task.id, disabled: isDragOverlay });
-  const style = isDragOverlay
-    ? undefined
-    : { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition };
+// Opakowanie z useDraggable. Ghost i overlay renderują sam wygląd bez tego hooka - drugi draggable
+// z tym samym id nadpisałby w dnd-kit węzeł karty, która jest właśnie przeciągana.
+// useDraggable zamiast useSortable: karty w liście źródłowej nie rozsuwają się, miejsce docelowe pokazuje ghost.
+const DraggableTaskCard: React.FC<DraggableTaskCardProps> = ({ taskId, className, onClick, children }) => {
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: taskId });
 
   return (
     <div
-      ref={isDragOverlay ? undefined : sortable.setNodeRef}
-      {...(isDragOverlay ? {} : { [ASSIGNMENT_CARD_ATTRIBUTE]: task.id })}
-      style={style}
-      {...(isDragOverlay ? {} : sortable.attributes)}
-      {...(isDragOverlay ? {} : sortable.listeners)}
-      role={onClick && !isDragOverlay ? 'button' : undefined}
-      tabIndex={onClick && !isDragOverlay ? 0 : undefined}
-      onClick={isDragOverlay ? undefined : onClick}
+      ref={setNodeRef}
+      {...{ [ASSIGNMENT_CARD_ATTRIBUTE]: taskId }}
+      {...attributes}
+      {...listeners}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
       onKeyDown={(event) => {
-        if (!onClick || isDragOverlay) return;
+        if (!onClick) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onClick();
         }
       }}
-      className={`rounded-lg border-2 border-slate-200 bg-slate-50 p-2 hover:bg-slate-100 cursor-grab active:cursor-grabbing ${onClick && !isDragOverlay ? 'cursor-pointer' : ''} ${isDragOverlay ? 'w-full box-border cursor-grabbing' : ''} ${sortable.isDragging ? 'opacity-50' : ''}`}
+      className={`${className} group cursor-grab active:cursor-grabbing ${onClick ? 'cursor-pointer' : ''} ${isDragging ? 'border-scrumdone-blue-main opacity-50' : 'border-slate-200 active:border-scrumdone-blue-main'}`}
     >
-      <div className="mb-1 flex items-start gap-2">
-        <span
-          className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-slate-300"
-          style={task.priorityHexColor ? { backgroundColor: task.priorityHexColor } : undefined}
-        />
-        <p title={task.name} className="min-w-0 flex-1 break-words line-clamp-2 font-segoe-ui text-[12px] leading-4 text-slate-900">{task.name}</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Avatar initials={task.assigneeInitials} size="xs" />
-        <span className="flex-1 font-segoe-ui text-[10px] tracking-[0.12px] leading-4 text-slate-700">{task.assigneeName}</span>
-      </div>
+      {children}
     </div>
+  );
+};
+
+// Overlay (karta pod kursorem) ma niebieską ramkę jak w Kanbanie
+const staticVariantClass = (variant: TaskCardVariant) => {
+  if (variant === 'overlay') return 'cursor-grabbing border-scrumdone-blue-main';
+  if (variant === 'ghost') return `border-slate-200 ${DRAG_GHOST}`;
+  return '';
+};
+
+type BacklogTaskCardProps = {
+  task: SprintBacklogTask;
+  variant?: TaskCardVariant;
+  onClick?: () => void;
+};
+
+// Bez koloru ramki - dokłada go wariant (szara / niebieska przy przeciąganiu)
+const backlogCardClass = 'rounded-lg border-2 bg-slate-50 p-2 transition-colors hover:bg-slate-100';
+
+const BacklogTaskCardContent: React.FC<{ task: SprintBacklogTask }> = ({ task }) => (
+  <>
+    <div className="mb-1 flex items-start gap-2">
+      <span
+        className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-slate-300"
+        style={task.priorityHexColor ? { backgroundColor: task.priorityHexColor } : undefined}
+      />
+      <p title={task.name} className="min-w-0 flex-1 break-words line-clamp-2 font-segoe-ui text-[12px] leading-4 text-slate-900 transition-colors group-hover:text-scrumdone-blue-main">{task.name}</p>
+    </div>
+    <div className="flex items-center gap-2">
+      <Avatar initials={task.assigneeInitials} size="xs" />
+      <span className="flex-1 font-segoe-ui text-[10px] tracking-[0.12px] leading-4 text-slate-700">{task.assigneeName}</span>
+    </div>
+  </>
+);
+
+const BacklogTaskCard: React.FC<BacklogTaskCardProps> = ({ task, variant = 'card', onClick }) => {
+  if (variant !== 'card') {
+    return (
+      <div aria-hidden={variant === 'ghost' ? true : undefined} className={`${backlogCardClass} w-full box-border ${staticVariantClass(variant)}`}>
+        <BacklogTaskCardContent task={task} />
+      </div>
+    );
+  }
+
+  return (
+    <DraggableTaskCard taskId={task.id} onClick={onClick} className={backlogCardClass}>
+      <BacklogTaskCardContent task={task} />
+    </DraggableTaskCard>
   );
 };
 
 type SprintTaskRowProps = {
   task: SprintTaskItem;
-  isDragOverlay?: boolean;
+  variant?: TaskCardVariant;
   onClick?: () => void;
 };
 
-const SprintTaskRow: React.FC<SprintTaskRowProps> = ({ task, isDragOverlay = false, onClick }) => {
-  const sortable = useSortable({ id: task.id, disabled: isDragOverlay });
-  const style = isDragOverlay
-    ? undefined
-    : { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition };
+const sprintRowClass = 'flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border bg-white px-4 py-3 box-border transition-colors';
+
+const SprintTaskRowContent: React.FC<{ task: SprintTaskItem }> = ({ task }) => (
+  <>
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <span
+        className="h-2 w-2 shrink-0 rounded-full bg-slate-300"
+        style={task.priorityHexColor ? { backgroundColor: task.priorityHexColor } : undefined}
+      />
+      <p
+        title={task.name}
+        className={`min-w-0 truncate font-segoe-ui text-sm transition-colors group-hover:text-scrumdone-blue-main ${task.status === 'Ukończone' ? 'line-through text-slate-500' : 'text-slate-900'}`}
+      >
+        {task.name}
+      </p>
+    </div>
+    <div className="flex shrink-0 items-center gap-3">
+      <Avatar initials={task.assigneeInitials} size="xs" />
+      <span className="font-segoe-ui text-xs text-slate-700">{task.assigneeName}</span>
+      <span
+        className={`rounded-lg px-2.5 py-1 font-segoe-ui text-xs font-medium ${task.status === 'Ukończone' ? 'border border-green-600 text-green-600' : 'bg-slate-100 text-slate-700'}`}
+      >
+        {task.status}
+      </span>
+      <span className="font-segoe-ui text-xs text-slate-500">{task.daysLeft}</span>
+    </div>
+  </>
+);
+
+const SprintTaskRow: React.FC<SprintTaskRowProps> = ({ task, variant = 'card', onClick }) => {
+  if (variant !== 'card') {
+    return (
+      <div aria-hidden={variant === 'ghost' ? true : undefined} className={`${sprintRowClass} ${staticVariantClass(variant)}`}>
+        <SprintTaskRowContent task={task} />
+      </div>
+    );
+  }
 
   return (
-    <div
-      ref={isDragOverlay ? undefined : sortable.setNodeRef}
-      {...(isDragOverlay ? {} : { [ASSIGNMENT_CARD_ATTRIBUTE]: task.id })}
-      style={style}
-      {...(isDragOverlay ? {} : sortable.attributes)}
-      {...(isDragOverlay ? {} : sortable.listeners)}
-      role={onClick && !isDragOverlay ? 'button' : undefined}
-      tabIndex={onClick && !isDragOverlay ? 0 : undefined}
-      onClick={isDragOverlay ? undefined : onClick}
-      onKeyDown={(event) => {
-        if (!onClick || isDragOverlay) return;
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onClick();
-        }
-      }}
-      className={`flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 box-border cursor-grab active:cursor-grabbing ${onClick && !isDragOverlay ? 'cursor-pointer' : ''} ${isDragOverlay ? 'cursor-grabbing' : ''} ${sortable.isDragging ? 'opacity-50' : ''}`}
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          className="h-2 w-2 shrink-0 rounded-full bg-slate-300"
-          style={task.priorityHexColor ? { backgroundColor: task.priorityHexColor } : undefined}
-        />
-        <p
-          title={task.name}
-          className={`min-w-0 truncate font-segoe-ui text-sm ${task.status === 'Ukończone' ? 'line-through text-slate-500' : 'text-slate-900'}`}
-        >
-          {task.name}
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <Avatar initials={task.assigneeInitials} size="xs" />
-        <span className="font-segoe-ui text-xs text-slate-700">{task.assigneeName}</span>
-        <span
-          className={`rounded-lg px-2.5 py-1 font-segoe-ui text-xs font-medium ${task.status === 'Ukończone' ? 'border border-green-600 text-green-600' : 'bg-slate-100 text-slate-700'}`}
-        >
-          {task.status}
-        </span>
-        <span className="font-segoe-ui text-xs text-slate-500">{task.daysLeft}</span>
-      </div>
-    </div>
+    <DraggableTaskCard taskId={task.id} onClick={onClick} className={sprintRowClass}>
+      <SprintTaskRowContent task={task} />
+    </DraggableTaskCard>
   );
 };
 
@@ -210,22 +242,19 @@ type SprintDropZoneProps = {
   sprintId: string;
   children: React.ReactNode;
   className?: string;
-  isHighlighted?: boolean;
 };
 
 const SprintDropZone: React.FC<SprintDropZoneProps> = ({
   sprintId,
   children,
   className = '',
-  isHighlighted = false,
 }) => {
-  const { setNodeRef, isOver } = useDroppable({ id: sprintId });
-  const showHighlight = isOver || isHighlighted;
+  const { setNodeRef } = useDroppable({ id: sprintId });
 
   return (
     <div
       ref={setNodeRef}
-      className={`min-h-28 bg-slate-50 transition-colors ${showHighlight ? 'bg-sky-50 ring-2 ring-inset ring-sky-400' : ''} ${className}`}
+      className={`min-h-28 bg-slate-50 ${className}`}
     >
       {children}
     </div>
@@ -234,20 +263,18 @@ const SprintDropZone: React.FC<SprintDropZoneProps> = ({
 
 type BacklogDropZoneProps = {
   children: React.ReactNode;
-  isHighlighted?: boolean;
 };
 
 // Droppable to cała sekcja backlogu (z nagłówkiem), żeby dało się upuścić zadanie
 // także wtedy, gdy backlog jest pusty i lista kart ma zerową wysokość.
-const BacklogDropZone: React.FC<BacklogDropZoneProps> = ({ children, isHighlighted = false }) => {
-  const { setNodeRef, isOver } = useDroppable({ id: BACKLOG_ID });
-  const showHighlight = isOver || isHighlighted;
+const BacklogDropZone: React.FC<BacklogDropZoneProps> = ({ children }) => {
+  const { setNodeRef } = useDroppable({ id: BACKLOG_ID });
 
   return (
     <section
       ref={setNodeRef}
       data-backlog-id={BACKLOG_ID}
-      className={`rounded-[10px] border border-gray-200 p-4 transition-colors ${showHighlight ? 'bg-sky-50 ring-2 ring-inset ring-sky-400' : 'bg-white'}`}
+      className="rounded-[10px] border border-gray-200 bg-white p-4"
     >
       {children}
     </section>
@@ -542,6 +569,32 @@ const ProjectSprintsPage: React.FC = () => {
     [baseSprints, selectedSprints],
   );
 
+  // Gdzie wyląduje przeciągane zadanie: cel (sprint/backlog) i pozycja w jego liście.
+  // Listy są sortowane compareAssignments, więc pozycję liczymy tak samo jak po zapisie.
+  const dropGhost = useMemo((): { target: string; index: number; assignment: Assignment } | null => {
+    const target = isDragOverBacklog ? BACKLOG_ID : dragOverSprintId;
+    if (!activeDragItem || !target) {
+      return null;
+    }
+
+    const activeAssignment = visibleAssignments.find((assignment) => assignment.id === activeDragItem.task.id);
+    if (!activeAssignment) {
+      return null;
+    }
+
+    const targetSprintId = target === BACKLOG_ID ? null : target;
+    const moved: Assignment = { ...activeAssignment, sprintId: targetSprintId };
+    const targetList = visibleAssignments.filter((assignment) => (assignment.sprintId ?? null) === targetSprintId);
+    const index = insertAssignmentSorted(targetList, moved).findIndex((assignment) => assignment.id === moved.id);
+
+    return { target, index, assignment: moved };
+  }, [activeDragItem, dragOverSprintId, isDragOverBacklog, visibleAssignments]);
+
+  const backlogGhost = dropGhost?.target === BACKLOG_ID ? dropGhost : null;
+  const backlogGhostCard = backlogGhost
+    ? <BacklogTaskCard task={mapAssignmentToSprintBacklogTask(backlogGhost.assignment)} variant="ghost" />
+    : null;
+
   const togglePriority = (priorityId: string) => {
     setSelectedPriorities((current) => ({
       ...current,
@@ -759,6 +812,35 @@ const ProjectSprintsPage: React.FC = () => {
     );
   };
 
+  // Lista zadań sprintu z ghostem w miejscu, w które trafi przeciągane zadanie
+  const renderSprintTasks = (sprint: SprintData, spacingClass: string) => {
+    const ghost = dropGhost?.target === sprint.id ? dropGhost : null;
+
+    if (sprint.tasks.length === 0 && !ghost) {
+      return (
+        <div className="py-7 text-center">
+          <p className="font-segoe-ui text-sm font-medium text-slate-500">
+            Brak zadań w tym sprincie — przeciągnij zadanie z backlogu
+          </p>
+        </div>
+      );
+    }
+
+    const ghostRow = ghost ? <SprintTaskRow task={mapAssignmentToSprintTaskItem(ghost.assignment)} variant="ghost" /> : null;
+
+    return (
+      <div className={spacingClass}>
+        {sprint.tasks.map((task, index) => (
+          <React.Fragment key={task.id}>
+            {ghost?.index === index ? ghostRow : null}
+            <SprintTaskRow task={task} onClick={() => navigate(`/task/${task.id}`)} />
+          </React.Fragment>
+        ))}
+        {ghost?.index === sprint.tasks.length ? ghostRow : null}
+      </div>
+    );
+  };
+
   const renderSprintList = () => {
     if (isSprintsLoading) {
       return (
@@ -794,7 +876,7 @@ const ProjectSprintsPage: React.FC = () => {
               {groupedSprints.active.map((sprint) => (
                 <div
                   key={sprint.id}
-                  className={`overflow-hidden rounded-xl border-2 border-sky-400 transition-colors ${isSprintDropHighlighted(sprint.id) ? 'ring-2 ring-inset ring-sky-400' : ''}`}
+                  className="overflow-hidden rounded-xl border-2 border-sky-400"
                 >
                   <div className="border-b border-slate-200 bg-white px-5 py-4">
                     <div className="flex items-center justify-between gap-4">
@@ -838,23 +920,8 @@ const ProjectSprintsPage: React.FC = () => {
                     <SprintDropZone
                       sprintId={sprint.id}
                       className="px-4 py-3"
-                      isHighlighted={isSprintDropHighlighted(sprint.id)}
                     >
-                      {sprint.tasks.length === 0 ? (
-                        <div className="py-7 text-center">
-                          <p className="font-segoe-ui text-sm font-medium text-slate-500">
-                            Brak zadań w tym sprincie — przeciągnij zadanie z backlogu
-                          </p>
-                        </div>
-                      ) : (
-                        <SortableContext items={sprint.tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                          <div className="space-y-3">
-                            {sprint.tasks.map((task) => (
-                              <SprintTaskRow key={task.id} task={task} onClick={() => navigate(`/task/${task.id}`)} />
-                            ))}
-                          </div>
-                        </SortableContext>
-                      )}
+                      {renderSprintTasks(sprint, 'space-y-3')}
                     </SprintDropZone>
                   )}
                 </div>
@@ -872,7 +939,7 @@ const ProjectSprintsPage: React.FC = () => {
               {groupedSprints.planned.map((sprint) => (
                 <div
                   key={sprint.id}
-                  className={`overflow-hidden rounded-xl border border-slate-200 transition-colors ${isSprintDropHighlighted(sprint.id) ? 'ring-2 ring-inset ring-sky-400' : ''}`}
+                  className="overflow-hidden rounded-xl border border-slate-200"
                 >
                   <div className="border-b border-slate-200 bg-white px-5 py-4">
                     <div className="flex items-center justify-between gap-4">
@@ -913,23 +980,8 @@ const ProjectSprintsPage: React.FC = () => {
                     <SprintDropZone
                       sprintId={sprint.id}
                       className="px-5 py-4"
-                      isHighlighted={isSprintDropHighlighted(sprint.id)}
                     >
-                      {sprint.tasks.length === 0 ? (
-                        <div className="py-7 text-center">
-                          <p className="font-segoe-ui text-sm font-medium text-slate-500">
-                            Brak zadań w tym sprincie — przeciągnij zadanie z backlogu
-                          </p>
-                        </div>
-                      ) : (
-                        <SortableContext items={sprint.tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                          <div className="space-y-3">
-                            {sprint.tasks.map((task) => (
-                              <SprintTaskRow key={task.id} task={task} onClick={() => navigate(`/task/${task.id}`)} />
-                            ))}
-                          </div>
-                        </SortableContext>
-                      )}
+                      {renderSprintTasks(sprint, 'space-y-3')}
                     </SprintDropZone>
                   )}
                 </div>
@@ -947,7 +999,7 @@ const ProjectSprintsPage: React.FC = () => {
               {groupedSprints.completed.map((sprint) => (
                 <div
                   key={sprint.id}
-                  className={`overflow-hidden rounded-xl border border-slate-200 transition-colors ${isSprintDropHighlighted(sprint.id) ? 'ring-2 ring-inset ring-sky-400' : ''}`}
+                  className="overflow-hidden rounded-xl border border-slate-200"
                 >
                   <div className="border-b border-slate-200 bg-white px-5 py-4">
                     <div className="flex items-center justify-between gap-4">
@@ -991,23 +1043,8 @@ const ProjectSprintsPage: React.FC = () => {
                     <SprintDropZone
                       sprintId={sprint.id}
                       className="px-5 py-3"
-                      isHighlighted={isSprintDropHighlighted(sprint.id)}
                     >
-                      {sprint.tasks.length === 0 ? (
-                        <div className="py-7 text-center">
-                          <p className="font-segoe-ui text-sm font-medium text-slate-500">
-                            Brak zadań w tym sprincie — przeciągnij zadanie z backlogu
-                          </p>
-                        </div>
-                      ) : (
-                        <SortableContext items={sprint.tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                          <div className="space-y-2">
-                            {sprint.tasks.map((task) => (
-                              <SprintTaskRow key={task.id} task={task} onClick={() => navigate(`/task/${task.id}`)} />
-                            ))}
-                          </div>
-                        </SortableContext>
-                      )}
+                      {renderSprintTasks(sprint, 'space-y-2')}
                     </SprintDropZone>
                   )}
                 </div>
@@ -1021,7 +1058,7 @@ const ProjectSprintsPage: React.FC = () => {
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor),
   );
 
   const handleDragStart = ({ active }: DragStartEvent) => {
@@ -1054,8 +1091,6 @@ const ProjectSprintsPage: React.FC = () => {
   const isBacklogDropTarget = (overId: string) =>
     overId === BACKLOG_ID || backlogTasks.some((task) => task.id === overId);
 
-  const isSprintDropHighlighted = (sprintId: string) =>
-    dragOverSprintId === sprintId && expandedSprints.has(sprintId);
 
   const handleDragOver = ({ over }: DragOverEvent) => {
     if (!over) {
@@ -1066,15 +1101,17 @@ const ProjectSprintsPage: React.FC = () => {
 
     const overId = String(over.id);
 
+    // W miejscu, z którego zadanie wzięto, nie pokazujemy ghosta - upuszczenie tam niczego nie zmienia
     if (isBacklogDropTarget(overId)) {
       setDragOverSprintId(null);
-      setIsDragOverBacklog(true);
+      setIsDragOverBacklog(activeDragItem?.source !== 'backlog');
       return;
     }
 
     setIsDragOverBacklog(false);
     const targetSprint = findSprintByDropTarget(overId);
-    setDragOverSprintId(targetSprint?.id ?? null);
+    const isSourceSprint = activeDragItem?.source === 'sprint' && activeDragItem.sprintId === targetSprint?.id;
+    setDragOverSprintId(targetSprint && !isSourceSprint ? targetSprint.id : null);
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -1161,7 +1198,7 @@ const ProjectSprintsPage: React.FC = () => {
             {/* Filtry po prawej */}
             <aside className="flex min-h-0 flex-col gap-4 overscroll-contain pl-1 xl:min-h-0 xl:overflow-y-auto">
               {/* Backlog */}
-              <BacklogDropZone isHighlighted={isDragOverBacklog}>
+              <BacklogDropZone>
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="font-segoe-ui text-[14px] font-medium text-slate-900">
                     Backlog ({backlogTasks.length})
@@ -1175,21 +1212,22 @@ const ProjectSprintsPage: React.FC = () => {
                     + Dodaj zadanie
                   </button>
                 </div>
-                {backlogTasks.length === 0 ? (
+                {backlogTasks.length === 0 && !backlogGhost ? (
                   <div className="flex min-h-24 items-center justify-center rounded-lg border-2 border-dashed border-slate-200 px-3 text-center">
                     <p className="font-segoe-ui text-xs font-medium text-slate-500">
                       Backlog jest pusty — przeciągnij tu zadanie ze sprintu
                     </p>
                   </div>
                 ) : (
-                  <SortableContext items={backlogTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                    {/* Widać 5 zadań, reszta przewija się wewnątrz Backlogu */}
-                    <ScrollableTaskList visibleCount={5} className="flex flex-col gap-2">
-                      {backlogTasks.map((task) => (
-                        <BacklogTaskCard key={task.id} task={task} onClick={() => navigate(`/task/${task.id}`)} />
-                      ))}
-                    </ScrollableTaskList>
-                  </SortableContext>
+                  <ScrollableTaskList visibleCount={5} className="flex flex-col gap-2">
+                    {backlogTasks.map((task, index) => (
+                      <React.Fragment key={task.id}>
+                        {backlogGhost?.index === index ? backlogGhostCard : null}
+                        <BacklogTaskCard task={task} onClick={() => navigate(`/task/${task.id}`)} />
+                      </React.Fragment>
+                    ))}
+                    {backlogGhost?.index === backlogTasks.length ? backlogGhostCard : null}
+                  </ScrollableTaskList>
                 )}
               </BacklogDropZone>
               
@@ -1276,10 +1314,10 @@ const ProjectSprintsPage: React.FC = () => {
 
             <DragOverlay dropAnimation={taskDropAnimation}>
               {activeDragItem?.source === 'backlog' ? (
-                <BacklogTaskCard task={activeDragItem.task} isDragOverlay />
+                <BacklogTaskCard task={activeDragItem.task} variant="overlay" />
               ) : null}
               {activeDragItem?.source === 'sprint' ? (
-                <SprintTaskRow task={activeDragItem.task} isDragOverlay />
+                <SprintTaskRow task={activeDragItem.task} variant="overlay" />
               ) : null}
             </DragOverlay>
           </DndContext>

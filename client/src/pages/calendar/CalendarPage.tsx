@@ -16,6 +16,7 @@ import CalendarNoDeadlineTasks from '../../components/calendar/CalendarNoDeadlin
 import CalendarNoDeadlineDrawer from '../../components/calendar/CalendarNoDeadlineDrawer'
 import CalendarDayList from '../../components/calendar/CalendarDayList'
 import CalendarDragOverlay from '../../components/calendar/CalendarDragOverlay'
+import { CalendarDragProvider } from '../../components/calendar/CalendarDragContext'
 import CalendarDayTasksModal from '../../components/calendar/CalendarDayTasksModal'
 import { useProjects } from '../../hooks/projects/useProjects'
 import { useAssignmentPriorities } from '../../hooks/assignments/useAssignmentPriorities'
@@ -60,8 +61,10 @@ const CalendarPage: React.FC = () => {
     const {
         sensors,
         activeId,
+        dropTargetKey,
         optimisticDueDates,
         handleDragStart,
+        handleDragOver,
         handleDragEnd,
         handleDragCancel,
     } = useCalendarDueDateDrag()
@@ -181,9 +184,11 @@ const CalendarPage: React.FC = () => {
                 <DndContext
                     sensors={sensors}
                     onDragStart={handleDragStart}
+                    onDragOver={(event) => handleDragOver(event, calendarTasks, noDeadlineTasks)}
                     onDragEnd={(event) => handleDragEnd(event, calendarTasks, noDeadlineTasks)}
                     onDragCancel={handleDragCancel}
                 >
+                <CalendarDragProvider activeId={activeId} dropTargetKey={dropTargetKey} calendarTasks={calendarTasks} noDeadlineTasks={noDeadlineTasks}>
                 <div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-350 flex-col px-4 pt-6 pb-24 sm:px-8 md:pb-6">
                     <div className="flex flex-1 flex-col items-stretch gap-6 md:flex-row md:gap-3">
                         <div className="min-w-0 flex flex-1 flex-col">
@@ -315,6 +320,7 @@ const CalendarPage: React.FC = () => {
                 </div>
                 {!isDesktop ? <CalendarNoDeadlineDrawer tasks={noDeadlineTasks} /> : null}
                 <CalendarDragOverlay activeId={activeId} calendarTasks={calendarTasks} noDeadlineTasks={noDeadlineTasks} />
+                </CalendarDragProvider>
                 </DndContext>
                 <CalendarDayTasksModal
                     dayKey={moreTasksDayKey}

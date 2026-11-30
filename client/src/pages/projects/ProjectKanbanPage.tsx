@@ -10,7 +10,7 @@ import SprintSelector from '../../components/sprints/SprintSelector';
 import TaskCreateModal from '../../components/tasks/TaskCreateModal';
 import TaskEditModal, { type TaskEditDraft } from '../../components/tasks/TaskEditModal';
 import KanbanColumnContainer from '../../components/kanban/KanbanColumnContainer';
-import { KanbanTaskCard, type KanbanCardVM } from '../../components/kanban/KanbanTaskCard';
+import { KanbanTaskCardOverlay, type KanbanCardVM } from '../../components/kanban/KanbanTaskCard';
 import AssignmentMoveErrorBanner from '../../components/tasks/AssignmentMoveErrorBanner';
 import { useProjectSprints } from '../../hooks/sprints/useProjectSprints';
 import { useCurrentProjectSprint } from '../../hooks/sprints/useCurrentProjectSprint';
@@ -24,12 +24,14 @@ import {
   KeyboardSensor,
   PointerSensor,
   closestCorners,
+  pointerWithin,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useAssignmentStatuses } from '../../hooks/assignments/useAssignmentStatuses';
 import { useAssignmentPriorities } from '../../hooks/assignments/useAssignmentPriorities';
 import { useProjectLabels } from '../../hooks/projects/useProjectLabels';
@@ -44,6 +46,15 @@ import type { Assignment, AssignmentPriority } from '../../types/assignment';
 import type { ProjectAssignmentLabel } from '../../types/project';
 
 // --- Typy i Dane pomocnicze ---
+
+// Strefą zrzutu jest kolumna pod kursorem. Klawiatura nie ma kursora, więc wtedy closestCorners.
+const kanbanCollisionDetection: CollisionDetection = (args) => {
+  if (!args.pointerCoordinates) {
+    return closestCorners(args);
+  }
+
+  return pointerWithin(args);
+};
 
 const mapTeamMembersToPersonFilters = (members: { id: string; name: string }[]): PersonFilter[] =>
   members.map((member) => ({
@@ -419,12 +430,19 @@ const ProjectKanbanPage: React.FC = () => {
     setEditingTask(null);
   };
 
-  const [activeTask, setActiveTask] = useState<KanbanCardVM | null>(null);
+  const [activeAssignment, setActiveAssignment] = useState<Assignment | null>(null);
+  const [dragSourceStatusId, setDragSourceStatusId] = useState<string | null>(null);
+  // Kolumna, do której trafi zadanie po puszczeniu (tam pokazujemy ghosta); null nad kolumną źródłową i poza tablicą
+  const [dropTargetStatusId, setDropTargetStatusId] = useState<string | null>(null);
+  const activeTask = useMemo(
+    () => (activeAssignment ? assignmentToKanbanCard(activeAssignment) : null),
+    [activeAssignment],
+  );
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor)
   );
 
   const resolveTargetStatusId = (overId: string) => {
@@ -435,13 +453,27 @@ const ProjectKanbanPage: React.FC = () => {
     return findKanbanStatusIdForTask(queryClient, overId);
   };
 
+  const resetDragState = () => {
+    setActiveAssignment(null);
+    setDragSourceStatusId(null);
+    setDropTargetStatusId(null);
+  };
+
   const handleDragStart = ({ active }: DragStartEvent) => {
-    const assignment = findKanbanAssignment(queryClient, String(active.id));
-    setActiveTask(assignment ? assignmentToKanbanCard(assignment) : null);
+    const activeId = String(active.id);
+    setActiveAssignment(findKanbanAssignment(queryClient, activeId) ?? null);
+    setDragSourceStatusId(findKanbanStatusIdForTask(queryClient, activeId) ?? null);
+    setDropTargetStatusId(null);
+  };
+
+  const handleDragOver = ({ over }: DragOverEvent) => {
+    const targetStatusId = over ? resolveTargetStatusId(String(over.id)) : null;
+    // W kolumnie, z której zadanie wzięto, nie pokazujemy ghosta - upuszczenie tam niczego nie zmienia
+    setDropTargetStatusId(targetStatusId && targetStatusId !== dragSourceStatusId ? targetStatusId : null);
   };
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    setActiveTask(null);
+    resetDragState();
     if (!over) return;
 
     const activeId = String(active.id);
@@ -556,10 +588,11 @@ const ProjectKanbanPage: React.FC = () => {
                     ) : (
                     <DndContext
                       sensors={sensors}
-                      collisionDetection={closestCorners}
+                      collisionDetection={kanbanCollisionDetection}
                       onDragStart={handleDragStart}
+                      onDragOver={handleDragOver}
                       onDragEnd={handleDragEnd}
-                      onDragCancel={() => setActiveTask(null)}
+                      onDragCancel={resetDragState}
                     >
                       <div className="grid items-stretch gap-y-4 xl:grid-cols-5 xl:gap-0">
                         {(statuses ?? []).map((status) => (
@@ -570,6 +603,7 @@ const ProjectKanbanPage: React.FC = () => {
                             accentColor={status.hexColor}
                             baseQuery={kanbanBaseQuery}
                             enabled={kanbanColumnsEnabled}
+                            ghostAssignment={dropTargetStatusId === status.id ? activeAssignment : null}
                             openMenuTaskId={openMenuTaskId}
                             menuRef={taskMenuRef}
                             onMenuToggle={handleMenuToggle}
@@ -581,7 +615,7 @@ const ProjectKanbanPage: React.FC = () => {
                       </div>
 
                       <DragOverlay dropAnimation={taskDropAnimation}>
-                        {activeTask ? <KanbanTaskCard task={activeTask} isDragOverlay /> : null}
+                        {activeTask ? <KanbanTaskCardOverlay task={activeTask} /> : null}
                       </DragOverlay>
                     </DndContext>
                     )}

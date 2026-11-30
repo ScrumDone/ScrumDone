@@ -1,7 +1,8 @@
 import React from 'react'
 import { format, isSameMonth } from 'date-fns'
 import { useDroppable } from '@dnd-kit/core'
-import DraggableCalendarTask from './DraggableCalendarTask'
+import { CalendarDayTasks } from './DraggableCalendarTask'
+import { useCalendarDayDrop } from '../../hooks/calendar/useCalendarDragTarget'
 import CalendarShowMoreButton from './CalendarShowMoreButton'
 import { getCalendarRange, toDayKey } from '../../lib/calendarRange'
 import type { CalendarTask } from '../../types/calendar'
@@ -55,6 +56,7 @@ const MonthDayCell: React.FC<{
     const isCurrentMonth = isSameMonth(day, currentDate)
     const isWeekendDay = dayOfWeek === 5 || dayOfWeek === 6
     const tasksForThisDay = tasks.filter(task => task.date === dateString)
+    const { ghost, ghostIndex } = useCalendarDayDrop(dateString, tasksForThisDay)
 
     return (
         <div
@@ -71,9 +73,7 @@ const MonthDayCell: React.FC<{
             </p>
 
             <div className={`flex-1 overflow-y-auto ${classes.taskList} scrollbar-hide`}>
-                {tasksForThisDay.map((task) => (
-                    <DraggableCalendarTask key={task.id} task={task} />
-                ))}
+                <CalendarDayTasks tasks={tasksForThisDay} ghost={ghost} ghostIndex={ghostIndex} />
             </div>
 
             <CalendarShowMoreButton
