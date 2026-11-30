@@ -7,8 +7,7 @@ import { MapPin, Mail, UserPlus, Edit, Phone, PlusIcon, MessageSquareText, UserR
 import CompanyEditModal, { type CompanyEditDraft } from '../../components/companies/CompanyEditModal';
 import CompanyContactAddModal, { type CompanyContactDraft } from '../../components/companies/CompanyContactAddModal';
 import CompanyContactEditModal from '../../components/companies/CompanyContactEditModal';
-import CompanyLogEditModal from '../../components/companies/CompanyLogEditModal';
-import CompanyMeetingNoteModal from '../../components/companies/CompanyMeetingNoteModal';
+import CompanyEventModal from '../../components/companies/CompanyEventModal';
 import CompanyRowActionMenu from '../../components/companies/CompanyRowActionMenu';
 import CompanyAttachProjectModal from '../../components/companies/CompanyAttachProjectModal';
 import CompanyDetachProjectModal from '../../components/companies/CompanyDetachProjectModal';
@@ -26,7 +25,7 @@ import { useCompanyLogs } from '../../hooks/companies/useCompanyLogs';
 import { useCompanyContacts } from '../../hooks/companies/useCompanyContacts';
 import { useUsers } from '../../hooks/users/useUsers';
 import type { ContactPerson } from '../../types/contact';
-import type { CompanyNote, CooperationLog, CooperationLogCreateDto } from '../../types/company';
+import type { CompanyNote, CooperationLog } from '../../types/company';
 import {useDeleteCompanyLog} from '../../hooks/companies/useDeleteCompanyLog';
 import { useDeleteCompany } from '../../hooks/companies/useDeleteCompany';
 import {useAddCompanyLog} from '../../hooks/companies/useAddCompanyLog';
@@ -35,22 +34,15 @@ import { useUpdateCompanyContact } from '../../hooks/companies/useUpdateCompanyC
 import { useUpdateCompanyLog } from '../../hooks/companies/useUpdateCompanyLog';
 import { mapProjectListItemToCard } from '../../utils/projectDisplay';
 import { resolveMainContact } from '../../utils/companyDisplay';
+import { isChangeLog, parseCooperationLogDisplay } from '../../utils/cooperationLogDisplay';
+import { MEETING_EVENT_TYPE, parseMeetingDescription } from '../../utils/meetingNote';
 import {
-  companyLogEditDraftToUpdateDto,
-  cooperationLogToEditDraft,
-  parseCooperationLogDisplay,
-  type CompanyLogEditDraft,
-} from '../../utils/cooperationLogDisplay';
-import {
-  MEETING_EVENT_TYPE,
-  createEmptyMeetingNoteDraft,
-  isMeetingLog,
-  meetingLogToDraft,
-  meetingNoteDraftToCreateDto,
-  meetingNoteDraftToUpdateDto,
-  parseMeetingDescription,
-  type MeetingNoteDraft,
-} from '../../utils/meetingNote';
+  companyEventDraftToCreateDto,
+  companyEventDraftToUpdateDto,
+  cooperationLogToCompanyEventDraft,
+  createEmptyCompanyEventDraft,
+  type CompanyEventDraft,
+} from '../../utils/companyEventDraft';
 
 //TODO: Log jest usuwany, ale zmiana nie nastepuje od razu na froncie
 
@@ -165,7 +157,6 @@ const CompanyDetailsPage: React.FC = () => {
 
   const { mutate: deleteCompany } = useDeleteCompany();
   const { mutate: deleteLog } = useDeleteCompanyLog(companyId);
-  const { mutate: addLog } = useAddCompanyLog();
   const { mutate: deleteContact } = useDeleteCompanyContact(companyId);
   const {
     mutate: updateContact,
@@ -190,14 +181,6 @@ const CompanyDetailsPage: React.FC = () => {
         }
       });
     }
-  };
-
-  const handleAddLog = (data: CooperationLogCreateDto) => {
-    addLog({ companyId, data }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['companies', companyId, 'logs'] });
-      }
-    });
   };
 
   const handleDeleteLog = (logId: string) => {
@@ -246,14 +229,6 @@ const CompanyDetailsPage: React.FC = () => {
   const [isContactAddModalOpen, setIsContactAddModalOpen] = useState(false);
   const [isContactEditModalOpen, setIsContactEditModalOpen] = useState(false);
   const [editingContactId, setEditingContactId] = useState<string | null>(null);
-  const [isLogEditModalOpen, setIsLogEditModalOpen] = useState(false);
-  const [editingLogId, setEditingLogId] = useState<string | null>(null);
-  const [logEditDraft, setLogEditDraft] = useState<CompanyLogEditDraft>({
-    title: '',
-    eventType: 'Inne',
-    date: '',
-    description: '',
-  });
   const [isAttachProjectModalOpen, setIsAttachProjectModalOpen] = useState(false);
   const [selectedAttachProjectId, setSelectedAttachProjectId] = useState<string | null>(null);
   const [detachingProjectId, setDetachingProjectId] = useState<string | null>(null);
@@ -305,17 +280,18 @@ const CompanyDetailsPage: React.FC = () => {
     isLoading: isLogsLoading,
     isError: isLogsError,
   } = useCompanyLogs(companyId);
-  const [meetingNoteModalMode, setMeetingNoteModalMode] = useState<'create' | 'edit' | null>(null);
-  const [editingMeetingLogId, setEditingMeetingLogId] = useState<string | null>(null);
-  const [meetingNoteDraft, setMeetingNoteDraft] = useState<MeetingNoteDraft>(createEmptyMeetingNoteDraft);
+  // Jedno okno wydarzenia: dodawanie (z zakładki historii i z "Edytuj firmę") oraz edycja wpisu
+  const [eventModalMode, setEventModalMode] = useState<'create' | 'edit' | null>(null);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  const [eventDraft, setEventDraft] = useState<CompanyEventDraft>(createEmptyCompanyEventDraft);
   const { data: companyContactsData, isLoading: isCompanyContactsLoading } = useCompanyContacts(companyId);
   const { data: usersData, isLoading: isUsersLoading } = useUsers(1, 100);
   const {
-    mutate: addMeetingNote,
-    isPending: isAddingMeetingNote,
-    isError: isAddMeetingNoteError,
-    error: addMeetingNoteError,
-    reset: resetAddMeetingNote,
+    mutate: addLog,
+    isPending: isAddingLog,
+    isError: isAddLogError,
+    error: addLogError,
+    reset: resetAddLog,
   } = useAddCompanyLog();
   const {
     mutate: createNote,
@@ -532,61 +508,51 @@ const CompanyDetailsPage: React.FC = () => {
       return;
     }
 
-    if (isMeetingLog(log)) {
-      resetUpdateLog();
-      setEditingMeetingLogId(logId);
-      setMeetingNoteDraft(meetingLogToDraft(log));
-      setMeetingNoteModalMode('edit');
-      return;
-    }
-
     resetUpdateLog();
     setEditingLogId(logId);
-    setLogEditDraft(cooperationLogToEditDraft(log));
-    setIsLogEditModalOpen(true);
+    setEventDraft(cooperationLogToCompanyEventDraft(log));
+    setEventModalMode('edit');
   };
 
-  const openMeetingNoteCreateModal = () => {
-    resetAddMeetingNote();
-    setEditingMeetingLogId(null);
-    setMeetingNoteDraft(createEmptyMeetingNoteDraft());
-    setMeetingNoteModalMode('create');
+  const editingLog = logsData?.items.find((item) => item.id === editingLogId);
+  // Automatyczny wpis zmiany (stara → nowa wartość): typ zostaje, żeby nie zgubić wartości zmiany
+  const isEditingChangeLog = eventModalMode === 'edit' && editingLog !== undefined && isChangeLog(editingLog);
+
+  const openEventCreateModal = () => {
+    resetAddLog();
+    setEditingLogId(null);
+    setEventDraft(createEmptyCompanyEventDraft());
+    setEventModalMode('create');
   };
 
-  const closeMeetingNoteModal = () => {
-    resetAddMeetingNote();
+  const closeEventModal = () => {
+    resetAddLog();
     resetUpdateLog();
-    setMeetingNoteModalMode(null);
-    setEditingMeetingLogId(null);
+    setEventModalMode(null);
+    setEditingLogId(null);
   };
 
-  const saveMeetingNote = () => {
-    if (meetingNoteModalMode === 'create') {
-      addMeetingNote(
-        { companyId: displayedCompany.id, data: meetingNoteDraftToCreateDto(meetingNoteDraft) },
-        { onSuccess: () => closeMeetingNoteModal() },
+  const saveEvent = () => {
+    if (eventModalMode === 'create') {
+      addLog(
+        { companyId: displayedCompany.id, data: companyEventDraftToCreateDto(eventDraft) },
+        { onSuccess: () => closeEventModal() },
       );
       return;
     }
 
-    if (!editingMeetingLogId) {
+    if (!editingLogId || !editingLog) {
       return;
     }
 
     updateLog(
       {
         companyId: displayedCompany.id,
-        logId: editingMeetingLogId,
-        data: meetingNoteDraftToUpdateDto(meetingNoteDraft),
+        logId: editingLogId,
+        data: companyEventDraftToUpdateDto(eventDraft, editingLog),
       },
-      { onSuccess: () => closeMeetingNoteModal() },
+      { onSuccess: () => closeEventModal() },
     );
-  };
-
-  const closeLogEditModal = () => {
-    resetUpdateLog();
-    setIsLogEditModalOpen(false);
-    setEditingLogId(null);
   };
 
   const saveCompanyChanges = () => {
@@ -646,28 +612,6 @@ const CompanyDetailsPage: React.FC = () => {
       },
       {
         onSuccess: () => closeContactEditModal(),
-      },
-    );
-  };
-
-  const saveLogEditChanges = () => {
-    if (!editingLogId) {
-      return;
-    }
-
-    const originalLog = logsData?.items.find((item) => item.id === editingLogId);
-    if (!originalLog) {
-      return;
-    }
-
-    updateLog(
-      {
-        companyId: displayedCompany.id,
-        logId: editingLogId,
-        data: companyLogEditDraftToUpdateDto(logEditDraft, originalLog),
-      },
-      {
-        onSuccess: () => closeLogEditModal(),
       },
     );
   };
@@ -1072,11 +1016,11 @@ const CompanyDetailsPage: React.FC = () => {
                 <div className="mb-6 flex justify-end">
                   <button
                     type="button"
-                    onClick={openMeetingNoteCreateModal}
+                    onClick={openEventCreateModal}
                     className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-scrumdone-blue-main px-4 text-sm font-medium leading-2.5 text-white transition-all hover:bg-[#00A0DD] active:scale-95"
                   >
                     <PlusIcon className="h-4 w-4 stroke-2" />
-                    Dodaj notatkę ze spotkania
+                    Dodaj wydarzenie do historii
                   </button>
                 </div>
 
@@ -1308,7 +1252,7 @@ const CompanyDetailsPage: React.FC = () => {
         onSave={saveCompanyChanges}
         onDelete={handleDeleteCompany}
         onDraftChange={setDraft}
-        onAddLog={handleAddLog}
+        onAddEvent={openEventCreateModal}
         isSaving={isSavingCompany}
         errorMessage={isUpdateCompanyError ? updateCompanyError?.message : null}
       />
@@ -1333,30 +1277,21 @@ const CompanyDetailsPage: React.FC = () => {
         errorMessage={isUpdateContactError ? updateContactError?.message : null}
       />
 
-      <CompanyLogEditModal
-        isOpen={isLogEditModalOpen}
-        draft={logEditDraft}
-        onClose={closeLogEditModal}
-        onSave={saveLogEditChanges}
-        onDraftChange={setLogEditDraft}
-        isSaving={isUpdatingLog}
-        errorMessage={isUpdateLogError ? updateLogError?.message : null}
-      />
-
-      <CompanyMeetingNoteModal
-        isOpen={meetingNoteModalMode !== null}
-        mode={meetingNoteModalMode ?? 'create'}
-        draft={meetingNoteDraft}
+      <CompanyEventModal
+        isOpen={eventModalMode !== null}
+        mode={eventModalMode ?? 'create'}
+        draft={eventDraft}
+        isTypeLocked={isEditingChangeLog}
         contacts={companyContactsData?.items ?? displayedCompany.contacts}
         users={usersData?.items ?? []}
         isParticipantsLoading={isCompanyContactsLoading || isUsersLoading}
-        onClose={closeMeetingNoteModal}
-        onSave={saveMeetingNote}
-        onDraftChange={setMeetingNoteDraft}
-        isSaving={meetingNoteModalMode === 'create' ? isAddingMeetingNote : isUpdatingLog}
+        onClose={closeEventModal}
+        onSave={saveEvent}
+        onDraftChange={setEventDraft}
+        isSaving={eventModalMode === 'create' ? isAddingLog : isUpdatingLog}
         errorMessage={
-          meetingNoteModalMode === 'create'
-            ? (isAddMeetingNoteError ? addMeetingNoteError?.message : null)
+          eventModalMode === 'create'
+            ? (isAddLogError ? addLogError?.message : null)
             : (isUpdateLogError ? updateLogError?.message : null)
         }
       />

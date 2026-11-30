@@ -20,7 +20,7 @@ export type CompanyLogEditDraft = {
 
 const isDateValue = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 
-const isChangeLog = (log: CooperationLog) => {
+export const isChangeLog = (log: CooperationLog) => {
   const changeFrom = log.oldValue?.trim();
   const changeTo = log.newValue?.trim();
   return Boolean(changeFrom && changeTo && !isDateValue(changeTo));
