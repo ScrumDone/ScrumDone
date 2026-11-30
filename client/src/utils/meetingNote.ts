@@ -23,13 +23,7 @@ export type ParsedMeetingDescription = {
   content: string;
 };
 
-const todayIsoDate = () => new Date().toISOString().split('T')[0] ?? '';
-
 const isDateValue = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-
-export function createEmptyMeetingNoteDraft(): MeetingNoteDraft {
-  return { title: '', date: todayIsoDate(), participants: [], content: '' };
-}
 
 export function isMeetingLog(log: CooperationLog): boolean {
   return parseCooperationLogDisplay(log).type === MEETING_EVENT_TYPE;

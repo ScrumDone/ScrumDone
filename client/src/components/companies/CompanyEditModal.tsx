@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import type { CooperationLogCreateDto } from '../../types/company';
-import { COOPERATION_EVENT_TYPES } from '../../constants/cooperationEventTypes';
 import { companyModalOverlayClass, companyModalPanelClass } from './companyModalClasses';
 
 export type CompanyEditDraft = {
@@ -19,7 +17,8 @@ type CompanyEditModalProps = {
   onSave: () => void;
   onDelete: () => void;
   onDraftChange: (updater: (prev: CompanyEditDraft) => CompanyEditDraft) => void;
-  onAddLog: (data: CooperationLogCreateDto) => void;
+  // Otwiera wspólne okno CompanyEventModal (to samo co w zakładce "Historia współpracy")
+  onAddEvent: () => void;
   isSaving?: boolean;
   errorMessage?: string | null;
 };
@@ -31,29 +30,10 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
   onSave,
   onDelete,
   onDraftChange,
-  onAddLog,
+  onAddEvent,
   isSaving = false,
   errorMessage = null,
 }) => {
-  const [isEventModalOpen, setIsEventModalOpen] = useState(false);
-  const [eventTitle, setEventTitle] = useState('');
-  const [eventDescription, setEventDescription] = useState('');
-  const [eventType, setEventType] = useState<string>(COOPERATION_EVENT_TYPES[0]);
-  const [eventDate, setEventDate] = useState(new Date().toISOString().split('T')[0]);
-
-  const handleAddEvent = () => {
-    onAddLog({
-      title: `[${eventType}] ${eventTitle}`, 
-      description: eventDescription,
-      newValue: eventDate || null, 
-      oldValue: null,
-    });
-    
-    setEventTitle('');
-    setEventDescription('');
-    setIsEventModalOpen(false);
-  };
-
   if (!isOpen) return null;
 
   return (
@@ -97,7 +77,7 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
             <div className="border-t border-slate-200 pt-5">
               <h3 className="mb-1 text-[18px] font-medium text-slate-800">Historia współpracy</h3>
               <p className="text-sm text-slate-500">Dodaj wydarzenie do historii współpracy z firmą</p>
-              <button type="button" onClick={() => setIsEventModalOpen(true)} className="mt-4 flex w-full items-center justify-center gap-3 rounded-[10px] border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50">
+              <button type="button" onClick={onAddEvent} className="mt-4 flex w-full items-center justify-center gap-3 rounded-[10px] border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50">
                 <PlusIcon className="h-4 w-4" /> <span>Dodaj wydarzenie do historii</span>
               </button>
             </div>
@@ -124,70 +104,6 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
         </div>
       </div>
 
-      {/* MODAL DODAWANIA WYDARZENIA */}
-      {isEventModalOpen && (
-        <div className={`${companyModalOverlayClass} z-[60]`} onClick={() => setIsEventModalOpen(false)}>
-          <div className={`${companyModalPanelClass} overflow-y-auto`} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between px-6 pb-4 pt-8">
-              <div>
-                <h2 className="mb-1 text-[18px] font-semibold text-slate-900">Dodaj wydarzenie do historii</h2>
-                <p className="text-sm text-slate-700">Dodaj nowe wydarzenie do historii współpracy z firmą</p>
-              </div>
-              <button onClick={() => setIsEventModalOpen(false)} className="rounded-md p-1 text-slate-500 hover:bg-slate-100"><XMarkIcon className="h-4 w-4" /></button>
-            </div>
-
-            <div className="space-y-5 px-6 py-5">
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-900">Typ wydarzenia</label>
-                <select 
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm bg-slate-100 outline-none focus:border-scrumdone-blue-main">
-                  {COOPERATION_EVENT_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-900">Tytuł</label>
-                <input 
-                  type="text" 
-                  value={eventTitle}
-                  onChange={(e) => setEventTitle(e.target.value)}
-                  placeholder="np. Podpisanie umowy na projekt X" 
-                  className="w-full rounded-lg bg-slate-100 border border-slate-200 px-3 py-2.5 text-sm placeholder:text-slate-600 outline-none focus:border-scrumdone-blue-main" 
-                />
-              </div>
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-900">Opis <span className="text-slate-700">(opcjonalnie)</span></label>
-                <textarea 
-                  rows={3} 
-                  value={eventDescription}
-                  onChange={(e) => setEventDescription(e.target.value)}
-                  placeholder="Dodatkowe szczegóły..." 
-                  className="w-full resize-none bg-slate-100 rounded-lg border border-slate-200 px-3 py-2.5 text-sm placeholder:text-slate-600 outline-none focus:border-scrumdone-blue-main" 
-                />
-              </div>
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-900">Data</label>
-                <input 
-                  type="date" 
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full rounded-lg bg-slate-100 border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-scrumdone-blue-main" 
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-              <button onClick={() => setIsEventModalOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-900">Anuluj</button>
-              <button onClick={handleAddEvent} className="rounded-lg bg-scrumdone-blue-main px-4 py-2 text-sm font-medium text-white hover:bg-[#00A0DD]">Dodaj wydarzenie</button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };
