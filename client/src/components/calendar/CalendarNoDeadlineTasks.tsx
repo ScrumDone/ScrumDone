@@ -7,6 +7,9 @@ import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { useNavigate } from 'react-router-dom'
 import { getCalendarTaskAccentStyle } from '../../utils/color'
+import { DRAG_FRAME_RING, DRAG_GHOST } from '../../lib/dndStyles'
+import { getGhostIndex, useNoDeadlineDrop } from '../../hooks/calendar/useCalendarDragTarget'
+import { NO_DEADLINE_DROP_KEY } from '../../hooks/calendar/useCalendarDueDateDrag'
 
 type TaskAccentColor = 'blue' | 'orange' | 'red' | 'green' | 'yellow'
 
@@ -21,6 +24,7 @@ export interface CalendarNoDeadlineTask {
     dotColor: TaskDotColor
     priorityHexColor?: string | null
     projectHexColor?: string | null
+    priorityOrder?: number
 }
 
 export interface CalendarNoDeadlineTaskCardProps {
@@ -77,7 +81,7 @@ export const CalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardProp
                     navigate(`/task/${task.id}`)
                 }
             }}
-            className={`flex-none w-full md:max-w-75 cursor-pointer rounded-xl border border-l-4 p-3 transition-colors hover:opacity-90 ${accentClassMap[task.accentColor]} ${backgroundClass}`}
+            className={`group flex-none w-full md:max-w-75 cursor-pointer rounded-xl border border-l-4 p-3 transition-colors hover:opacity-90 ${accentClassMap[task.accentColor]} ${backgroundClass}`}
             style={accentStyles}
         >
             <div className="mb-3 flex min-w-0 items-start gap-3">
@@ -86,7 +90,7 @@ export const CalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardProp
                     style={task.priorityHexColor ? { backgroundColor: task.priorityHexColor } : undefined}
                     aria-hidden="true"
                 />
-                <h2 title={task.title} className="min-w-0 break-words line-clamp-2 font-segoe-ui text-[14px] leading-5 font-medium tracking-[-0.15px] text-slate-900 antialiased">
+                <h2 title={task.title} className="min-w-0 break-words line-clamp-2 font-segoe-ui text-[14px] leading-5 font-medium tracking-[-0.15px] text-slate-900 antialiased transition-colors group-hover:text-scrumdone-blue-main">
                     {task.title}
                 </h2>
             </div>
@@ -117,7 +121,7 @@ const DraggableCalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardPr
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} className="opacity-30">
+            <div ref={setNodeRef} className={`rounded-xl opacity-30 ${DRAG_FRAME_RING}`}>
                 <CalendarNoDeadlineTaskCard task={task} />
             </div>
         )
@@ -130,9 +134,16 @@ const DraggableCalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardPr
     )
 }
 
+// Ghost karty "bez terminu" - bez useDraggable (to samo id nadpisałoby przeciągany węzeł), inert = nieklikalny
+const CalendarNoDeadlineTaskGhost: React.FC<CalendarNoDeadlineTaskCardProps> = ({ task }) => (
+    <div inert className={`rounded-xl ${DRAG_GHOST}`}>
+        <CalendarNoDeadlineTaskCard task={task} />
+    </div>
+)
+
 const DroppableNoDeadlineSection: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { setNodeRef } = useDroppable({
-        id: 'calendar-no-deadline',
+        id: NO_DEADLINE_DROP_KEY,
         data: { type: 'calendar-no-deadline' },
     })
 
@@ -153,6 +164,7 @@ const CalendarNoDeadlineTasks: React.FC<CalendarNoDeadlineTasksProps> = ({
 }) => {
     const [currentPage, setCurrentPage] = useState(1)
     const { data, isLoading } = useAssignments({ Limit: 100 })
+    const { ghost } = useNoDeadlineDrop()
 
     const processedTasks = useMemo(() => {
         if (tasks) return tasks
@@ -172,7 +184,12 @@ const CalendarNoDeadlineTasks: React.FC<CalendarNoDeadlineTasksProps> = ({
     }, [data, tasks])
 
     const totalPages = Math.ceil(processedTasks.length / ITEMS_PER_PAGE) || 1
-    const paginatedTasks = processedTasks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+    const pageStart = (currentPage - 1) * ITEMS_PER_PAGE
+    const paginatedTasks = processedTasks.slice(pageStart, currentPage * ITEMS_PER_PAGE)
+    // Ghost na pozycji wg priorytetu; jeśli wypada na innej stronie, pokazujemy go na brzegu bieżącej
+    const ghostIndex = ghost
+        ? Math.min(Math.max(getGhostIndex(processedTasks, ghost.priorityOrder) - pageStart, 0), paginatedTasks.length)
+        : -1
 
     const content = (
         <>
@@ -206,11 +223,15 @@ const CalendarNoDeadlineTasks: React.FC<CalendarNoDeadlineTasksProps> = ({
                 <div className="p-4 text-center text-slate-500">Ładowanie...</div>
             ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {paginatedTasks.map((task) => (
-                        draggable
-                            ? <DraggableCalendarNoDeadlineTaskCard key={task.id} task={task} />
-                            : <CalendarNoDeadlineTaskCard key={task.id} task={task} />
+                    {paginatedTasks.map((task, index) => (
+                        <React.Fragment key={task.id}>
+                            {ghost && index === ghostIndex ? <CalendarNoDeadlineTaskGhost task={ghost} /> : null}
+                            {draggable
+                                ? <DraggableCalendarNoDeadlineTaskCard task={task} />
+                                : <CalendarNoDeadlineTaskCard task={task} />}
+                        </React.Fragment>
                     ))}
+                    {ghost && ghostIndex === paginatedTasks.length ? <CalendarNoDeadlineTaskGhost task={ghost} /> : null}
                 </div>
             )}
         </>

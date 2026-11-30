@@ -2,7 +2,8 @@ import React from 'react'
 import { format, isSameDay } from 'date-fns'
 import { pl } from 'date-fns/locale'
 import { useDroppable } from '@dnd-kit/core'
-import DraggableCalendarTask from './DraggableCalendarTask'
+import { CalendarDayTasks } from './DraggableCalendarTask'
+import { useCalendarDayDrop } from '../../hooks/calendar/useCalendarDragTarget'
 import CalendarShowMoreButton from './CalendarShowMoreButton'
 import { toDayKey } from '../../lib/calendarRange'
 import type { CalendarTask } from '../../types/calendar'
@@ -25,16 +26,17 @@ const CalendarDayListItem: React.FC<{
 }> = ({ day, tasks, dayTotal, onShowMore }) => {
     const dayKey = toDayKey(day)
     // Ten sam identyfikator co kolumna w siatce - na telefonie siatka nie jest renderowana, więc nie ma konfliktu
-    const { setNodeRef, isOver } = useDroppable({
+    const { setNodeRef } = useDroppable({
         id: dayKey,
         data: { type: 'calendar-day', date: dayKey },
     })
     const isToday = isSameDay(day, new Date())
+    const { ghost, ghostIndex } = useCalendarDayDrop(dayKey, tasks)
 
     return (
         <section
             ref={setNodeRef}
-            className={`overflow-hidden rounded-[10px] border bg-white transition-colors ${isOver ? 'border-scrumdone-blue-main' : 'border-slate-200'}`}
+            className="overflow-hidden rounded-[10px] border border-slate-200 bg-white"
         >
             <header className={`flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 ${isToday ? 'bg-[#eef9ff]' : ''}`}>
                 <p className={`font-segoe-ui text-[14px] leading-5 antialiased first-letter:uppercase ${isToday ? 'font-medium text-[#00aaff]' : 'text-slate-900'}`}>
@@ -44,10 +46,10 @@ const CalendarDayListItem: React.FC<{
             </header>
 
             <div className="flex flex-col gap-2 p-2">
-                {tasks.length === 0 ? (
+                {tasks.length === 0 && !ghost ? (
                     <p className="px-1 py-1 font-segoe-ui text-[12px] text-slate-400">Brak zadań</p>
                 ) : (
-                    tasks.map((task) => <DraggableCalendarTask key={task.id} task={task} />)
+                    <CalendarDayTasks tasks={tasks} ghost={ghost} ghostIndex={ghostIndex} />
                 )}
                 <CalendarShowMoreButton
                     dayKey={dayKey}

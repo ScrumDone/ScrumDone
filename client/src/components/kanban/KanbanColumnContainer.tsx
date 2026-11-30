@@ -1,12 +1,11 @@
 import React, { useMemo } from 'react';
 import { formatCount, PLURALS } from '../../utils/plural';
 import { useDroppable } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { KANBAN_COLUMN_PAGE_SIZE, useKanbanColumnAssignments } from '../../hooks/assignments/useAssignments';
 import { assignmentToKanbanCard } from '../../lib/assignmentMappers';
 import type { Assignment, AssignmentQueryParams } from '../../types/assignment';
-import { compareAssignments } from '../../utils/assignmentOrder';
-import { KanbanTaskCard } from './KanbanTaskCard';
+import { compareAssignments, insertAssignmentSorted } from '../../utils/assignmentOrder';
+import { KanbanTaskCard, KanbanTaskCardGhost } from './KanbanTaskCard';
 
 type KanbanCardVM = ReturnType<typeof assignmentToKanbanCard>;
 
@@ -16,6 +15,8 @@ type KanbanColumnContainerProps = {
   accentColor: string;
   baseQuery: AssignmentQueryParams;
   enabled: boolean;
+  // Przeciągane zadanie - pokazywane jako ghost tylko w kolumnie docelowej (null w pozostałych)
+  ghostAssignment: Assignment | null;
   openMenuTaskId: string | null;
   menuRef: React.RefObject<HTMLDivElement | null>;
   onMenuToggle: (taskId: string) => void;
@@ -30,6 +31,7 @@ const KanbanColumnContainer: React.FC<KanbanColumnContainerProps> = ({
   accentColor,
   baseQuery,
   enabled,
+  ghostAssignment,
   openMenuTaskId,
   menuRef,
   onMenuToggle,
@@ -37,7 +39,7 @@ const KanbanColumnContainer: React.FC<KanbanColumnContainerProps> = ({
   onDeleteTask,
   onTaskClick,
 }) => {
-  const { setNodeRef, isOver } = useDroppable({ id: statusId });
+  const { setNodeRef } = useDroppable({ id: statusId });
   const {
     data,
     isLoading,
@@ -53,9 +55,23 @@ const KanbanColumnContainer: React.FC<KanbanColumnContainerProps> = ({
 
   const totalCount = Number(data?.pages[0]?.totalCount ?? 0);
 
-  const tasks = useMemo(
-    () => [...loadedAssignments].sort(compareAssignments).map(assignmentToKanbanCard),
+  const sortedAssignments = useMemo(
+    () => [...loadedAssignments].sort(compareAssignments),
     [loadedAssignments],
+  );
+
+  const tasks = useMemo(() => sortedAssignments.map(assignmentToKanbanCard), [sortedAssignments]);
+
+  // Ghost wstawiamy tą samą funkcją, której używa cache po zmianie statusu,
+  // więc stoi dokładnie tam, gdzie karta pojawi się po upuszczeniu.
+  const ghostIndex = useMemo(() => {
+    if (!ghostAssignment) return -1;
+    return insertAssignmentSorted(sortedAssignments, ghostAssignment).findIndex((item) => item.id === ghostAssignment.id);
+  }, [ghostAssignment, sortedAssignments]);
+
+  const ghostTask = useMemo(
+    () => (ghostAssignment && ghostIndex !== -1 ? assignmentToKanbanCard(ghostAssignment) : null),
+    [ghostAssignment, ghostIndex],
   );
 
   const showPagedCount = hasNextPage || totalCount > KANBAN_COLUMN_PAGE_SIZE;
@@ -63,6 +79,7 @@ const KanbanColumnContainer: React.FC<KanbanColumnContainerProps> = ({
 
   return (
     <section
+      ref={setNodeRef}
       className={[
         'flex min-h-80 min-w-0 flex-col gap-2',
         // Separator between columns: horizontal on narrow screens, vertical on xl (5-column grid)
@@ -87,23 +104,21 @@ const KanbanColumnContainer: React.FC<KanbanColumnContainerProps> = ({
         </span>
       </header>
 
-      <SortableContext items={tasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-        <div
-          ref={setNodeRef}
-          className={`mt-2 flex flex-1 flex-col gap-2 rounded-lg transition-colors ${isOver ? 'bg-slate-50' : ''}`}
-        >
-          {isLoading && (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-6 text-center font-segoe-ui text-sm text-slate-500 animate-pulse">
-              Ładowanie zadań...
-            </div>
-          )}
+      {/* Cała kolumna (z nagłówkiem) jest strefą zrzutu; cel pokazuje ghost, kolumna się nie podświetla */}
+      <div className="mt-2 flex flex-1 flex-col gap-2">
+        {isLoading && (
+          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-6 text-center font-segoe-ui text-sm text-slate-500 animate-pulse">
+            Ładowanie zadań...
+          </div>
+        )}
 
-          {!isLoading && tasks.map((task) => {
-            const assignment = loadedAssignments.find((item) => item.id === task.id);
+        {!isLoading && tasks.map((task, index) => {
+          const assignment = loadedAssignments.find((item) => item.id === task.id);
 
-            return (
+          return (
+            <React.Fragment key={task.id}>
+              {ghostTask && index === ghostIndex ? <KanbanTaskCardGhost task={ghostTask} /> : null}
               <KanbanTaskCard
-                key={task.id}
                 task={task}
                 isMenuOpen={openMenuTaskId === task.id}
                 menuRef={menuRef}
@@ -112,25 +127,27 @@ const KanbanColumnContainer: React.FC<KanbanColumnContainerProps> = ({
                 onDelete={() => onDeleteTask(task)}
                 onClick={() => onTaskClick(task)}
               />
-            );
-          })}
+            </React.Fragment>
+          );
+        })}
 
-          {!isLoading && tasks.length === 0 && (
-            <div className="h-24 rounded-lg border-2 border-dashed border-slate-100 bg-slate-50/50" />
-          )}
+        {!isLoading && ghostTask && ghostIndex === tasks.length ? <KanbanTaskCardGhost task={ghostTask} /> : null}
 
-          {!isLoading && hasNextPage && (
-            <button
-              type="button"
-              onClick={() => fetchNextPage()}
-              disabled={isFetchingNextPage}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-segoe-ui text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isFetchingNextPage ? 'Ładowanie...' : 'Pokaż więcej'}
-            </button>
-          )}
-        </div>
-      </SortableContext>
+        {!isLoading && tasks.length === 0 && !ghostTask && (
+          <div className="h-24 rounded-lg border-2 border-dashed border-slate-100 bg-slate-50/50" />
+        )}
+
+        {!isLoading && hasNextPage && (
+          <button
+            type="button"
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-segoe-ui text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isFetchingNextPage ? 'Ładowanie...' : 'Pokaż więcej'}
+          </button>
+        )}
+      </div>
     </section>
   );
 };

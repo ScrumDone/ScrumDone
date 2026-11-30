@@ -1,7 +1,8 @@
 import React from 'react'
 import { format, addDays, isSameDay } from 'date-fns'
 import { useDroppable } from '@dnd-kit/core'
-import DraggableCalendarTask from './DraggableCalendarTask'
+import { CalendarDayTasks } from './DraggableCalendarTask'
+import { useCalendarDayDrop } from '../../hooks/calendar/useCalendarDragTarget'
 import CalendarShowMoreButton from './CalendarShowMoreButton'
 import { toDayKey } from '../../lib/calendarRange'
 import type { CalendarTask } from '../../types/calendar'
@@ -28,6 +29,7 @@ const CalendarDayColumn: React.FC<{
         id: dateString,
         data: { type: 'calendar-day', date: dateString },
     })
+    const { ghost, ghostIndex } = useCalendarDayDrop(dateString, tasks)
 
     return (
         <article
@@ -44,9 +46,7 @@ const CalendarDayColumn: React.FC<{
             <div className={`flex min-h-0 flex-1 flex-col p-2 ${bodyBgClass}`}>
                 {/* Kolumna ma stałą wysokość - nadmiar zadań przewija się w środku */}
                 <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [scrollbar-width:thin]">
-                    {tasks.map((task) => (
-                        <DraggableCalendarTask key={task.id} task={task} />
-                    ))}
+                    <CalendarDayTasks tasks={tasks} ghost={ghost} ghostIndex={ghostIndex} />
                 </div>
                 <CalendarShowMoreButton
                     dayKey={dateString}

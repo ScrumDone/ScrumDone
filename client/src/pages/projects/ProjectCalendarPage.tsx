@@ -13,6 +13,7 @@ import CalendarNoDeadlineTasks from '../../components/calendar/CalendarNoDeadlin
 import CalendarNoDeadlineDrawer from '../../components/calendar/CalendarNoDeadlineDrawer'
 import CalendarDayList from '../../components/calendar/CalendarDayList'
 import CalendarDragOverlay from '../../components/calendar/CalendarDragOverlay'
+import { CalendarDragProvider } from '../../components/calendar/CalendarDragContext'
 import CalendarDayTasksModal from '../../components/calendar/CalendarDayTasksModal'
 import { useProject } from '../../hooks/projects/useProject'
 import { useAssignmentPriorities } from '../../hooks/assignments/useAssignmentPriorities'
@@ -145,8 +146,10 @@ const ProjectCalendarPage: React.FC = () => {
   const {
     sensors,
     activeId,
+    dropTargetKey,
     optimisticDueDates,
     handleDragStart,
+    handleDragOver,
     handleDragEnd,
     handleDragCancel,
   } = useCalendarDueDateDrag()
@@ -219,9 +222,11 @@ const ProjectCalendarPage: React.FC = () => {
         <DndContext
           sensors={sensors}
           onDragStart={handleDragStart}
+          onDragOver={(event) => handleDragOver(event, calendarTasks, noDeadlineTasks)}
           onDragEnd={(event) => handleDragEnd(event, calendarTasks, noDeadlineTasks)}
           onDragCancel={handleDragCancel}
         >
+        <CalendarDragProvider activeId={activeId} dropTargetKey={dropTargetKey} calendarTasks={calendarTasks} noDeadlineTasks={noDeadlineTasks}>
           <div className="flex w-full flex-col">
             <ProjectTopBar projectId={projectId} />
             <section className="mx-4 mt-6 pb-24 sm:mx-6 md:pb-8">
@@ -295,6 +300,7 @@ const ProjectCalendarPage: React.FC = () => {
           </div>
           {!isDesktop ? <CalendarNoDeadlineDrawer tasks={noDeadlineTasks} /> : null}
           <CalendarDragOverlay activeId={activeId} calendarTasks={calendarTasks} noDeadlineTasks={noDeadlineTasks} />
+        </CalendarDragProvider>
         </DndContext>
         <CalendarDayTasksModal
           dayKey={moreTasksDayKey}

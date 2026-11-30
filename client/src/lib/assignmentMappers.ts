@@ -58,6 +58,10 @@ export const assignmentToCalendarTask = (a: Assignment, projectHexColor: string 
     colorVariant: 'blue' as const,
     priorityHexColor: a.priority?.hexColor ?? null,
     projectHexColor,
+    // Potrzebne do ghosta: pozycja w dniu (kolejność priorytetu) i karta "bez terminu" przy zdejmowaniu terminu
+    priorityOrder: a.priority?.order ?? 0,
+    assigneeInitials: a.assignees[0]?.name ? getInitialsFromName(a.assignees[0].name) : '??',
+    assigneeName: a.assignees[0]?.name ?? 'Unassigned',
   }
 };
 
@@ -74,6 +78,7 @@ export const assignmentToNoDeadlineTask = (a: Assignment, projectHexColor: strin
     dotColor: fallbackColor,
     priorityHexColor: a.priority?.hexColor ?? null,
     projectHexColor,
+    priorityOrder: a.priority?.order ?? 0,
   }
 };
 
