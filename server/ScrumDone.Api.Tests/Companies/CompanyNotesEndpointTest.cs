@@ -18,16 +18,15 @@ public class CompanyNotesEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var companyId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
 
         await app.SeedDatabaseAsync(db =>
         {
-            db.Users.Add(new User { Id = userId, Name = "Test User", Email = "test1@example.com", UserName = "test1example.com" });
             db.Companies.Add(new Company { Id = companyId, Name = "Target Company" });
             return Task.CompletedTask;
         });
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User");
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var request = new CompanyNoteCreateDto { Content = "This is a test note." };
 
@@ -41,6 +40,54 @@ public class CompanyNotesEndpointTests
     }
 
     [Fact]
+    public async Task CreateCompanyNote_AuthorIsLoggedInUser_NotFirstUserInDatabase()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var companyId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Companies.Add(new Company { Id = companyId, Name = "Target Company" });
+            return Task.CompletedTask;
+        });
+        // Najpierw inny użytkownik - wcześniej to on zostawał autorem (Users.FirstAsync())
+        await TestAuth.SeedUserWithPasswordAsync(app, "first", "First User");
+        var authorId = await TestAuth.SeedUserWithPasswordAsync(app, "author", "Logged In User");
+
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
+
+        var response = await client.PostAsJsonAsync($"/api/companies/{companyId}/notes",
+            new CompanyNoteCreateDto { Content = "Note written by the logged in user." });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var note = await TestResponse.ReadJsonAsync<CompanyNoteDto>(response);
+        Assert.Equal(authorId, note.Author.Id);
+        Assert.Equal("Logged In User", note.Author.Name);
+    }
+
+    [Fact]
+    public async Task CreateCompanyNote_WithoutSession_ReturnsUnauthorized()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var companyId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Companies.Add(new Company { Id = companyId, Name = "Target Company" });
+            return Task.CompletedTask;
+        });
+        await TestAuth.SeedUserWithPasswordAsync(app, "someone", "Someone");
+
+        using var client = app.CreateClient();
+
+        var response = await client.PostAsJsonAsync($"/api/companies/{companyId}/notes",
+            new CompanyNoteCreateDto { Content = "Anonymous note" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateCompanyNote_WithEmptyContent_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
@@ -51,8 +98,9 @@ public class CompanyNotesEndpointTests
             db.Companies.Add(new Company { Id = companyId, Name = "Target Company" });
             return Task.CompletedTask;
         });
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User");
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var request = new CompanyNoteCreateDto { Content = "" };
 
@@ -65,7 +113,8 @@ public class CompanyNotesEndpointTests
     public async Task CreateCompanyNote_NonExistentCompany_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User");
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var request = new CompanyNoteCreateDto { Content = "Note for missing company" };
         var response = await client.PostAsJsonAsync($"/api/companies/{Guid.NewGuid()}/notes", request);

@@ -21,7 +21,7 @@ namespace ScrumDone.Api.Services
         //Notes
         Task<PagedResultDto<CompanyNoteDto>> GetCompanyNotesAsync(Guid id, CompanyNoteQueryDto query);
 
-        Task<CompanyNoteDto> CreateCompanyNoteAsync(Guid id, CompanyNoteCreateDto query);
+        Task<CompanyNoteDto> CreateCompanyNoteAsync(Guid id, CompanyNoteCreateDto query, Guid authorId);
 
         Task<CompanyNoteDto> UpdateCompanyNoteAsync(Guid id, Guid noteId, CompanyNoteUpdateDto query);
 
@@ -39,7 +39,7 @@ namespace ScrumDone.Api.Services
         //Logs
         Task<PagedResultDto<CooperationLogDto>> GetCompanyLogsAsync(Guid id, CooperationLogQueryDto query);
 
-        Task<CooperationLogDto> CreateCompanyLogAsync(Guid id, CooperationLogCreateDto dto);
+        Task<CooperationLogDto> CreateCompanyLogAsync(Guid id, CooperationLogCreateDto dto, Guid authorId);
 
         Task<CooperationLogDto> UpdateCompanyLogAsync(Guid id, Guid logId, CooperationLogUpdateDto dto);
 
