@@ -29,6 +29,7 @@ import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import Avatar from '../../components/common/Avatar';
+import ScrollableTaskList from '../../components/common/ScrollableTaskList';
 import CalendarPeopleFilter from '../../components/common/PeopleFilter';
 import SprintEditModal, { type SprintEditDraft } from '../../components/sprints/SprintEditModal';
 import SprintCreateModal from '../../components/sprints/SprintCreateModal';
@@ -1182,11 +1183,12 @@ const ProjectSprintsPage: React.FC = () => {
                   </div>
                 ) : (
                   <SortableContext items={backlogTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                    <div className="flex flex-col gap-2">
+                    {/* Widać 5 zadań, reszta przewija się wewnątrz Backlogu */}
+                    <ScrollableTaskList visibleCount={5} className="flex flex-col gap-2">
                       {backlogTasks.map((task) => (
                         <BacklogTaskCard key={task.id} task={task} onClick={() => navigate(`/task/${task.id}`)} />
                       ))}
-                    </div>
+                    </ScrollableTaskList>
                   </SortableContext>
                 )}
               </BacklogDropZone>
