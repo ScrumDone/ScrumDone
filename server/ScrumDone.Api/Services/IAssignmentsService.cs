@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Companies;
+using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 
 namespace ScrumDone.Api.Services
@@ -23,6 +24,10 @@ namespace ScrumDone.Api.Services
 
         Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto);
         Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto);
+
+        Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query);
+        Task<MessageDto> CreateMessageForAssignmentAsync(Guid id, MessageCreateDto dto, Guid authorId);
+
         Task<IEnumerable<AssignmentStatusDto>> GetStatusesAsync();
         Task<IEnumerable<AssignmentPriorityDto>> GetPrioritiesAsync();
     }

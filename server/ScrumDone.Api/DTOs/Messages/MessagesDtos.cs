@@ -11,6 +11,7 @@ namespace ScrumDone.Api.DTOs.Messages
         public Guid Id { get; set; }
         public Guid? ParentMessageId { get; set; }
         public bool IsEdited { get; set; }
+        public bool IsDeleted { get; set; }
         public string Text { get; set; }
         public UserSummaryDto AuthorProfile { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

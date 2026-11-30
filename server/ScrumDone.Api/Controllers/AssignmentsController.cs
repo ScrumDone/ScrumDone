@@ -1,8 +1,11 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Services;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
@@ -20,10 +23,14 @@ namespace ScrumDone.Api.Controllers
         // subtasks are created via POST /projects/{id}/assignments with parentAssignmentId in body
         // assignees and labels managed via dedicated sub-routes (MTM attach/detach)
 
+        private readonly UserManager<User> _userManager;
         private readonly IAssignmentsService _assignmentsService;
 
-        public AssignmentsController(IAssignmentsService assignmentsService)
+        public AssignmentsController(IAssignmentsService assignmentsService,
+            UserManager<User> userManager,
+            IMessagesService messagesService)
         {
+            _userManager = userManager;
             _assignmentsService = assignmentsService;
         }
 
@@ -150,6 +157,43 @@ namespace ScrumDone.Api.Controllers
         //{
         //    return StatusCode(StatusCodes.Status501NotImplemented);
         //}
+
+        // /assignment-messages
+
+        [HttpGet("{id}/messages")]
+        [ProducesResponseType(typeof(PagedResultDto<MessageDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> GetMessages(
+            [FromRoute] Guid id,
+            [FromQuery] MessagesQueryDto query,
+            [FromServices] IValidator<MessagesQueryDto> validator)
+        {
+            await validator.ValidateAndThrowAsync(query);
+            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query));
+        }
+
+        [HttpPost("{id}/messages")]
+        [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> CreateMessage(
+            [FromRoute] Guid id,
+            [FromBody] MessageCreateDto dto,
+            [FromServices] IValidator<MessageCreateDto> validator)
+        {
+            await validator.ValidateAndThrowAsync(dto);
+
+            var userIdString = _userManager.GetUserId(User);
+            if (!Guid.TryParse(userIdString, out var authorId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _assignmentsService.CreateMessageForAssignmentAsync(id, dto, authorId);
+
+            return StatusCode(StatusCodes.Status201Created, result);
+        }
+
 
         // /assignment-priorities
 

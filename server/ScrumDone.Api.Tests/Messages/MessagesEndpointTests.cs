@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Auth;
@@ -93,6 +94,7 @@ public class MessagesEndpointTests
 
     // ─────────────────────────────────────────────────────────
     // GET /api/assignments/{assignmentId}/messages
+    // (now served by AssignmentsController, same URL)
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -170,8 +172,114 @@ public class MessagesEndpointTests
         Assert.True(TestResponse.HasValidationError(problem, "Limit"));
     }
 
+    [Fact]
+    public async Task GetMessages_SoftDeletedMessage_IsReturnedWithBlankTextAndFlagged()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+        var messageId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db);
+
+            db.Set<Message>().Add(new Message
+            {
+                Id = messageId,
+                AssignmentId = assignmentId,
+                AuthorId = user.Id,
+                Text = "original text that should be hidden",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+                // NOTE: leave IsDeleted at its default (false).
+                // The soft-delete interceptor resets IsDeleted on Added entities,
+                // so the only reliable way to get a soft-deleted row is via the
+                // DELETE endpoint below — same path production uses.
+            });
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+
+        var deleteResponse = await client.DeleteAsync($"/api/messages/{messageId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var page = await TestResponse.ReadJsonAsync<PagedResultDto<MessageDto>>(response);
+        Assert.NotNull(page);
+
+        var message = Assert.Single(page.Items);
+        Assert.True(message.IsDeleted);
+        Assert.Equal(string.Empty, message.Text);
+    }
+
+    [Fact]
+    public async Task GetMessages_WhenParentIsSoftDeleted_RepliesAreStillReturned()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+        var parentId = Guid.NewGuid();
+        var replyId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db);
+
+            db.Set<Message>().AddRange(
+                new Message
+                {
+                    Id = parentId,
+                    AssignmentId = assignmentId,
+                    AuthorId = user.Id,
+                    Text = "parent to be soft-deleted",
+                    CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+                    UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-1)
+                },
+                new Message
+                {
+                    Id = replyId,
+                    AssignmentId = assignmentId,
+                    ParentMessageId = parentId,
+                    AuthorId = user.Id,
+                    Text = "a reply that must stay visible",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                });
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+
+        var deleteResponse = await client.DeleteAsync($"/api/messages/{parentId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var page = await TestResponse.ReadJsonAsync<PagedResultDto<MessageDto>>(response);
+        Assert.NotNull(page);
+
+        var items = page.Items.ToList();
+        Assert.Equal(2, items.Count);
+
+        var parent = items.Single(m => m.Id == parentId);
+        var reply = items.Single(m => m.Id == replyId);
+
+        Assert.True(parent.IsDeleted);
+        Assert.Equal(string.Empty, parent.Text);
+        Assert.Equal(parentId, reply.ParentMessageId);
+        Assert.Equal("a reply that must stay visible", reply.Text);
+    }
+
     // ─────────────────────────────────────────────────────────
     // POST /api/assignments/{assignmentId}/messages
+    // (now served by AssignmentsController, same URL)
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -181,10 +289,7 @@ public class MessagesEndpointTests
         using var client = app.CreateClient(); // Brak zalogowania -> brak ciasteczka auth
         var assignmentId = Guid.NewGuid();
 
-        var request = new MessageCreateDto
-        {
-            Text = "Unauthorized attempt"
-        };
+        var request = new MessageCreateDto { Text = "Unauthorized attempt" };
 
         var response = await client.PostAsJsonAsync($"/api/assignments/{assignmentId}/messages", request);
 
@@ -195,7 +300,7 @@ public class MessagesEndpointTests
     public async Task CreateMessage_WithValidData_ReturnsCreatedMessage()
     {
         using var app = new ScrumDoneApiFactory();
-        var user = await SeedUser(app, "alice", "alice@example.com");
+        await SeedUser(app, "alice", "alice@example.com");
         var assignmentId = Guid.Empty;
 
         await app.SeedDatabaseAsync(db =>
@@ -221,6 +326,7 @@ public class MessagesEndpointTests
         Assert.Equal(request.Text, created.Text);
         Assert.Null(created.ParentMessageId);
         Assert.False(created.IsEdited);
+        Assert.False(created.IsDeleted);
     }
 
     [Fact]
@@ -321,7 +427,7 @@ public class MessagesEndpointTests
     public async Task CreateMessage_WithMaxLengthText_ReturnsCreated()
     {
         using var app = new ScrumDoneApiFactory();
-        var user = await SeedUser(app, "alice", "alice@example.com");
+        await SeedUser(app, "alice", "alice@example.com");
         var assignmentId = Guid.Empty;
 
         await app.SeedDatabaseAsync(db =>
@@ -383,10 +489,7 @@ public class MessagesEndpointTests
 
         using var client = app.CreateClient();
 
-        var request = new MessageUpdateDto
-        {
-            Text = "Content has been revised."
-        };
+        var request = new MessageUpdateDto { Text = "Content has been revised." };
 
         var response = await client.PatchAsJsonAsync($"/api/messages/{messageId}", request);
 
@@ -394,6 +497,8 @@ public class MessagesEndpointTests
 
         var updated = await TestResponse.ReadJsonAsync<MessageDto>(response);
         Assert.Equal(request.Text, updated.Text);
+        Assert.True(updated.IsEdited);
+        Assert.False(updated.IsDeleted);
     }
 
     [Fact]
@@ -447,7 +552,7 @@ public class MessagesEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
-    // DELETE /api/messages/{id}
+    // DELETE /api/messages/{id}  (soft delete via interceptor)
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -479,6 +584,61 @@ public class MessagesEndpointTests
         var response = await client.DeleteAsync($"/api/messages/{messageId}");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteMessage_ExistingId_SoftDeletesAndKeepsRowInDatabase()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var messageId = Guid.NewGuid();
+        var assignmentId = Guid.Empty;
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db);
+
+            db.Set<Message>().Add(new Message
+            {
+                Id = messageId,
+                AssignmentId = assignmentId,
+                AuthorId = user.Id,
+                Text = "Message that must be soft-deleted",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            });
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+
+        var deleteResponse = await client.DeleteAsync($"/api/messages/{messageId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        // Soft delete: row must still exist in the DB, flagged IsDeleted = true.
+        // IgnoreQueryFilters bypasses the global !IsDeleted filter so we can see it.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Set<Message>()
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(m => m.Id == messageId);
+
+            Assert.NotNull(row);
+            Assert.True(row.IsDeleted);
+        }
+
+        // GET with IgnoreQueryFilters still surfaces it, blanked and flagged
+        var getResponse = await client.GetAsync($"/api/assignments/{assignmentId}/messages");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var page = await TestResponse.ReadJsonAsync<PagedResultDto<MessageDto>>(getResponse);
+        Assert.NotNull(page);
+
+        var message = Assert.Single(page.Items);
+        Assert.True(message.IsDeleted);
+        Assert.Equal(string.Empty, message.Text);
     }
 
     [Fact]
