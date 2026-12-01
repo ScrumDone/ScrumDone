@@ -84,6 +84,9 @@ public class UsersEndpointTests
         return id;
     }
 
+    private static StringContent Json(string raw) =>
+        new(raw, Encoding.UTF8, "application/json");
+
     // ─────────────────────────────────────────────────────────
     // GET /api/users
     // ─────────────────────────────────────────────────────────
@@ -261,8 +264,7 @@ public class UsersEndpointTests
         using var app = new ScrumDoneApiFactory();
         using var client = app.CreateClient();
 
-        var payload = new StringContent("{\"Name\":\"New Name\"}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync("/api/users/current", payload);
+        var response = await client.PatchAsync("/api/users/current", Json("{\"Name\":\"New Name\"}"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -274,8 +276,7 @@ public class UsersEndpointTests
         var user = await SeedUser(app, userName: "bob", name: "Original Bob");
         using var client = await CreateAuthenticatedClient(app, "bob");
 
-        var payload = new StringContent("{\"Name\":\"Updated Bob\"}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync("/api/users/current", payload);
+        var response = await client.PatchAsync("/api/users/current", Json("{\"Name\":\"Updated Bob\"}"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -293,11 +294,10 @@ public class UsersEndpointTests
     public async Task EditCurrentUser_EmptyName_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        var user = await SeedUser(app, userName: "eve", name: "Eve");
+        await SeedUser(app, userName: "eve", name: "Eve");
         using var client = await CreateAuthenticatedClient(app, "eve");
 
-        var payload = new StringContent("{\"Name\":\"\"}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync("/api/users/current", payload);
+        var response = await client.PatchAsync("/api/users/current", Json("{\"Name\":\"\"}"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -307,18 +307,17 @@ public class UsersEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
-    // PATCH /api/users/{id}/admin
+    // PATCH /api/users/{id}  — admin edit (was /{id}/admin)
     // ─────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task AdminEditUser_WithValidData_UpdatesSpecifiedUser()
+    public async Task AdminEditUser_WithValidName_UpdatesNameOnly()
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "employee", email: "emp@example.com", name: "Old Name");
         using var client = app.CreateClient();
 
-        var payload = new StringContent("{\"Name\":\"Admin Updated Name\"}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync($"/api/users/{targetUser.Id}/admin", payload);
+        var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"Name\":\"Admin Updated Name\"}"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -330,6 +329,67 @@ public class UsersEndpointTests
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
         Assert.Equal("Admin Updated Name", dbUser!.Name);
+        Assert.Equal("employee", dbUser.UserName);        // unchanged
+        Assert.Equal("emp@example.com", dbUser.Email);    // unchanged
+    }
+
+    [Fact]
+    public async Task AdminEditUser_WithValidUserName_UpdatesUserNameOnly()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "oldusername", email: "emp@example.com", name: "Emp Name");
+        using var client = app.CreateClient();
+
+        var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"UserName\":\"newusername\"}"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
+        Assert.Equal("newusername", dbUser!.UserName);
+        Assert.Equal("Emp Name", dbUser.Name);          // unchanged
+        Assert.Equal("emp@example.com", dbUser.Email);  // unchanged
+    }
+
+    [Fact]
+    public async Task AdminEditUser_WithValidEmail_UpdatesEmailOnly()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "empid", email: "old@example.com", name: "Emp Name");
+        using var client = app.CreateClient();
+
+        var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"Email\":\"new@example.com\"}"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
+        Assert.Equal("new@example.com", dbUser!.Email);
+        Assert.Equal("empid", dbUser.UserName);   // unchanged
+        Assert.Equal("Emp Name", dbUser.Name);    // unchanged
+    }
+
+    [Fact]
+    public async Task AdminEditUser_WithAllFields_UpdatesAll()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "oldid", email: "old@example.com", name: "Old Name");
+        using var client = app.CreateClient();
+
+        var response = await client.PatchAsync(
+            $"/api/users/{targetUser.Id}",
+            Json("{\"Name\":\"New Name\",\"UserName\":\"newid\",\"Email\":\"new@example.com\"}"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
+        Assert.Equal("New Name", dbUser!.Name);
+        Assert.Equal("newid", dbUser.UserName);
+        Assert.Equal("new@example.com", dbUser.Email);
     }
 
     [Fact]
@@ -339,8 +399,26 @@ public class UsersEndpointTests
         var targetUser = await SeedUser(app, userName: "employee2", email: "emp2@example.com", name: "Valid Name");
         using var client = app.CreateClient();
 
-        var payload = new StringContent("{\"Name\":\"\"}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync($"/api/users/{targetUser.Id}/admin", payload);
+        var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"Name\":\"\"}"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await TestResponse.ReadJsonAsync<ValidationProblemDetails>(response);
+        Assert.Equal(400, problem.Status);
+        Assert.True(TestResponse.HasValidationError(problem, "Name"));
+    }
+
+    [Fact]
+    public async Task AdminEditUser_WithNameExceeding50Chars_ReturnsBadRequestProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "longname", email: "long@example.com");
+        using var client = app.CreateClient();
+
+        var longName = new string('A', 51);
+        var response = await client.PatchAsync(
+            $"/api/users/{targetUser.Id}",
+            Json($"{{\"Name\":\"{longName}\"}}"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -355,8 +433,7 @@ public class UsersEndpointTests
         using var app = new ScrumDoneApiFactory();
         using var client = app.CreateClient();
 
-        var payload = new StringContent("{\"Name\":\"Ghost User\"}", Encoding.UTF8, "application/json");
-        var response = await client.PatchAsync($"/api/users/{Guid.NewGuid()}/admin", payload);
+        var response = await client.PatchAsync($"/api/users/{Guid.NewGuid()}", Json("{\"Name\":\"Ghost User\"}"));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
@@ -364,12 +441,52 @@ public class UsersEndpointTests
         Assert.Equal(404, problem.Status);
     }
 
+    [Fact]
+    public async Task AdminEditUser_WithDuplicateUserName_ReturnsConflict()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "targetone", email: "t1@example.com");
+        await SeedUser(app, userName: "alreadyexists", email: "t2@example.com");
+        using var client = app.CreateClient();
+
+        var response = await client.PatchAsync(
+            $"/api/users/{targetUser.Id}",
+            Json("{\"UserName\":\"alreadyexists\"}"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
+        Assert.Equal("targetone", dbUser!.UserName); // unchanged
+    }
+
+    [Fact]
+    public async Task AdminEditUser_WithDuplicateEmail_ReturnsConflict()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var targetUser = await SeedUser(app, userName: "targettwo", email: "t3@example.com");
+        await SeedUser(app, userName: "other", email: "occupied@example.com");
+        using var client = app.CreateClient();
+
+        var response = await client.PatchAsync(
+            $"/api/users/{targetUser.Id}",
+            Json("{\"Email\":\"occupied@example.com\"}"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
+        Assert.Equal("t3@example.com", dbUser!.Email); // unchanged
+    }
+
     // ─────────────────────────────────────────────────────────
-    // PATCH /api/users/block/{id} & /api/users/remove/{id}
+    // PUT /api/users/{id}/block  (was PATCH /block/{id})
     // ─────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task BlockUser_ExistingId_BlocksUserAndReturnsConflictOnLogin()
+    public async Task BlockUser_ExistingId_LocksUserOutAndLoginReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
         await SeedUserWithPassword(app, "toblock", "toblock@example.com", ValidPassword);
@@ -384,18 +501,33 @@ public class UsersEndpointTests
 
         using var client = app.CreateClient();
 
-        // 1. Blokujemy użytkownika
-        var blockResponse = await client.PatchAsync($"/api/users/block/{targetUserId}", null);
+        // 1. Block via new PUT route
+        var blockResponse = await client.PutAsync($"/api/users/{targetUserId}/block", null);
         Assert.Equal(HttpStatusCode.OK, blockResponse.StatusCode);
 
-        // 2. Próbujemy zalogować się na zablokowane konto
+        // 2. Verify DB state — lockout end should be far in the future
+        using (var scope = app.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var user = await userManager.FindByIdAsync(targetUserId.ToString());
+            Assert.NotNull(user);
+            Assert.True(await userManager.GetLockoutEnabledAsync(user!));
+            var lockoutEnd = await userManager.GetLockoutEndDateAsync(user!);
+            Assert.NotNull(lockoutEnd);
+            Assert.True(lockoutEnd > DateTimeOffset.UtcNow.AddYears(100));
+        }
+
+        // 3. Login must fail — now generically 400, no longer 409 "User is blocked"
         var loginDto = new LoginDto { UserName = "toblock", Password = ValidPassword };
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", loginDto);
 
-        // 3. Oczekujemy 409 Conflict i braku ciasteczka sesyjnego
-        Assert.Equal(HttpStatusCode.Conflict, loginResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, loginResponse.StatusCode);
         Assert.False(loginResponse.Headers.Contains("Set-Cookie"));
     }
+
+    // ─────────────────────────────────────────────────────────
+    // PATCH /api/users/remove/{id}  (unchanged)
+    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task RemoveUser_NonExistentId_ReturnsNotFoundProblem()
@@ -412,11 +544,11 @@ public class UsersEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
-    // PUT /api/users/{id}/roles
+    // PUT /api/users/{id}/roles  — now returns RoleDto list
     // ─────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task PutRoles_ValidRoles_AssignsRolesAndReturnsOk()
+    public async Task PutRoles_ValidRoles_ReturnsAssignedRoles()
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "roleuser", email: "roles@example.com");
@@ -440,11 +572,18 @@ public class UsersEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
+        // Response body must contain the assigned roles
+        var assignedRoles = await TestResponse.ReadJsonAsync<List<RoleDto>>(response);
+        Assert.NotNull(assignedRoles);
+        Assert.Equal(2, assignedRoles.Count);
+        Assert.Contains(assignedRoles, r => r.Id == roleA);
+        Assert.Contains(assignedRoles, r => r.Id == roleB);
+
+        // And DB state matches
         using var scope = app.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var dbUser = await userManager.FindByIdAsync(targetUser.Id.ToString());
         var roles = await userManager.GetRolesAsync(dbUser!);
-
         Assert.Equal(2, roles.Count);
     }
 
@@ -469,7 +608,6 @@ public class UsersEndpointTests
         string removeRoleName = "";
         string addRoleName = "";
 
-        // Stan początkowy: użytkownik ma roleToKeep oraz roleToRemove
         using (var scope = app.Services.CreateScope())
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
@@ -489,7 +627,6 @@ public class UsersEndpointTests
 
         using var client = app.CreateClient();
 
-        // Wysyłamy docelowy zestaw ról: roleToKeep oraz roleToAdd (pomijamy roleToRemove -> ma zostać usunięta)
         var dto = new UserAddRolesDto
         {
             RolesIds = new List<Guid> { roleToKeepId, roleToAddId }
@@ -499,7 +636,13 @@ public class UsersEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        // Stan końcowy: użytkownik powinien mieć roleToKeep oraz roleToAdd (bez roleToRemove)
+        var assignedRoles = await TestResponse.ReadJsonAsync<List<RoleDto>>(response);
+        Assert.NotNull(assignedRoles);
+        Assert.Equal(2, assignedRoles.Count);
+        Assert.Contains(assignedRoles, r => r.Id == roleToKeepId);
+        Assert.Contains(assignedRoles, r => r.Id == roleToAddId);
+        Assert.DoesNotContain(assignedRoles, r => r.Id == roleToRemoveId);
+
         using (var scope = app.Services.CreateScope())
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
@@ -520,10 +663,7 @@ public class UsersEndpointTests
         var targetUser = await SeedUser(app, userName: "emptyrolesuser", email: "emptyroles@example.com");
         using var client = app.CreateClient();
 
-        var dto = new UserAddRolesDto
-        {
-            RolesIds = new List<Guid>()
-        };
+        var dto = new UserAddRolesDto { RolesIds = new List<Guid>() };
 
         var response = await client.PutAsJsonAsync($"/api/users/{targetUser.Id}/roles", dto);
 
@@ -547,10 +687,7 @@ public class UsersEndpointTests
         });
 
         using var client = app.CreateClient();
-        var dto = new UserAddRolesDto
-        {
-            RolesIds = new List<Guid> { roleId }
-        };
+        var dto = new UserAddRolesDto { RolesIds = new List<Guid> { roleId } };
 
         var response = await client.PutAsJsonAsync($"/api/users/{Guid.NewGuid()}/roles", dto);
 
@@ -567,10 +704,7 @@ public class UsersEndpointTests
         var targetUser = await SeedUser(app, userName: "badroleuser", email: "badrole@example.com");
         using var client = app.CreateClient();
 
-        var dto = new UserAddRolesDto
-        {
-            RolesIds = new List<Guid> { Guid.NewGuid() }
-        };
+        var dto = new UserAddRolesDto { RolesIds = new List<Guid> { Guid.NewGuid() } };
 
         var response = await client.PutAsJsonAsync($"/api/users/{targetUser.Id}/roles", dto);
 

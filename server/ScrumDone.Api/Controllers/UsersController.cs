@@ -82,22 +82,22 @@ namespace ScrumDone.Api.Controllers
         }
 
         // Admin
-        [HttpPatch("{id}/admin")]
+        [HttpPatch("{id}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> AdminEditUser(
             [FromRoute] Guid id,
-            [FromBody] UserUpdateDto dto,
-            [FromServices] IValidator<UserUpdateDto> validator)
+            [FromBody] UserUpdateAsAdminDto dto,
+            [FromServices] IValidator<UserUpdateAsAdminDto> validator)
         {
             await validator.ValidateAndThrowAsync(dto);
 
-            return Ok(await _usersService.EditUserAsync(id, dto));
+            return Ok(await _usersService.EditUserAsAdminAsync(id, dto));
         }
 
         // Admin
-        [HttpPatch("block/{id}")]
+        [HttpPut("{id}/block")]
         [ProducesResponseType(typeof(PagedResultDto<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -117,9 +117,8 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<UserAddRolesDto> validator)
         {
             await validator.ValidateAndThrowAsync(dto);
-            await _usersService.ModifyRolesAsync(id, dto);
-
-            return Ok();
+            
+            return Ok(await _usersService.ModifyRolesAsync(id, dto));
         }
 
         /*

@@ -1,8 +1,9 @@
+using ScrumDone.Api.DTOs.Auth;
+using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Users;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using ScrumDone.Api.DTOs.Common;
-using ScrumDone.Api.DTOs.Users;
 
 
 namespace ScrumDone.Api.Services
@@ -14,10 +15,12 @@ namespace ScrumDone.Api.Services
         Task<UserSummaryDto> GetUserAsync(Guid userId);
         
         Task<UserSummaryDto> EditUserAsync(Guid userId, UserUpdateDto dto);
+        
+        Task<UserSummaryDto> EditUserAsAdminAsync(Guid userId, UserUpdateAsAdminDto dto);
 
         Task BlockUserAsync(Guid userId);
 
-        Task ModifyRolesAsync(Guid id, UserAddRolesDto dto);
+        Task<IEnumerable<RoleDto>> ModifyRolesAsync(Guid id, UserAddRolesDto dto);
 
         // Task<UserSummaryDto> GetUserByIdAsync(Guid id); 
         

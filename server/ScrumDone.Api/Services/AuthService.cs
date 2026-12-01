@@ -57,8 +57,11 @@ namespace ScrumDone.Api.Services
             if (await _context.Users.AnyAsync(u => u.NormalizedUserName == normalizedUserName))
                 throw new ConflictException($"Some user already uses this username: {userName}");
 
-            if (await _context.Invitations.AnyAsync(i => i.UserName.ToLower() == userName.ToLower() && i.Email != email))
-                throw new ConflictException($"This username is already reserved by a pending invitation: {userName}");
+            if (await _context.Invitations.AnyAsync(i => 
+                i.UserName.ToLower() == userName.ToLower() 
+                && i.Email != email
+                && i.ExpiresAt > DateTime.UtcNow))
+                    throw new ConflictException($"This username is already reserved by a pending invitation: {userName}");
 
             var roleIds = dto.Roles.Distinct().ToList();
             if (roleIds.Count == 0)
@@ -206,10 +209,6 @@ namespace ScrumDone.Api.Services
 
             if (!result.Succeeded)
             {
-                if (result.IsLockedOut)
-                {
-                    throw new ConflictException("User is blocked.");
-                }
                 throw new BadRequestException("Incorrect username or password.");
             }
 
