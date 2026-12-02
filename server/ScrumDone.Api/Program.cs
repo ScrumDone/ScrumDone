@@ -156,6 +156,17 @@ if (!app.Environment.IsEnvironment("Testing"))
 }
 
 // Configure the HTTP request pipeline.
+app.Use(async (context, next) =>
+{
+    // Set on response start so the header also survives the exception handler clearing the response.
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return Task.CompletedTask;
+    });
+    await next();
+});
+
 if (isDevelopment || isStaging)
 {
     if (isDevelopment)
