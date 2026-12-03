@@ -163,6 +163,10 @@ namespace ScrumDone.Api.Services
             {
                 throw new NotFoundException(nameof(User), id);
             }
+            if (rolesAddNames.Count == 0)
+            {
+                throw new BadRequestException("No valid role provided");
+            }
 
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
