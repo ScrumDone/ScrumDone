@@ -32,15 +32,36 @@ namespace ScrumDone.Api.DTOs.Users
             get => field;
             set { field = value; _setProperties.Add(nameof(Name)); }
         }
-        public Guid? RoleId
+    }
+
+    public class UserUpdateAsAdminDto
+    {
+        private readonly HashSet<string> _setProperties = new();
+        [JsonIgnore]
+        public IReadOnlySet<string> SetProperties => _setProperties;
+
+        // adds property when declared in body
+        // helps support the PATCH partial update logic
+        //    - omission in body -> no update, don't add to set properties
+        //    - null -> set to empty, add to set properties
+        //    - value -> set to value, add to set properties
+
+        public string? Name
         {
             get => field;
-            set { field = value; _setProperties.Add(nameof(RoleId)); }
+            set { field = value; _setProperties.Add(nameof(Name)); }
         }
-        public string? ProfilePictureUrl
+
+        public string? UserName
         {
             get => field;
-            set { field = value; _setProperties.Add(nameof(ProfilePictureUrl)); }
+            set { field = value; _setProperties.Add(nameof(UserName)); }
+        }
+
+        public string? Email
+        {
+            get => field;
+            set { field = value; _setProperties.Add(nameof(Email)); }
         }
     }
 

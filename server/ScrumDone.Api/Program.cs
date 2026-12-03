@@ -68,7 +68,11 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return Task.CompletedTask;
         };
-    });
+    })
+    // needed or all requests return 500 on block
+    .AddCookie(IdentityConstants.ExternalScheme)
+    .AddCookie(IdentityConstants.TwoFactorRememberMeScheme)
+    .AddCookie(IdentityConstants.TwoFactorUserIdScheme);
 
 builder.Services.TryAddScoped<ISecurityStampValidator, SecurityStampValidator<User>>();
 builder.Services.Configure<SecurityStampValidatorOptions>(o =>

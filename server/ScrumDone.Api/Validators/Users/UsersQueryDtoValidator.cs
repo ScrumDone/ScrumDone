@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using ScrumDone.Api.DTOs.Users;
 
-namespace ScrumDone.Api.Validators.Companies
+namespace ScrumDone.Api.Validators.Users
 {
     public sealed class UserQueryDtoValidator : AbstractValidator<UserQueryDto>
     {
