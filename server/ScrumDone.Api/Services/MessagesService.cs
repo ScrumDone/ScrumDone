@@ -32,12 +32,43 @@ namespace ScrumDone.Api.Services
             return message.ToDto();
         }
 
-        public async Task DeleteMessageAsync(Guid id)
+        public async Task RemoveMessageAsync(Guid id)
         {
             var message = await _context.Messages.FirstOrDefaultAsync(m => m.Id == id)
             ?? throw new NotFoundException(nameof(Message), id);
 
             _context.Messages.Remove(message);
+            await _context.SaveChangesAsync();
+            return;
+        }
+
+        public async Task PostReactionAsync(Guid messageId, Guid authorId, ReactionCreateDto dto)
+        {
+            if (!await _context.Messages.AnyAsync(m => m.Id == messageId))
+            {
+                throw new NotFoundException(nameof(Message), messageId);
+            }
+
+            var reaction = new Reaction
+            {
+                Id = Guid.NewGuid(),
+                Emoji = dto.Emoji,
+                AuthorId = authorId,
+                MessageId = messageId
+            };
+
+            await _context.Reactions.AddAsync(reaction);
+            await _context.SaveChangesAsync();
+            
+            return;
+        }
+
+        public async Task RemoveReactionAsync(Guid id)
+        {
+            var reaction = await _context.Reactions.FirstOrDefaultAsync(m => m.Id == id)
+            ?? throw new NotFoundException(nameof(Reaction), id);
+
+            _context.Reactions.Remove(reaction);
             await _context.SaveChangesAsync();
             return;
         }

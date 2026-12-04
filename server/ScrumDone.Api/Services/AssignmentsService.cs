@@ -329,9 +329,10 @@ namespace ScrumDone.Api.Services
             var messagesFromDb = await _context.Messages
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(n => n.AssignmentId == id)
-                .OrderBy(n => n.CreatedAt)
-                .Include(n => n.Author)
+                .Where(m => m.AssignmentId == id)
+                .OrderBy(m => m.CreatedAt)
+                .Include(m => m.Author)
+                .Include(m => m.Reactions)
                 .ToListAsync();
 
             var childrenLookup = messagesFromDb
