@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AuthLayout from '../../components/auth/AuthLayout';
 import {
     AuthPasswordField,
@@ -146,8 +146,10 @@ function mapApiError(error: ApiError): { fieldErrors: FieldErrors; formError: st
 const RegisterInvitationPage: React.FC = () => {
     const navigate = useNavigate();
     const { invitationId: invitationIdParam } = useParams<{ invitationId: string }>();
-    const invitationId = invitationIdParam?.trim() ?? '';
-    const invitationIdValid = INVITATION_ID_PATTERN.test(invitationId);
+    const [searchParams] = useSearchParams();
+    const invitationId = (invitationIdParam ?? searchParams.get('id') ?? '').trim();
+    const token = (searchParams.get('token') ?? '').trim();
+    const invitationIdValid = INVITATION_ID_PATTERN.test(invitationId) && token.length > 0;
     const [fullName, setFullName] = useState('');
     const [password, setPassword] = useState('');
     const [passwordRepeat, setPasswordRepeat] = useState('');
@@ -192,6 +194,7 @@ const RegisterInvitationPage: React.FC = () => {
                         await register(invitationId, {
                             name: fullName,
                             password,
+                            token,
                         });
                         navigate('/login');
                     } catch (error) {

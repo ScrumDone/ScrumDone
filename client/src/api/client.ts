@@ -117,7 +117,11 @@ function formatValidationMessage(errors: ApiValidationErrors): string {
       return undefined as T;
     }
 
-    return JSON.parse(text) as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      return text as T;
+    }
   }
   
   export async function apiGet<T>(

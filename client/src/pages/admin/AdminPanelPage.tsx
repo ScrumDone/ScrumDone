@@ -98,6 +98,16 @@ const primaryButtonClassName =
 const copiedButtonClassName =
     'inline-flex h-10 min-w-[96px] shrink-0 items-center justify-center rounded-[10px] bg-[#16A34A] px-4 font-segoe-ui text-[14px] leading-5 font-semibold text-white transition-colors hover:bg-[#15803D]'
 
+const INVITATION_ID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function invitationUrlFromResponse(response: string) {
+    const value = response.trim()
+    if (/^https?:\/\//i.test(value)) return value
+    if (INVITATION_ID_PATTERN.test(value)) return `${window.location.origin}/rejestracja/${value}`
+    return null
+}
+
 function roleLabel(name: string) {
     return ROLE_LABELS[name] ?? name
 }
@@ -126,7 +136,8 @@ const AdminPanelPage: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
     const [formError, setFormError] = useState<string | null>(null)
-    const [invitationId, setInvitationId] = useState<string | null>(null)
+    const [statusMessage, setStatusMessage] = useState<string | null>(null)
+    const [invitationUrl, setInvitationUrl] = useState<string | null>(null)
     const [linkCopied, setLinkCopied] = useState(false)
     const copyResetTimeoutRef = useRef<number | null>(null)
 
@@ -158,8 +169,6 @@ const AdminPanelPage: React.FC = () => {
         }
     }, [])
 
-    const invitationUrl = invitationId ? `${window.location.origin}/rejestracja/${invitationId}` : null
-
     const handleGenerateLink = async () => {
         if (isSubmitting || !rolesReady) return
 
@@ -167,28 +176,37 @@ const AdminPanelPage: React.FC = () => {
         if (localErrors.userName || localErrors.email) {
             setFieldErrors(localErrors)
             setFormError(null)
+            setStatusMessage(null)
             return
         }
 
         if (!selectedRoleId) {
             setFieldErrors({})
             setFormError('Wybierz rolę.')
+            setStatusMessage(null)
             return
         }
 
         setFieldErrors({})
         setFormError(null)
+        setStatusMessage(null)
         setIsSubmitting(true)
 
         try {
-            const id = await invite({
+            const response = await invite({
                 userName,
                 email,
                 roles: [selectedRoleId],
             })
             const admin = roles.find((role) => role.name === 'Admin')
+            const link = invitationUrlFromResponse(response)
 
-            setInvitationId(id)
+            setInvitationUrl(link)
+            setStatusMessage(
+                link
+                    ? null
+                    : 'Zaproszenie zapisane. Serwer nie odesłał adresu — link jest tylko w logu API.',
+            )
             setUserName('')
             setEmail('')
             setSelectedRoleId(admin?.id ?? roles[0]?.id ?? null)
@@ -350,6 +368,11 @@ const AdminPanelPage: React.FC = () => {
                         {formError && (
                             <p className="mt-5 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
                                 {formError}
+                            </p>
+                        )}
+                        {statusMessage && (
+                            <p className="mt-5 font-segoe-ui text-[14px] leading-5 text-[#15803d]" role="status">
+                                {statusMessage}
                             </p>
                         )}
                     </section>

@@ -30,6 +30,7 @@ const App: React.FC = () => {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
       <Route path="/rejestracja/:invitationId" element={<RegisterInvitationPage />} />
+      <Route path="/auth/invite" element={<RegisterInvitationPage />} />
 
       <Route
         element={

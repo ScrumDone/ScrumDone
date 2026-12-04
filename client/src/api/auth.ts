@@ -20,6 +20,7 @@ export type InviteRequest = {
 export type RegisterRequest = {
   name: string;
   password: string;
+  token: string;
 };
 
 export type ForgotPasswordRequest = {
