@@ -12,6 +12,8 @@ namespace ScrumDone.Api.Services
     using Microsoft.Extensions.Options;
     using MimeKit;
 
+    // loosely based on https://mailtrap.io/blog/asp-net-core-send-email/
+
     public class EmailSettings
     {
         [Required] public string Host { get; set; } = default!;
@@ -32,13 +34,19 @@ namespace ScrumDone.Api.Services
         public async Task SendAsync(string to, string subject, string html, string text, CancellationToken ct = default)
         {
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(_settings.FromName, _settings.Username));
+            message.From.Add(new MailboxAddress(_settings.FromName, _settings.FromAddress));
             message.To.Add(MailboxAddress.Parse(to));
             message.Subject = subject;
+            //Split html and body for better mail provider coverage
             message.Body = new BodyBuilder { HtmlBody = html, TextBody = text }.ToMessageBody();
 
+            var security = _settings.UseSsl
+                    ? SecureSocketOptions.SslOnConnect   // port 465
+                    : SecureSocketOptions.StartTls;      // port 587
+
+            // Wait only up to 15 secs for provider
             using var client = new SmtpClient { Timeout = 15000 };
-            await client.ConnectAsync(_settings.Host, _settings.Port, SecureSocketOptions.SslOnConnect, ct);
+            await client.ConnectAsync(_settings.Host, _settings.Port, security, ct);
             await client.AuthenticateAsync(_settings.Username, _settings.Password, ct);
             await client.SendAsync(message, ct);
             await client.DisconnectAsync(true, ct);

@@ -199,6 +199,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+// to remove, test only endpoint
 app.MapPost("/dev/test-email", async (string to, IEmailService sender) =>
 {
     await sender.SendAsync(
