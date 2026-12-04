@@ -980,10 +980,15 @@ namespace ScrumDone.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MessageId");
 
                     b.HasIndex("UserId");
 
@@ -1504,6 +1509,10 @@ namespace ScrumDone.Api.Migrations
 
             modelBuilder.Entity("ScrumDone.Api.Data.Reaction", b =>
                 {
+                    b.HasOne("ScrumDone.Api.Data.Message", null)
+                        .WithMany("Reactions")
+                        .HasForeignKey("MessageId");
+
                     b.HasOne("ScrumDone.Api.Data.User", null)
                         .WithMany("Reactions")
                         .HasForeignKey("UserId");
@@ -1574,6 +1583,8 @@ namespace ScrumDone.Api.Migrations
             modelBuilder.Entity("ScrumDone.Api.Data.Message", b =>
                 {
                     b.Navigation("Attachments");
+
+                    b.Navigation("Reactions");
 
                     b.Navigation("Responses");
                 });
