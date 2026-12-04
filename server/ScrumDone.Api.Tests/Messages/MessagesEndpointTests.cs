@@ -654,4 +654,210 @@ public class MessagesEndpointTests
         var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
         Assert.Equal(404, problem.Status);
     }
+
+    // ─────────────────────────────────────────────────────────
+    // POST /api/messages/{id}/reactions
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ReactToMessage_Unauthenticated_ReturnsUnauthorized()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+        var messageId = Guid.NewGuid();
+
+        var request = new ReactionCreateDto { Emoji = "👍" };
+
+        var response = await client.PostAsJsonAsync($"/api/messages/{messageId}/reactions", request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReactToMessage_WithValidEmoji_ReturnsOkAndPersistsReaction()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var messageId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var assignmentId = SeedAssignment(db);
+
+            db.Set<Message>().Add(new Message
+            {
+                Id = messageId,
+                AssignmentId = assignmentId,
+                AuthorId = user.Id,
+                Text = "Message to react to",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            });
+
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+
+        var request = new ReactionCreateDto { Emoji = "👍" };
+
+        var response = await client.PostAsJsonAsync($"/api/messages/{messageId}/reactions", request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var saved = await db.Reactions.SingleOrDefaultAsync(r => r.MessageId == messageId && r.AuthorId == user.Id);
+
+        Assert.NotNull(saved);
+        Assert.Equal("👍", saved.Emoji);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-an-emoji")]
+    [InlineData("🚀")]
+    public async Task ReactToMessage_WithInvalidEmoji_ReturnsBadRequestProblem(string invalidEmoji)
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedUser(app, "alice", "alice@example.com");
+        using var client = await CreateAuthenticatedClient(app, "alice");
+
+        var request = new ReactionCreateDto { Emoji = invalidEmoji };
+
+        var response = await client.PostAsJsonAsync($"/api/messages/{Guid.NewGuid()}/reactions", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await TestResponse.ReadJsonAsync<ValidationProblemDetails>(response);
+        Assert.Equal(400, problem.Status);
+        Assert.True(TestResponse.HasValidationError(problem, "Emoji"));
+    }
+
+    [Fact]
+    public async Task ReactToMessage_NonExistentMessageId_ReturnsNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedUser(app, "alice", "alice@example.com");
+        using var client = await CreateAuthenticatedClient(app, "alice");
+
+        var request = new ReactionCreateDto { Emoji = "🔥" };
+
+        var response = await client.PostAsJsonAsync($"/api/messages/{Guid.NewGuid()}/reactions", request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // DELETE /api/messages/reactions/{reactionId}
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task RemoveReaction_ExistingId_ReturnsNoContentAndRemovesFromDatabase()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var messageId = Guid.NewGuid();
+        var reactionId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var assignmentId = SeedAssignment(db);
+
+            db.Set<Message>().Add(new Message
+            {
+                Id = messageId,
+                AssignmentId = assignmentId,
+                AuthorId = user.Id,
+                Text = "Message with reaction",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            });
+
+            db.Reactions.Add(new Reaction
+            {
+                Id = reactionId,
+                AuthorId = user.Id,
+                MessageId = messageId,
+                Emoji = "❤️",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+
+        var response = await client.DeleteAsync($"/api/messages/reactions/{reactionId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var exists = await db.Reactions.AnyAsync(r => r.Id == reactionId);
+        Assert.False(exists);
+    }
+
+    [Fact]
+    public async Task RemoveReaction_NonExistentId_ReturnsNotFoundProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var response = await client.DeleteAsync($"/api/messages/reactions/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
+        Assert.Equal(404, problem.Status);
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // GET /api/assignments/{assignmentId}/messages (Reactions)
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetMessages_WithReactions_ReturnsGroupedReactionCounts()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var alice = await SeedUser(app, "alice", "alice@example.com");
+        var bob = await SeedUser(app, "bob", "bob@example.com");
+        var assignmentId = Guid.Empty;
+        var messageId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db);
+
+            db.Set<Message>().Add(new Message
+            {
+                Id = messageId,
+                AssignmentId = assignmentId,
+                AuthorId = alice.Id,
+                Text = "Popular message",
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            });
+
+            return Task.CompletedTask;
+        });
+
+        using var aliceClient = await CreateAuthenticatedClient(app, "alice");
+        using var bobClient = await CreateAuthenticatedClient(app, "bob");
+
+        Assert.Equal(HttpStatusCode.OK, (await aliceClient.PostAsJsonAsync($"/api/messages/{messageId}/reactions", new ReactionCreateDto { Emoji = "👍" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await bobClient.PostAsJsonAsync($"/api/messages/{messageId}/reactions", new ReactionCreateDto { Emoji = "👍" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await bobClient.PostAsJsonAsync($"/api/messages/{messageId}/reactions", new ReactionCreateDto { Emoji = "🔥" })).StatusCode);
+
+        var response = await aliceClient.GetAsync($"/api/assignments/{assignmentId}/messages");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var page = await TestResponse.ReadJsonAsync<PagedResultDto<MessageDto>>(response);
+        var message = Assert.Single(page.Items);
+
+        Assert.NotNull(message.Reactions);
+        Assert.Equal(2, message.Reactions.reactionCounts.Count);
+        Assert.Contains(message.Reactions.reactionCounts, r => r.Emoji == "👍" && r.Count == 2);
+        Assert.Contains(message.Reactions.reactionCounts, r => r.Emoji == "🔥" && r.Count == 1);
+    }
 }

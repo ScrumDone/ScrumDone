@@ -54,7 +54,7 @@ namespace ScrumDone.Api.Services
                 Id = Guid.NewGuid(),
                 Emoji = dto.Emoji,
                 AuthorId = authorId,
-                CommentId = messageId
+                MessageId = messageId
             };
 
             await _context.Reactions.AddAsync(reaction);

@@ -65,7 +65,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }
 
-        [HttpDelete("/reactions/{reactionId}")]
+        [HttpDelete("reactions/{reactionId}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> RemoveReactionToMessage([FromRoute] Guid reactionId)
