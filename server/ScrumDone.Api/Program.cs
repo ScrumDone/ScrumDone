@@ -2,6 +2,7 @@ using FluentValidation;
 using MicroElements.AspNetCore.OpenApi.FluentValidation;
 using MicroElements.OpenApi.FluentValidation;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scalar.AspNetCore;
@@ -99,8 +100,8 @@ builder.Services.AddRouting(options =>
 {
     options.LowercaseUrls = true;
 });
-builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("Email"));
-builder.Services.AddTransient<IEmailSender, EmailSender>();
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.AddTransient<IEmailService, EmailService>();
 
 builder.Services.AddTransient<ICompaniesService, CompaniesService>();
 builder.Services.AddTransient<IProjectsService, ProjectsService>();
@@ -197,5 +198,15 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapPost("/dev/test-email", async (string to, IEmailService sender) =>
+{
+    await sender.SendAsync(
+        to,
+        "ScrumDone test",
+        "<p>It works.</p>",
+        "It works.");
+    return Results.Ok();
+});
 
 app.Run();
