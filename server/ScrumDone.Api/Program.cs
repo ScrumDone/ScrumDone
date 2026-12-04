@@ -99,6 +99,8 @@ builder.Services.AddRouting(options =>
 {
     options.LowercaseUrls = true;
 });
+builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.AddTransient<IEmailSender, EmailSender>();
 
 builder.Services.AddTransient<ICompaniesService, CompaniesService>();
 builder.Services.AddTransient<IProjectsService, ProjectsService>();
