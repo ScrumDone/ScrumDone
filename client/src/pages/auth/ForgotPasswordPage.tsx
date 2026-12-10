@@ -51,6 +51,29 @@ const ForgotPasswordPage: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [sent, setSent] = useState(false);
+    const [isResending, setIsResending] = useState(false);
+    const [resendMessage, setResendMessage] = useState<string | null>(null);
+    const [resendError, setResendError] = useState<string | null>(null);
+
+    async function handleResend() {
+        if (isResending) return;
+        setIsResending(true);
+        setResendMessage(null);
+        setResendError(null);
+
+        try {
+            await forgotPassword({ email: email.trim() });
+            setResendMessage('Link został ponownie wysłany. Sprawdź skrzynkę e-mail.');
+        } catch (error) {
+            setResendError(
+                error instanceof ApiError
+                    ? mapApiError(error)
+                    : 'Nie udało się wysłać linku.',
+            );
+        } finally {
+            setIsResending(false);
+        }
+    }
 
     if (sent) {
         return (
@@ -59,6 +82,26 @@ const ForgotPasswordPage: React.FC = () => {
                     <p className="text-[14px] leading-[21px] font-normal text-[#334155]" role="status">
                         {SUCCESS_MESSAGE}
                     </p>
+                    <button
+                        type="button"
+                        className={`${authPrimaryButtonClassName} disabled:cursor-not-allowed disabled:opacity-60`}
+                        disabled={isResending}
+                        onClick={() => {
+                            void handleResend();
+                        }}
+                    >
+                        {isResending ? 'Wysyłanie...' : 'Wyślij ponownie'}
+                    </button>
+                    {resendMessage && (
+                        <p className="text-[14px] leading-[21px] font-normal text-[#15803d]" role="status">
+                            {resendMessage}
+                        </p>
+                    )}
+                    {resendError && (
+                        <p className="text-[14px] leading-[21px] font-normal text-[#e7000b]" role="alert">
+                            {resendError}
+                        </p>
+                    )}
                     <Link to="/login" className={`${authTextLinkClassName} text-center`}>
                         Wróć do logowania
                     </Link>
