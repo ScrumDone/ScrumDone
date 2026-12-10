@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import { ApiError, type ApiValidationErrors } from '../../api/client'
-import { getRoles, invite, type AuthRole } from '../../api/auth'
+import { getRoles, invite, type AuthRole, type InviteRequest } from '../../api/auth'
 
 const ROLE_LABELS: Record<string, string> = {
     Admin: 'Admin',
@@ -140,6 +140,8 @@ const AdminPanelPage: React.FC = () => {
     const [invitationUrl, setInvitationUrl] = useState<string | null>(null)
     const [linkCopied, setLinkCopied] = useState(false)
     const copyResetTimeoutRef = useRef<number | null>(null)
+    const [lastInvite, setLastInvite] = useState<InviteRequest | null>(null)
+    const [isResending, setIsResending] = useState(false)
 
     useEffect(() => {
         let cancelled = false
@@ -207,6 +209,7 @@ const AdminPanelPage: React.FC = () => {
                     ? null
                     : 'Zaproszenie zapisane. Serwer nie odesłał adresu — link jest tylko w logu API.',
             )
+            setLastInvite({ userName, email, roles: [selectedRoleId] })
             setUserName('')
             setEmail('')
             setSelectedRoleId(admin?.id ?? roles[0]?.id ?? null)
@@ -253,6 +256,31 @@ const AdminPanelPage: React.FC = () => {
         }
     }
 
+    const handleResendInvite = async () => {
+        if (!lastInvite || isResending || isSubmitting) return
+
+        setFormError(null)
+        setStatusMessage(null)
+        setIsResending(true)
+
+        try {
+            const response = await invite(lastInvite)
+            const link = invitationUrlFromResponse(response)
+
+            setInvitationUrl(link)
+            setLinkCopied(false)
+            setStatusMessage(
+                link
+                    ? 'Zaproszenie wysłane ponownie.'
+                    : 'Zaproszenie wysłane ponownie. Serwer nie odesłał adresu — link jest tylko w logu API.',
+            )
+        } catch (error) {
+            setFormError(error instanceof ApiError ? error.message : 'Nie udało się wysłać ponownie.')
+        } finally {
+            setIsResending(false)
+        }
+    }
+
     return (
         <div className="min-h-screen w-full bg-[#F9FAFB]">
             <SideBar />
@@ -272,7 +300,7 @@ const AdminPanelPage: React.FC = () => {
                             <button
                                 type="button"
                                 className={primaryButtonClassName}
-                                disabled={isSubmitting}
+                                disabled={isSubmitting || isResending}
                                 onClick={() => {
                                     void handleGenerateLink()
                                 }}
@@ -374,6 +402,23 @@ const AdminPanelPage: React.FC = () => {
                             <p className="mt-5 font-segoe-ui text-[14px] leading-5 text-[#15803d]" role="status">
                                 {statusMessage}
                             </p>
+                        )}
+                        {lastInvite && (
+                            <div className="mt-5 flex items-center justify-between gap-4 border-t border-[#E5E7EB] pt-5">
+                                <p className="min-w-0 break-all font-segoe-ui text-[14px] leading-5 text-[#334155]">
+                                    Ostatnie zaproszenie: {lastInvite.userName} ({lastInvite.email})
+                                </p>
+                                <button
+                                    type="button"
+                                    className={primaryButtonClassName}
+                                    disabled={isResending || isSubmitting}
+                                    onClick={() => {
+                                        void handleResendInvite()
+                                    }}
+                                >
+                                    {isResending ? 'Wysyłanie...' : 'Wyślij ponownie'}
+                                </button>
+                            </div>
                         )}
                     </section>
 
