@@ -13,6 +13,7 @@ namespace ScrumDone.Api.DTOs.Messages
         public bool IsEdited { get; set; }
         public bool IsDeleted { get; set; }
         public string Text { get; set; }
+        public ReactionsDto Reactions { get; set; }
         public UserSummaryDto AuthorProfile { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
@@ -34,4 +35,26 @@ namespace ScrumDone.Api.DTOs.Messages
         public int Page { get; set; } = 1;
         public int Limit { get; set; } = 50;
     };
+
+    public class ReactionCreateDto
+    {
+        public required string Emoji { get; set; }
+    }
+
+    public class ReactionRemoveDto
+    {
+        public required string Emoji { get; set; }
+    }
+
+    public class ReactionsDto
+    {
+        public required List<ReactionCount> reactionCounts { get; set; } 
+    }
+
+    public class ReactionCount
+    {
+        public required string Emoji { get; set; }
+        public required int Count { get; set; }
+        public bool ReactedByMe { get; set; }
+    }
 }

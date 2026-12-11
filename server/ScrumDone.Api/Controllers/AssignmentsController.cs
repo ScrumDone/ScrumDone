@@ -8,6 +8,7 @@ using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Services;
+using ScrumDone.Api.Utilities;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace ScrumDone.Api.Controllers
@@ -169,7 +170,13 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<MessagesQueryDto> validator)
         {
             await validator.ValidateAndThrowAsync(query);
-            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query));
+
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query, userId));
         }
 
         [HttpPost("{id}/messages")]
