@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using EmojiText;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualBasic;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
@@ -17,7 +18,7 @@ namespace ScrumDone.Api.Services
             _context = context;
         }
 
-        public async Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto)
+        public async Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto, Guid userId)
         {
             var message = await _context.Messages
             .Include(m => m.Author)
@@ -29,7 +30,7 @@ namespace ScrumDone.Api.Services
 
             await _context.SaveChangesAsync();
 
-            return message.ToDto();
+            return message.ToDto(userId);
         }
 
         public async Task RemoveMessageAsync(Guid id)
@@ -42,11 +43,19 @@ namespace ScrumDone.Api.Services
             return;
         }
 
-        public async Task PostReactionAsync(Guid messageId, Guid authorId, ReactionCreateDto dto)
+        public async Task<MessageDto> PostReactionAsync(Guid messageId, Guid authorId, ReactionCreateDto dto)
         {
             if (!await _context.Messages.AnyAsync(m => m.Id == messageId))
             {
                 throw new NotFoundException(nameof(Message), messageId);
+            }
+
+            var exists = await _context.Reactions.AnyAsync(r =>
+                r.MessageId == messageId && r.AuthorId == authorId && r.Emoji == dto.Emoji);
+
+            if(exists)
+            {
+                throw new BadRequestException("Reaction already exists.");
             }
 
             var reaction = new Reaction
@@ -59,14 +68,24 @@ namespace ScrumDone.Api.Services
 
             await _context.Reactions.AddAsync(reaction);
             await _context.SaveChangesAsync();
-            
-            return;
+
+            var message = await _context.Messages
+                .Include(m => m.Author)
+                .Include(m => m.Reactions)
+                .FirstOrDefaultAsync(m => m.Id == messageId)
+                ?? throw new NotFoundException(nameof(Message), messageId);
+
+            return message.ToDto(authorId);
         }
 
-        public async Task RemoveReactionAsync(Guid id)
+        public async Task RemoveReactionAsync(Guid Id, Guid userId, ReactionRemoveDto dto)
         {
-            var reaction = await _context.Reactions.FirstOrDefaultAsync(m => m.Id == id)
-            ?? throw new NotFoundException(nameof(Reaction), id);
+            var reaction = await _context.Reactions
+                .FirstOrDefaultAsync(
+                m => m.Emoji == dto.Emoji 
+                && m.MessageId == Id 
+                && m.AuthorId == userId)
+                ?? throw new NotFoundException(nameof(Reaction), Id);
 
             _context.Reactions.Remove(reaction);
             await _context.SaveChangesAsync();

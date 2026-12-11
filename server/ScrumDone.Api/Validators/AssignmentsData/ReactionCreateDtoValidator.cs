@@ -1,24 +1,24 @@
 ﻿using System.Collections.Frozen;
 using FluentValidation;
 using ScrumDone.Api.DTOs.Messages;
+using EmojiText;
 
-namespace ScrumDone.Api.Validators.Reactions
+namespace ScrumDone.Api.Validators.AssignmentData
 {
     public sealed class ReactionCreateDtoValidator : AbstractValidator<ReactionCreateDto>
     {
-        private static readonly System.Collections.Frozen.FrozenSet<string> AllowedEmojis = new[]
+        public static bool IsValidEmoji(string input)
         {
-            "👍", "❤️", "😂", "😮", "😢", "🔥"
-        }.ToFrozenSet();
-
-        public static bool IsValidEmoji(string input) => AllowedEmojis.Contains(input);
+            return Emoji.Count(input) == 1 && Emoji.Strip(input).Length == 0;
+        }
 
         public ReactionCreateDtoValidator()
         {
             RuleFor(x => x.Emoji)
                 .NotEmpty()
                 .Must(IsValidEmoji)
-                .MaximumLength(1000);
+                .MaximumLength(32)
+                .WithMessage("Reaction must be a single emoji.");
         }
     }
 }

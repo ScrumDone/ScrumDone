@@ -33,7 +33,13 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<MessageUpdateDto> validator)
         {
             await validator.ValidateAndThrowAsync(dto);
-            return Ok(await _messagesService.UpdateMessageAsync(id, dto));
+            if (User.GetUserId() is not Guid userId)
+
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _messagesService.UpdateMessageAsync(id, dto, userId));
         }
 
         [HttpDelete("{id}")]
@@ -61,16 +67,25 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
             
-            await _messagesService.PostReactionAsync(id, authorId, dto);
-            return Ok();
+            return Ok(await _messagesService.PostReactionAsync(id, authorId, dto));
         }
 
-        [HttpDelete("reactions/{reactionId}")]
+        [HttpDelete("{id}/reactions")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> RemoveReactionToMessage([FromRoute] Guid reactionId)
+        public async Task<IActionResult> RemoveReactionToMessage(
+            [FromRoute] Guid id, 
+            [FromQuery] ReactionRemoveDto dto,
+            [FromServices] IValidator<ReactionRemoveDto> validator)
         {
-            await _messagesService.RemoveReactionAsync(reactionId);
+            await validator.ValidateAndThrowAsync(dto);
+
+            if (User.GetUserId() is not Guid authorId)
+            {
+                return Unauthorized();
+            }
+
+            await _messagesService.RemoveReactionAsync(id, authorId, dto);
             return NoContent();
         }
     }

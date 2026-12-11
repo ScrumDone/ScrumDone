@@ -86,6 +86,7 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
 builder.Services.AddAuthorization();
 
 builder.Services.AddValidatorsFromAssemblyContaining<ValidatorAssemblyMarker>();
+ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 
 builder.Services.AddScoped<IValidatorRegistry, ServiceProviderValidatorRegistry>();

@@ -324,7 +324,7 @@ namespace ScrumDone.Api.Services
 
         // messages
 
-        public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query)
+        public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId)
         {
             var messagesFromDb = await _context.Messages
                 .IgnoreQueryFilters()
@@ -344,7 +344,7 @@ namespace ScrumDone.Api.Services
                 .Where(m => m.ParentMessageId == null)
                 .Reverse();
 
-            Flatten(rootMessages, childrenLookup, flatSorted);
+            Flatten(rootMessages, childrenLookup, flatSorted, userId);
 
             var total = flatSorted.Count;
             var messages = flatSorted
@@ -356,11 +356,11 @@ namespace ScrumDone.Api.Services
             return messagesPaginated;
         }
 
-        private void Flatten(IEnumerable<Message> messages, ILookup<Guid, Message> lookup, List<MessageDto> flatSorted)
+        private void Flatten(IEnumerable<Message> messages, ILookup<Guid, Message> lookup, List<MessageDto> flatSorted, Guid userId)
         {
             foreach (var message in messages)
             {
-                var dto = message.ToDto();
+                var dto = message.ToDto(userId);
                 if (message.IsDeleted) 
                 {
                     dto.Text = string.Empty;
@@ -371,7 +371,7 @@ namespace ScrumDone.Api.Services
                 var responses = lookup[message.Id];
                 if (responses.Any())
                 {
-                    Flatten(responses, lookup, flatSorted);
+                    Flatten(responses, lookup, flatSorted, userId);
                 }
             }
         }
@@ -410,7 +410,7 @@ namespace ScrumDone.Api.Services
             _context.Messages.Add(message);
             await _context.SaveChangesAsync();
 
-            return message.ToDto();
+            return message.ToDto(authorId);
         }
 
         // priorities

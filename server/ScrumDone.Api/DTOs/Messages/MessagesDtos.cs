@@ -41,6 +41,11 @@ namespace ScrumDone.Api.DTOs.Messages
         public required string Emoji { get; set; }
     }
 
+    public class ReactionRemoveDto
+    {
+        public required string Emoji { get; set; }
+    }
+
     public class ReactionsDto
     {
         public required List<ReactionCount> reactionCounts { get; set; } 
@@ -50,5 +55,6 @@ namespace ScrumDone.Api.DTOs.Messages
     {
         public required string Emoji { get; set; }
         public required int Count { get; set; }
+        public bool ReactedByMe { get; set; }
     }
 }
