@@ -13,5 +13,6 @@ namespace ScrumDone.Api.Services
         Task<FileDto> UploadAsync(IFormFile file, Guid userId, CancellationToken ct);
         Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId);
         Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, CancellationToken ct);
+        Task RemoveAsync(Guid id, Guid userId, CancellationToken ct);
     }
 }

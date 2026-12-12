@@ -65,5 +65,20 @@ namespace ScrumDone.Api.Controllers
             Response.RegisterForDispose(response);                       // releases the bucket connection when done
             return File(response.ResponseStream, "application/octet-stream", name);   // a name makes it an attachment
         }
+
+        [HttpDelete]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Remove([FromRoute] Guid id, CancellationToken ct)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            await _filesService.RemoveAsync(id, userId, ct);
+            return NoContent();
+        }
+
     }
 }

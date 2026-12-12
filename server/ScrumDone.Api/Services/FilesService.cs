@@ -113,5 +113,15 @@ namespace ScrumDone.Api.Services
         var response = await _s3.GetObjectAsync(_options.BucketName, file.FilePath, ct);
         return (response, file.OldFileName);
         }
+
+        public async Task RemoveAsync(Guid id, Guid userId, CancellationToken ct)
+        {
+            var file = await _context.Files.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == id && f.AuthorId == userId, ct)
+                ?? throw new NotFoundException(nameof(StoredFile), id);
+
+            await _s3.DeleteObjectAsync(_options.BucketName, file.FilePath, ct);
+            return;
+        }
     }
 }
