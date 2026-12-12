@@ -28,16 +28,18 @@ namespace ScrumDone.Api.Services
         private SignInManager<User> _signInManager;
         private RoleManager<IdentityRole<Guid>> _roleManager;
         private UserManager<User> _userManager;
+        private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
 
         public AuthService(AppDbContext context, UserManager<User> userManager, 
             RoleManager<IdentityRole<Guid>> roleManager, SignInManager<User> signInManager, 
-            IConfiguration configuration)
+            IEmailService emailService, IConfiguration configuration)
         {
             _context = context;
             _userManager = userManager;
             _roleManager = roleManager;
             _signInManager = signInManager;
+            _emailService = emailService;
             _configuration = configuration;
         }
 
@@ -91,6 +93,13 @@ namespace ScrumDone.Api.Services
             var invitationLink = $"{baseUrl}/auth/invite?id={invitation.Id}&token={token}";
 
             Console.WriteLine($"This invitation is: {invitationLink}");
+
+            await _emailService.SendAsync(
+                email,
+                "You're invited to ScrumDone",
+                html: $"<p>You've been invited to ScrumDone.</p>" +
+                    $"<p><a href=\"{invitationLink}\">Accept invitation</a></p>",
+                text: $"You've been invited to ScrumDone. Accept the invitation here: {invitationLink}");
 
             return;
         }
@@ -167,6 +176,14 @@ namespace ScrumDone.Api.Services
             var resetLink = $"{baseUrl}/auth/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}";
 
             Console.WriteLine(resetLink);
+
+            await _emailService.SendAsync(
+                user.Email!,
+                "Reset your ScrumDone password",
+                html: $"<p>Click the link below to reset your password.</p>" +
+                    $"<p><a href=\"{resetLink}\">Reset password</a></p>" +
+                    $"<p>If you didn't request this, ignore this email.</p>",
+                text: $"Reset your password here: {resetLink}\n\nIf you didn't request this, ignore this email.");
 
             return;
         }
