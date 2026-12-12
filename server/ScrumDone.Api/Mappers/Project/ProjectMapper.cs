@@ -31,7 +31,7 @@ namespace ScrumDone.Api.Mappers
         private static int CountAssignments(ICollection<Assignment>? assignments) => assignments?.Count ?? 0;
         private static IEnumerable<SprintSummaryDto> MapSprints(Project project) => project.Sprints?.Where(s => s.IsKanban == !project.IsSetToScrum).Select(s => s.ToSummaryDto()).ToArray() ?? Array.Empty<SprintSummaryDto>();
 
-        private static IEnumerable<UserSummaryDto> MapTeam(ICollection<ProjectUserMTMRelation>? teamMembers)
+        public static IEnumerable<UserSummaryDto> MapTeam(ICollection<ProjectUserMTMRelation>? teamMembers)
         {
             if (teamMembers == null) return Array.Empty<UserSummaryDto>();
 

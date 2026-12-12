@@ -1,5 +1,9 @@
 ﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Data;
+using ScrumDone.Api.DTOs.Reports;
+using ScrumDone.Api.Services;
 
 namespace ScrumDone.Api.Controllers
 {
@@ -7,5 +11,22 @@ namespace ScrumDone.Api.Controllers
     [ApiController]
     public class ReportsController : ControllerBase
     {
+        private readonly UserManager<User> _userManager;
+        private readonly IReportsService _reportsService;
+
+        public ReportsController(UserManager<User> userManager,
+            IReportsService reportsService)
+        {
+            _userManager = userManager;
+            _reportsService = reportsService;
+        }
+
+        [HttpGet("{id}")]
+        [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid id)
+        {
+            return Ok(await _reportsService.CreateWorkloadReport(id));
+        }
     }
 }

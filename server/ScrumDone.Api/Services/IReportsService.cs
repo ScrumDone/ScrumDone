@@ -1,0 +1,11 @@
+﻿using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Reports;
+
+namespace ScrumDone.Api.Services
+{
+    public interface IReportsService
+    {
+        Task<ReportWorkloadDto> CreateWorkloadReport(Guid id);
+    }
+
+}
