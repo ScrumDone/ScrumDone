@@ -5,8 +5,9 @@ namespace ScrumDone.Api.Data
     public class File : IHasCreatedAt, IHasUpdatedAt, IHasSoftDelete
     {
         public Guid Id { get; set; }
-        public string OldFileName { get; set; }
-        public string FilePath { get; set; }
+        public string OldFileName { get; set; } // original file name
+        public long SizeBytes { get; set; }
+        public string FilePath { get; set; } // storage key
         public bool IsPublic { get; set; }
         public string? Description { get; set; }
 

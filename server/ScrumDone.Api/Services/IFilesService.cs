@@ -1,0 +1,17 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Amazon.S3.Model;
+using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Files;
+
+namespace ScrumDone.Api.Services
+{
+    public interface IFilesService
+    {
+        Task<FileDto> UploadAsync(IFormFile file, Guid userId, CancellationToken ct);
+        Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId);
+        Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, CancellationToken ct);
+    }
+}
