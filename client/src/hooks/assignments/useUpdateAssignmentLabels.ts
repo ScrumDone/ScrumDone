@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateLabels } from '../../api/assignments';
 import type { Assignment } from '../../types/assignment';
+import { commitAssignmentToCaches, findAssignmentInCaches } from '../../utils/kanbanAssignmentCache';
 
 type UpdateAssignmentLabelsInput = {
   assignmentId: string;
@@ -17,7 +18,13 @@ export function useUpdateAssignmentLabels() {
       queryClient.setQueryData(['assignment', assignmentId], (current: Assignment | undefined) =>
         current ? { ...current, labels } : current,
       );
-      queryClient.invalidateQueries({ queryKey: ['assignments'] });
+
+      const fromDetail = queryClient.getQueryData<Assignment>(['assignment', assignmentId]);
+      const fromLists = findAssignmentInCaches(queryClient, assignmentId);
+      const base = fromDetail ?? fromLists;
+      if (base) {
+        commitAssignmentToCaches(queryClient, { ...base, labels });
+      }
     },
   });
 }

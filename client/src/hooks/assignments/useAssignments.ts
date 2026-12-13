@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createAssignment, getAssignments, getPriorities, getStatuses } from '../../api/assignments';
 import { ApiError } from '../../api/client';
 import type { AssignmentQueryParams, PaginatedAssignmentsResponse } from '../../types/assignment';
@@ -33,6 +33,7 @@ export function useAssignments(params: AssignmentQueryParams = {}, enabled = tru
     queryFn: () => getAssignments(safeParams),
     enabled,
     staleTime: ASSIGNMENTS_STALE_TIME,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -60,6 +61,7 @@ export function useKanbanColumnAssignments(
       lastPage.hasNextPage ? Number(lastPage.page) + 1 : undefined,
     enabled: enabled && Boolean(statusId),
     staleTime: ASSIGNMENTS_STALE_TIME,
+    placeholderData: keepPreviousData,
   });
 }
 
