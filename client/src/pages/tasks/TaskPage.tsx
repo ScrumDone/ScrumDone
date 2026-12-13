@@ -3,7 +3,7 @@ import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getAssignment } from '../../api/assignments';
 import { ApiError } from '../../api/client';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
@@ -170,6 +170,7 @@ const TaskPage: React.FC = () => {
         queryKey: ['assignment', assignmentId],
         queryFn: () => getAssignment(assignmentId!),
         enabled: !!assignmentId,
+        placeholderData: keepPreviousData,
         retry: (failureCount, queryError) => {
             if (isMissingAssignmentError(queryError)) {
                 return false;
