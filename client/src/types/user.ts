@@ -9,8 +9,9 @@ export type UserQueryParams = {
 };
 
 
+/** PATCH /api/users/current — zwykły user może zmienić tylko imię. */
 export type UserUpdateDto = {
-  name?: string | null;   
+  name?: string | null;
 };
 
 export type UserUpdateAsAdminDto = {
