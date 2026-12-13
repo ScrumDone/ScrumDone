@@ -3,6 +3,7 @@ import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import { ApiError, type ApiValidationErrors } from '../../api/client'
 import { getRoles, invite, type AuthRole, type InviteRequest } from '../../api/auth'
+import AdminUsersTable from '../../components/admin/AdminUsersTable'
 
 const ROLE_LABELS: Record<string, string> = {
     Admin: 'Admin',
@@ -441,6 +442,8 @@ const AdminPanelPage: React.FC = () => {
                             </div>
                         </section>
                     )}
+
+                    <AdminUsersTable />
                 </div>
             </main>
         </div>
