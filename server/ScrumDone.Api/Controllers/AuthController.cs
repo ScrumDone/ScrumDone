@@ -34,7 +34,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // register actually
-        [HttpPost("register/{id}")]
+        [HttpPost("register/{id:guid}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Register(
             [FromRoute] Guid id,

@@ -17,7 +17,7 @@ namespace ScrumDone.Api.Controllers
     [ApiController]
     public class CompaniesController : ControllerBase
     {
-        // project linking in /projects/{id} and filtering for companies in /projects
+        // project linking in /projects/{id:guid} and filtering for companies in /projects
         // for now we assume all users have access
         // order by may be added and automated later, but for now we just order by created date desc
         // search (filtering) to be implemented later too
@@ -42,7 +42,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompaniesAsync(query));
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(CompanyDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -64,7 +64,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetCompanyById), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(CompanyDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -77,7 +77,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyAsync(id, dto));
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -87,9 +87,9 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /companies/{id}/notes
+        // /companies/{id:guid}/notes
 
-        [HttpGet("{id}/notes")]
+        [HttpGet("{id:guid}/notes")]
         [ProducesResponseType(typeof(PagedResultDto<CompanyNoteDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -102,7 +102,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyNotesAsync(id, query));
         }
         
-        [HttpPost("{id}/notes")]
+        [HttpPost("{id:guid}/notes")]
         [ProducesResponseType(typeof(CompanyNoteDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -121,7 +121,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.CreateCompanyNoteAsync(id, dto, authorId));
         }
 
-        [HttpPatch("{id}/notes/{noteId}")]
+        [HttpPatch("{id:guid}/notes/{noteId}")]
         [ProducesResponseType(typeof(CompanyNoteDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -135,7 +135,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyNoteAsync(id, noteId, dto));
         }
 
-        [HttpDelete("{id}/notes/{noteId}")]
+        [HttpDelete("{id:guid}/notes/{noteId}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -147,9 +147,9 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /companies/{id}/contacts
+        // /companies/{id:guid}/contacts
 
-        [HttpGet("{id}/contacts")]
+        [HttpGet("{id:guid}/contacts")]
         [ProducesResponseType(typeof(PagedResultDto<ContactPersonDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -162,7 +162,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyContactsAsync(id, query));
         }
 
-        [HttpPost("{id}/contacts")]
+        [HttpPost("{id:guid}/contacts")]
         [ProducesResponseType(typeof(ContactPersonDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -175,7 +175,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.CreateCompanyContactAsync(id, dto));
         }
 
-        [HttpPatch("{id}/contacts/{contactId}")]
+        [HttpPatch("{id:guid}/contacts/{contactId}")]
         [ProducesResponseType(typeof(ContactPersonDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -189,7 +189,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyContactAsync(id, contactId, dto));
         }
 
-        [HttpDelete("{id}/contacts/{contactId}")]
+        [HttpDelete("{id:guid}/contacts/{contactId}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -202,9 +202,9 @@ namespace ScrumDone.Api.Controllers
         }
 
 
-        // /companies/{id}/logs
+        // /companies/{id:guid}/logs
 
-        [HttpGet("{id}/logs")]
+        [HttpGet("{id:guid}/logs")]
         [ProducesResponseType(typeof(PagedResultDto<CooperationLogDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -217,7 +217,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyLogsAsync(id, query));
         }
 
-        [HttpPost("{id}/logs")]
+        [HttpPost("{id:guid}/logs")]
         [ProducesResponseType(typeof(CooperationLogDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -237,7 +237,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetCompanyLogs), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}/logs/{logId}")]
+        [HttpPatch("{id:guid}/logs/{logId}")]
         [ProducesResponseType(typeof(CooperationLogDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -251,7 +251,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyLogAsync(id, logId, dto));
         }
 
-        [HttpDelete("{id}/logs/{logId}")]
+        [HttpDelete("{id:guid}/logs/{logId}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteCompanyLog(
