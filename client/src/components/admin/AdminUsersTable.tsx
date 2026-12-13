@@ -1,8 +1,46 @@
-import React, { useState } from 'react'
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
+import React, { useEffect, useState } from 'react'
+import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { useQuery } from '@tanstack/react-query'
+import { ApiError } from '../../api/client'
+import { getRoles, type AuthRole } from '../../api/auth'
 import { useUsers } from '../../hooks/users/useUsers'
+import {
+    useAdminUpdateUser,
+    useBlockUser,
+    useSetUserRoles,
+} from '../../hooks/users/useAdminUserMutations'
+import type { UserSummary, UserUpdateAsAdminDto } from '../../types/user'
 
 const PAGE_SIZE = 10
+const NAME_MAX_LENGTH = 50
+const USERNAME_MAX_LENGTH = 50
+const EMAIL_MAX_LENGTH = 128
+const IDENTITY_USERNAME_PATTERN = /^[a-zA-Z0-9._@+-]+$/
+
+const ROLE_LABELS: Record<string, string> = {
+    Admin: 'Admin',
+    ProjectManager: 'Project Manager',
+    StandardUser: 'Standard User',
+}
+
+const ROLE_ORDER = ['Admin', 'ProjectManager', 'StandardUser']
+
+const fieldClassName = (invalid: boolean) =>
+    `h-11 w-full rounded-[10px] border bg-white px-3 font-segoe-ui text-[14px] text-[#0A0A0A] outline-none placeholder:text-[#94A3B8] ${
+        invalid ? 'border-[#e7000b] focus:border-[#e7000b]' : 'border-[#E2E8F0] focus:border-[#00BFFF]'
+    }`
+
+const primaryButtonClassName =
+    'inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-[#00BFFF] px-4 font-segoe-ui text-[14px] leading-5 font-semibold text-white transition-colors hover:bg-[#00A8E0] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#00BFFF]'
+
+const secondaryButtonClassName =
+    'inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-white px-4 font-segoe-ui text-[14px] leading-5 font-semibold text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-60'
+
+const dangerButtonClassName =
+    'inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-[#e7000b] px-4 font-segoe-ui text-[14px] leading-5 font-semibold text-white transition-colors hover:bg-[#c10007] disabled:cursor-not-allowed disabled:opacity-60'
+
+const actionButtonClassName =
+    'font-segoe-ui text-[13px] leading-5 text-[#00BFFF] hover:text-[#00A8E0] disabled:cursor-not-allowed disabled:opacity-50'
 
 function peopleLabel(count: number) {
     const mod10 = count % 10
@@ -12,9 +50,89 @@ function peopleLabel(count: number) {
     return 'osób'
 }
 
+function roleLabel(name: string) {
+    return ROLE_LABELS[name] ?? name
+}
+
+function sortRoles(roles: AuthRole[]) {
+    return [...roles].sort((left, right) => {
+        const leftIndex = ROLE_ORDER.indexOf(left.name)
+        const rightIndex = ROLE_ORDER.indexOf(right.name)
+
+        if (leftIndex === -1 && rightIndex === -1) {
+            return left.name.localeCompare(right.name)
+        }
+
+        if (leftIndex === -1) return 1
+        if (rightIndex === -1) return -1
+        return leftIndex - rightIndex
+    })
+}
+
+function isValidEmail(value: string) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}
+
+function apiMessage(error: unknown): string {
+    if (error instanceof ApiError) return error.message
+    return 'Nie udało się zapisać zmian.'
+}
+
+type OverlayProps = {
+    title: string
+    onClose: () => void
+    children: React.ReactNode
+}
+
+const Overlay: React.FC<OverlayProps> = ({ title, onClose, children }) => (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true">
+        <div className="w-full max-w-[480px] rounded-[14px] border border-[#E5E7EB] bg-white p-6 shadow-lg">
+            <div className="mb-5 flex items-start justify-between gap-4">
+                <h3 className="font-segoe-ui text-[16px] leading-6 font-semibold text-[#0A0A0A]">{title}</h3>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="rounded p-1 text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0A0A0A]"
+                    aria-label="Zamknij"
+                >
+                    <XMarkIcon className="h-5 w-5" />
+                </button>
+            </div>
+            {children}
+        </div>
+    </div>
+)
+
 const AdminUsersTable: React.FC = () => {
     const [page, setPage] = useState(1)
     const { data, isLoading, isError } = useUsers(page, PAGE_SIZE)
+    const { mutate: updateUser, isPending: isUpdating } = useAdminUpdateUser()
+    const { mutate: blockSelectedUser, isPending: isBlocking } = useBlockUser()
+    const { mutate: saveRoles, isPending: isSavingRoles } = useSetUserRoles()
+
+    const { data: roles = [] } = useQuery({
+        queryKey: ['auth', 'roles'],
+        queryFn: getRoles,
+    })
+    const orderedRoles = sortRoles(roles)
+
+    const [editingUser, setEditingUser] = useState<UserSummary | null>(null)
+    const [editName, setEditName] = useState('')
+    const [editUserName, setEditUserName] = useState('')
+    const [editEmail, setEditEmail] = useState('')
+    const [editNameError, setEditNameError] = useState<string | null>(null)
+    const [editUserNameError, setEditUserNameError] = useState<string | null>(null)
+    const [editEmailError, setEditEmailError] = useState<string | null>(null)
+    const [editFormError, setEditFormError] = useState<string | null>(null)
+
+    const [blockingUser, setBlockingUser] = useState<UserSummary | null>(null)
+    const [blockError, setBlockError] = useState<string | null>(null)
+
+    const [rolesUser, setRolesUser] = useState<UserSummary | null>(null)
+    const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([])
+    const [rolesError, setRolesError] = useState<string | null>(null)
+
+    const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
     const users = data?.items ?? []
     const totalPages = data?.totalPages ?? 0
@@ -22,6 +140,133 @@ const AdminUsersTable: React.FC = () => {
     const hasNextPage = data?.hasNextPage ?? false
     const hasPreviousPage = data?.hasPreviousPage ?? false
     const showPagination = hasPreviousPage || hasNextPage || page > 1
+
+    useEffect(() => {
+        if (!editingUser) return
+        setEditName(editingUser.name)
+        setEditUserName('')
+        setEditEmail('')
+        setEditNameError(null)
+        setEditUserNameError(null)
+        setEditEmailError(null)
+        setEditFormError(null)
+    }, [editingUser])
+
+    useEffect(() => {
+        if (!rolesUser) return
+        setSelectedRoleIds([])
+        setRolesError(null)
+    }, [rolesUser])
+
+    const openEdit = (user: UserSummary) => {
+        setStatusMessage(null)
+        setEditingUser(user)
+    }
+
+    const handleSaveEdit = () => {
+        if (!editingUser) return
+
+        const name = editName.trim()
+        const userName = editUserName.trim()
+        const email = editEmail.trim()
+
+        let nextNameError: string | null = null
+        let nextUserNameError: string | null = null
+        let nextEmailError: string | null = null
+
+        if (name.length < 1) nextNameError = 'Imię jest wymagane.'
+        else if (name.length > NAME_MAX_LENGTH) nextNameError = 'Imię może mieć najwyżej 50 znaków.'
+
+        if (userName.length > 0) {
+            if (userName.length > USERNAME_MAX_LENGTH) nextUserNameError = 'Login może mieć najwyżej 50 znaków.'
+            else if (!IDENTITY_USERNAME_PATTERN.test(userName)) {
+                nextUserNameError = 'Login może zawierać tylko litery, cyfry oraz znaki - . _ @ +'
+            }
+        }
+
+        if (email.length > 0) {
+            if (email.length > EMAIL_MAX_LENGTH) nextEmailError = 'E-mail może mieć najwyżej 128 znaków.'
+            else if (!isValidEmail(email)) nextEmailError = 'Podaj poprawny adres e-mail.'
+        }
+
+        setEditNameError(nextNameError)
+        setEditUserNameError(nextUserNameError)
+        setEditEmailError(nextEmailError)
+        setEditFormError(null)
+
+        if (nextNameError || nextUserNameError || nextEmailError) return
+
+        const dto: UserUpdateAsAdminDto = { name }
+        if (userName) dto.userName = userName
+        if (email) dto.email = email
+
+        updateUser(
+            { id: editingUser.id, dto },
+            {
+                onSuccess: () => {
+                    setEditingUser(null)
+                    setStatusMessage('Zapisano dane użytkownika.')
+                },
+                onError: (error) => {
+                    if (error instanceof ApiError && error.status === 409) {
+                        const message = error.message.toLowerCase()
+                        if (message.includes('username') || message.includes('login')) {
+                            setEditUserNameError(error.message)
+                            return
+                        }
+                        if (message.includes('email')) {
+                            setEditEmailError(error.message)
+                            return
+                        }
+                    }
+                    setEditFormError(apiMessage(error))
+                },
+            },
+        )
+    }
+
+    const handleConfirmBlock = () => {
+        if (!blockingUser) return
+        setBlockError(null)
+
+        blockSelectedUser(blockingUser.id, {
+            onSuccess: () => {
+                setBlockingUser(null)
+                setStatusMessage(`Zablokowano użytkownika ${blockingUser.name}.`)
+            },
+            onError: (error) => {
+                setBlockError(apiMessage(error))
+            },
+        })
+    }
+
+    const toggleRole = (roleId: string) => {
+        setSelectedRoleIds((current) =>
+            current.includes(roleId) ? current.filter((id) => id !== roleId) : [...current, roleId],
+        )
+        setRolesError(null)
+    }
+
+    const handleSaveRoles = () => {
+        if (!rolesUser) return
+        if (selectedRoleIds.length === 0) {
+            setRolesError('Wybierz co najmniej jedną rolę.')
+            return
+        }
+
+        saveRoles(
+            { id: rolesUser.id, dto: { rolesIds: selectedRoleIds } },
+            {
+                onSuccess: () => {
+                    setRolesUser(null)
+                    setStatusMessage(`Zapisano role użytkownika ${rolesUser.name}.`)
+                },
+                onError: (error) => {
+                    setRolesError(apiMessage(error))
+                },
+            },
+        )
+    }
 
     return (
         <section className="mt-6 max-w-[880px] rounded-[14px] border border-[#E5E7EB] bg-white p-6">
@@ -35,6 +280,12 @@ const AdminUsersTable: React.FC = () => {
                     </p>
                 )}
             </div>
+
+            {statusMessage && (
+                <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#15803d]" role="status">
+                    {statusMessage}
+                </p>
+            )}
 
             {isLoading ? (
                 <p className="mt-6 font-segoe-ui text-[14px] leading-5 text-[#64748B]">Ładowanie użytkowników...</p>
@@ -55,6 +306,9 @@ const AdminUsersTable: React.FC = () => {
                                 <th className="pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
                                     Id
                                 </th>
+                                <th className="pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
+                                    Akcje
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -67,6 +321,34 @@ const AdminUsersTable: React.FC = () => {
                                         <span className="font-mono" title={user.id}>
                                             {user.id}
                                         </span>
+                                    </td>
+                                    <td className="py-3">
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <button type="button" className={actionButtonClassName} onClick={() => openEdit(user)}>
+                                                Edytuj
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={actionButtonClassName}
+                                                onClick={() => {
+                                                    setStatusMessage(null)
+                                                    setRolesUser(user)
+                                                }}
+                                            >
+                                                Role
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="font-segoe-ui text-[13px] leading-5 text-[#e7000b] hover:text-[#c10007]"
+                                                onClick={() => {
+                                                    setStatusMessage(null)
+                                                    setBlockError(null)
+                                                    setBlockingUser(user)
+                                                }}
+                                            >
+                                                Zablokuj
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -102,6 +384,158 @@ const AdminUsersTable: React.FC = () => {
                         <ChevronRightIcon className="h-4 w-4" />
                     </button>
                 </div>
+            )}
+
+            {editingUser && (
+                <Overlay title={`Edycja: ${editingUser.name}`} onClose={() => setEditingUser(null)}>
+                    <div className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-2">
+                            <label htmlFor="admin-edit-name" className="font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
+                                Imię
+                            </label>
+                            <input
+                                id="admin-edit-name"
+                                value={editName}
+                                maxLength={NAME_MAX_LENGTH}
+                                onChange={(event) => {
+                                    setEditName(event.target.value)
+                                    setEditNameError(null)
+                                }}
+                                className={fieldClassName(Boolean(editNameError))}
+                            />
+                            {editNameError && (
+                                <p className="font-segoe-ui text-[13px] leading-5 text-[#e7000b]" role="alert">
+                                    {editNameError}
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <label htmlFor="admin-edit-login" className="font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
+                                Login
+                            </label>
+                            <input
+                                id="admin-edit-login"
+                                value={editUserName}
+                                maxLength={USERNAME_MAX_LENGTH}
+                                autoComplete="off"
+                                placeholder="Pozostaw puste, aby nie zmieniać"
+                                onChange={(event) => {
+                                    setEditUserName(event.target.value)
+                                    setEditUserNameError(null)
+                                }}
+                                className={fieldClassName(Boolean(editUserNameError))}
+                            />
+                            {editUserNameError && (
+                                <p className="font-segoe-ui text-[13px] leading-5 text-[#e7000b]" role="alert">
+                                    {editUserNameError}
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <label htmlFor="admin-edit-email" className="font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
+                                E-mail
+                            </label>
+                            <input
+                                id="admin-edit-email"
+                                type="email"
+                                value={editEmail}
+                                maxLength={EMAIL_MAX_LENGTH}
+                                placeholder="Pozostaw puste, aby nie zmieniać"
+                                onChange={(event) => {
+                                    setEditEmail(event.target.value)
+                                    setEditEmailError(null)
+                                }}
+                                className={fieldClassName(Boolean(editEmailError))}
+                            />
+                            {editEmailError && (
+                                <p className="font-segoe-ui text-[13px] leading-5 text-[#e7000b]" role="alert">
+                                    {editEmailError}
+                                </p>
+                            )}
+                        </div>
+                        {editFormError && (
+                            <p className="font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                                {editFormError}
+                            </p>
+                        )}
+                        <div className="mt-2 flex justify-end gap-3">
+                            <button type="button" className={secondaryButtonClassName} onClick={() => setEditingUser(null)}>
+                                Anuluj
+                            </button>
+                            <button type="button" className={primaryButtonClassName} disabled={isUpdating} onClick={handleSaveEdit}>
+                                {isUpdating ? 'Zapisywanie...' : 'Zapisz'}
+                            </button>
+                        </div>
+                    </div>
+                </Overlay>
+            )}
+
+            {blockingUser && (
+                <Overlay title="Zablokować użytkownika?" onClose={() => setBlockingUser(null)}>
+                    <p className="font-segoe-ui text-[14px] leading-5 text-[#334155]">
+                        {blockingUser.name} nie będzie mógł się zalogować. Tej operacji nie da się cofnąć z panelu.
+                    </p>
+                    {blockError && (
+                        <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                            {blockError}
+                        </p>
+                    )}
+                    <div className="mt-5 flex justify-end gap-3">
+                        <button type="button" className={secondaryButtonClassName} onClick={() => setBlockingUser(null)}>
+                            Anuluj
+                        </button>
+                        <button
+                            type="button"
+                            className={dangerButtonClassName}
+                            disabled={isBlocking}
+                            onClick={handleConfirmBlock}
+                        >
+                            {isBlocking ? 'Blokowanie...' : 'Zablokuj'}
+                        </button>
+                    </div>
+                </Overlay>
+            )}
+
+            {rolesUser && (
+                <Overlay title={`Role: ${rolesUser.name}`} onClose={() => setRolesUser(null)}>
+                    <p className="mb-4 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
+                        Zapis zastępuje cały zestaw ról. Lista nie pokazuje aktualnych ról użytkownika.
+                    </p>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Role">
+                        {orderedRoles.map((role) => {
+                            const selected = selectedRoleIds.includes(role.id)
+
+                            return (
+                                <button
+                                    key={role.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => toggleRole(role.id)}
+                                    className={`inline-flex h-8 items-center rounded-full border bg-white px-4 font-segoe-ui text-[14px] leading-none transition-colors ${
+                                        selected
+                                            ? 'border-[#00BFFF] text-[#00BFFF]'
+                                            : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'
+                                    }`}
+                                >
+                                    {roleLabel(role.name)}
+                                </button>
+                            )
+                        })}
+                    </div>
+                    {rolesError && (
+                        <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                            {rolesError}
+                        </p>
+                    )}
+                    <div className="mt-5 flex justify-end gap-3">
+                        <button type="button" className={secondaryButtonClassName} onClick={() => setRolesUser(null)}>
+                            Anuluj
+                        </button>
+                        <button type="button" className={primaryButtonClassName} disabled={isSavingRoles} onClick={handleSaveRoles}>
+                            {isSavingRoles ? 'Zapisywanie...' : 'Zapisz role'}
+                        </button>
+                    </div>
+                </Overlay>
             )}
         </section>
     )
