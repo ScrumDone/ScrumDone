@@ -102,7 +102,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpPost("{id:guid}/members/{userId}")]
+        [HttpPost("{id:guid}/members/{userId:guid}")]
         [ProducesResponseType(typeof(IEnumerable<Guid>), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -115,7 +115,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(AddMember), new {id = id, userId = userId}, user);
         }
 
-        [HttpDelete("{id:guid}/members/{userId}")]
+        [HttpDelete("{id:guid}/members/{userId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> RemoveMember(
@@ -191,7 +191,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetAssignmentLabels), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id:guid}/assignment-labels/{labelId}")]
+        [HttpPatch("{id:guid}/assignment-labels/{labelId:guid}")]
         [ProducesResponseType(typeof(AssignmentLabelDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -206,7 +206,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpDelete("{id:guid}/assignment-labels/{labelId}")]
+        [HttpDelete("{id:guid}/assignment-labels/{labelId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteAssignmentLabel(
