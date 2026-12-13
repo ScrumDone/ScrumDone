@@ -53,9 +53,10 @@ function validateName(name: string): string | null {
 
 const SettingsPage: React.FC = () => {
     const login = useAuthUserName()
-    const { currentUser, currentUserId, isLoading } = useCurrentUser()
+    const { currentUser, currentUserId, isError: isCurrentUserError } = useCurrentUser()
     const { mutate: saveName, isPending } = useUpdateCurrentUser()
-    const mockAvatar = useMockProfileAvatar(currentUserId)
+    const avatarKey = currentUserId ?? login
+    const mockAvatar = useMockProfileAvatar(avatarKey)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const [name, setName] = useState('')
@@ -70,7 +71,7 @@ const SettingsPage: React.FC = () => {
         }
     }, [currentUser?.name])
 
-    const initials = getInitialsFromName(currentUser?.name || name || '??')
+    const initials = getInitialsFromName(name || login || '?')
     const isDirty = name.trim() !== (currentUser?.name ?? '').trim()
 
     const handleSaveName = () => {
@@ -111,7 +112,7 @@ const SettingsPage: React.FC = () => {
 
     const handleAvatarFile = (file: File | undefined) => {
         setAvatarError(null)
-        if (!file || !currentUserId) return
+        if (!file || !avatarKey) return
 
         if (!file.type.startsWith('image/')) {
             setAvatarError('Wybierz plik graficzny.')
@@ -121,7 +122,7 @@ const SettingsPage: React.FC = () => {
         const reader = new FileReader()
         reader.onload = () => {
             if (typeof reader.result === 'string') {
-                setMockProfileAvatar(currentUserId, reader.result)
+                setMockProfileAvatar(avatarKey, reader.result)
             }
         }
         reader.onerror = () => {
@@ -169,16 +170,16 @@ const SettingsPage: React.FC = () => {
                                 <button
                                     type="button"
                                     className={secondaryButtonClassName}
-                                    disabled={!currentUserId}
+                                    disabled={!avatarKey}
                                     onClick={() => fileInputRef.current?.click()}
                                 >
                                     Zmień zdjęcie
                                 </button>
-                                {mockAvatar && currentUserId && (
+                                {mockAvatar && avatarKey && (
                                     <button
                                         type="button"
                                         className="font-segoe-ui text-[13px] leading-5 text-[#64748B] hover:text-[#0A0A0A]"
-                                        onClick={() => clearMockProfileAvatar(currentUserId)}
+                                        onClick={() => clearMockProfileAvatar(avatarKey)}
                                     >
                                         Usuń podgląd
                                     </button>
@@ -203,8 +204,11 @@ const SettingsPage: React.FC = () => {
                                         type="text"
                                         value={login ?? ''}
                                         readOnly
-                                        className={`${fieldClassName(false)} bg-[#F8FAFC] text-[#64748B]`}
+                                        className={`${fieldClassName(false)} cursor-default bg-[#F8FAFC] text-[#64748B]`}
                                     />
+                                    <p className="font-segoe-ui text-[12px] leading-[18px] text-[#94A3B8]">
+                                        Loginu nie da się zmienić z tego panelu.
+                                    </p>
                                 </div>
 
                                 <div className="flex flex-col gap-2">
@@ -216,7 +220,7 @@ const SettingsPage: React.FC = () => {
                                         type="text"
                                         value={name}
                                         maxLength={NAME_MAX_LENGTH}
-                                        disabled={isLoading || !currentUser}
+                                        disabled={isPending}
                                         aria-invalid={Boolean(nameError)}
                                         aria-describedby={nameError ? 'settings-name-error' : undefined}
                                         onChange={(event) => {
@@ -237,13 +241,18 @@ const SettingsPage: React.FC = () => {
                                     <button
                                         type="button"
                                         className={primaryButtonClassName}
-                                        disabled={isPending || !isDirty || !currentUser}
+                                        disabled={isPending || !isDirty}
                                         onClick={handleSaveName}
                                     >
                                         {isPending ? 'Zapisywanie...' : 'Zapisz imię'}
                                     </button>
                                 </div>
 
+                                {isCurrentUserError && (
+                                    <p className="font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                                        Nie udało się pobrać profilu. Imię możesz i tak wpisać i zapisać.
+                                    </p>
+                                )}
                                 {formError && (
                                     <p className="font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
                                         {formError}
