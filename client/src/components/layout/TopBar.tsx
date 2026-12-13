@@ -1,9 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { BellIcon, UserPlusIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
 import { STRINGS } from '../../constants/strings';
-import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
+import {
+  CURRENT_USER_QUERY_KEY,
+  getInitialsFromName,
+  useCurrentUser,
+} from '../../hooks/users/useCurrentUser';
 import { ApiError } from '../../api/client';
 import { logout } from '../../api/auth';
 import { clearAuthSession } from '../../lib/authSession';
@@ -11,6 +16,7 @@ import logoutIcon from '../../assets/auth/logout.svg';
 
 const TopBar: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { currentUser, isLoading } = useCurrentUser();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -44,10 +50,12 @@ const TopBar: React.FC = () => {
     try {
       await logout();
       clearAuthSession();
+      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
       navigate('/login');
     } catch (error) {
       // Sesja UI i tak czyścimy — cookie mogło paść, a TopBar nie powinien pokazywać starego loginu.
       clearAuthSession();
+      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
       setLogoutError(error instanceof ApiError ? error.message : 'Nie udało się wylogować.');
       navigate('/login');
     } finally {

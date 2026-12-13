@@ -58,6 +58,9 @@ const CalendarPage: React.FC = () => {
         [projects],
     )
     const hasEmptyFilter = selectedProjectIds.length === 0 || selectedPriorityIds.length === 0
+    // Personal bez currentUserId = jeszcze ładujemy /users/current — nie fetchuj „wszystkich” zadań
+    const canFetchAssignments =
+        !hasEmptyFilter && (selectedMode !== 'Personal' || Boolean(currentUserId))
     const {
         sensors,
         activeId,
@@ -75,13 +78,21 @@ const CalendarPage: React.FC = () => {
         ...(selectedMode === 'Personal' && currentUserId ? { AssigneeIds: [currentUserId] } : {}),
     }), [selectedProjectIds, selectedPriorityIds, selectedMode, currentUserId])
 
-    const { data: calendarAssignments, dayTotals, range } = useCalendarAssignments(viewMode, currentDate, assignmentFilters, !hasEmptyFilter)
+    const { data: calendarAssignments, dayTotals, range } = useCalendarAssignments(
+        viewMode,
+        currentDate,
+        assignmentFilters,
+        canFetchAssignments,
+    )
     // Dzień otwarty w oknie "+N więcej"
     const [moreTasksDayKey, setMoreTasksDayKey] = useState<string | null>(null)
     const startDate = range.start
     const endDate = addDays(range.start, 6)
 
-    const { data: noDeadlineAssignments } = useAssignments({ ...assignmentFilters, Limit: 100 })
+    const { data: noDeadlineAssignments } = useAssignments(
+        { ...assignmentFilters, Limit: 100 },
+        canFetchAssignments,
+    )
     const calendarTasks: CalendarTask[] = useMemo(() => {
         if (hasEmptyFilter) return []
 
