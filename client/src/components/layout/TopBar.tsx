@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BellIcon, UserPlusIcon } from '@heroicons/react/24/outline';
+import { BellIcon, Cog6ToothIcon, UserPlusIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
 import { STRINGS } from '../../constants/strings';
 import {
@@ -11,23 +11,22 @@ import {
 } from '../../hooks/users/useCurrentUser';
 import { ApiError } from '../../api/client';
 import { logout } from '../../api/auth';
-import { clearAuthSession, useAuthUserName } from '../../lib/authSession';
+import { clearAuthSession } from '../../lib/authSession';
+import { useMockProfileAvatar } from '../../lib/mockProfileAvatar';
 import logoutIcon from '../../assets/auth/logout.svg';
 
 const TopBar: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const authUserName = useAuthUserName();
-  const { currentUser, isLoading, isError, error } = useCurrentUser();
+  const { currentUserId, displayName, isLoading, isError, error } = useCurrentUser();
+  const mockAvatar = useMockProfileAvatar(currentUserId);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const displayName = currentUser?.name ?? authUserName ?? 'Konto';
-  const displayInitials = currentUser
-    ? getInitialsFromName(currentUser.name)
-    : getInitialsFromName(displayName);
+  const shownName = displayName ?? '';
+  const displayInitials = shownName ? getInitialsFromName(shownName) : '?';
 
   useEffect(() => {
     if (!isError) return;
@@ -101,11 +100,11 @@ const TopBar: React.FC = () => {
             aria-haspopup="menu"
             aria-expanded={isOpen}
           >
-            <Avatar initials={displayInitials} size="md" />
+            <Avatar initials={displayInitials} size="md" imageSrc={mockAvatar} />
 
             <div className="leading-tight">
               <p className="font-segoe-ui text-sm font-medium text-slate-800">
-                {isLoading ? 'Ładowanie...' : displayName}
+                {isLoading && !shownName ? 'Ładowanie...' : shownName}
               </p>
               <p className="font-segoe-ui text-xs text-slate-500">{STRINGS.navigation.topBar.user.org}</p>
             </div>
@@ -113,6 +112,18 @@ const TopBar: React.FC = () => {
 
           {isOpen && (
             <div className="absolute right-0 top-full z-50 mt-2 w-[240px] rounded-[10px] border border-[#e5e7eb] bg-white py-1 shadow-[0px_10px_7.5px_rgba(0,0,0,0.1),0px_4px_3px_rgba(0,0,0,0.1)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  setLogoutError(null);
+                  navigate('/ustawienia');
+                }}
+                className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
+              >
+                <Cog6ToothIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                Ustawienia
+              </button>
               <button
                 type="button"
                 onClick={() => {

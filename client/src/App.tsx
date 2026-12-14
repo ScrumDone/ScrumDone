@@ -20,6 +20,7 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import RegisterInvitationPage from './pages/auth/RegisterInvitationPage'
 import AdminPanelPage from './pages/admin/AdminPanelPage'
+import SettingsPage from './pages/settings/SettingsPage'
 import RequireAuth from './components/auth/RequireAuth'
 
 const App: React.FC = () => {
@@ -55,6 +56,7 @@ const App: React.FC = () => {
         <Route path="/task/:assignmentId" element={<TaskPage />} />
         <Route path="/files" element={<FilesPage />} />
         <Route path="/panel-administratora" element={<AdminPanelPage />} />
+        <Route path="/ustawienia" element={<SettingsPage />} />
       </Route>
     </Routes>
     {/* <ReactQueryDevtools initialIsOpen={true} /> */}

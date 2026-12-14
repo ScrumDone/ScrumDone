@@ -17,12 +17,15 @@ export function useCurrentUser() {
         queryFn: getCurrentUser,
         enabled: !!userName,
         retry: false,
+        staleTime: 60_000,
     });
 
     return {
         currentUser: data ?? null,
         currentUserId: data?.id ?? null,
-        isLoading: !!userName && isLoading,
+        // Login z sesji, dopóki API nie odda imienia — nie pokazujemy mocka „Artur Nowak”.
+        displayName: data?.name || userName,
+        isLoading: !!userName && isLoading && !data,
         isError,
         error,
     };
