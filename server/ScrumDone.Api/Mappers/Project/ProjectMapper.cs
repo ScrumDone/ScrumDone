@@ -3,6 +3,7 @@ using Riok.Mapperly.Abstractions;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Companies;
 using ScrumDone.Api.DTOs.Projects;
+using ScrumDone.Api.DTOs.Reports;
 using ScrumDone.Api.DTOs.Sprints;
 using ScrumDone.Api.DTOs.Users;
 
@@ -55,5 +56,7 @@ namespace ScrumDone.Api.Mappers
                     Count: g.Count()
                 )).ToArray();
         }
+
+        public static partial ShortProjectSummary ToShortSummary(this Project project);
     }
 }

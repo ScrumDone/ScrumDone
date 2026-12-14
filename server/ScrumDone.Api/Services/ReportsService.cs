@@ -109,6 +109,62 @@ namespace ScrumDone.Api.Services
             return reportWorkload;
         }
 
+        public async Task<ReportSprintsDto> CreateSprintReport(Guid id, int nPastSprints)
+        {
+            var sprintReport = new ReportSprintsDto();
+
+            var sprint = await _context.Sprints.Include(s => s.Project).Include(s => s.Assignments).FirstOrDefaultAsync(s => s.Id == id) ?? throw new NotFoundException(nameof(Sprint), id);
+            var sprintSummary = new MiniSprintSummary { Id = sprint.Id, Name = sprint.Name };
+            sprintReport.Sprint = sprintSummary;
+
+            var project = sprint.Project.ToShortSummary();
+            sprintReport.Project = project;
+            
+            var plannedHours = sprint.Assignments.Sum(a => a.TimeEstimate);
+            sprintReport.PlannedHours = plannedHours ?? 0m;
+
+            var plannedCount = sprint.Assignments.Count();
+            sprintReport.PlannedCount = plannedCount;
+
+            var pastSprints = _context.Sprints.Include(s => s.Assignments)
+                .Where(s => s.EndDate < sprint.EndDate && s.ProjectId == project.Id)
+                .OrderByDescending(s => s.EndDate)
+                .Take(nPastSprints)
+                .ToList();
+
+            var estimatesPerSprint = pastSprints
+            .GroupBy(s => new {s.Id, s.Name})
+            .Select(g => new PastSprintSummary
+            {
+                Id = g.Key.Id,
+                Name = g.Key.Name,
+                TotalHours = g.SelectMany(s => s.Assignments).Sum(a => a.TimeEstimate) ?? 0m
+            })
+            .ToList();
+            
+            sprintReport.PastSprints = estimatesPerSprint;
+
+            sprintReport.RecommendedMinHours = estimatesPerSprint.Select(e => e.TotalHours).DefaultIfEmpty(0m).Min();
+            sprintReport.RecommendedMaxHours = estimatesPerSprint.Select(e => e.TotalHours).DefaultIfEmpty(0m).Max();
+            sprintReport.AverageSprintHours = estimatesPerSprint.Select(e => e.TotalHours).DefaultIfEmpty(0m).Average();
+
+            if (sprintReport.PlannedHours > sprintReport.RecommendedMaxHours)
+            {
+                sprintReport.OverloadHours = sprintReport.PlannedHours - sprintReport.RecommendedMaxHours;
+                sprintReport.Status = "Overloaded";
+            }
+            else if (sprintReport.PlannedHours < sprintReport.RecommendedMinHours)
+            {
+                sprintReport.Status = "Underloaded";
+            }
+            else
+            {
+                sprintReport.Status = "OK";
+            }
+
+            return sprintReport;
+        }
+
     }
 
 }

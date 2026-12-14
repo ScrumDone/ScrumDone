@@ -21,12 +21,20 @@ namespace ScrumDone.Api.Controllers
             _reportsService = reportsService;
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("workload/{id}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid id)
         {
             return Ok(await _reportsService.CreateWorkloadReport(id));
+        }
+
+        [HttpGet("sprints/{id}")]
+        [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSprintsReport([FromRoute] Guid id)
+        {
+            return Ok(await _reportsService.CreateSprintReport(id, 5));
         }
     }
 }

@@ -6,6 +6,7 @@ namespace ScrumDone.Api.Services
     public interface IReportsService
     {
         Task<ReportWorkloadDto> CreateWorkloadReport(Guid id);
+        Task<ReportSprintsDto> CreateSprintReport(Guid id, int nPastSprints);
     }
 
 }

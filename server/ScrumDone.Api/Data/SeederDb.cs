@@ -214,7 +214,7 @@ public class DatabaseSeeder
                     return now;
             });;
 
-        var assignments = assignmentFaker.Generate(50);
+        var assignments = assignmentFaker.Generate(400);
         context.Assignment.AddRange(assignments);
 
         var childAssignmentFaker = assignmentFaker.Clone()
@@ -235,7 +235,7 @@ public class DatabaseSeeder
                     return now;
             });;
 
-        var childAssignments = childAssignmentFaker.Generate(20);
+        var childAssignments = childAssignmentFaker.Generate(200);
         context.Assignment.AddRange(childAssignments);
 
         var companyNoteFaker = new Faker<CompanyNote>("pl")
@@ -253,7 +253,7 @@ public class DatabaseSeeder
                     return now;
             });;
 
-        var notes = companyNoteFaker.Generate(10);
+        var notes = companyNoteFaker.Generate(50);
         context.CompanyNotes.AddRange(notes);
 
         var messageFaker = new Faker<Message>("pl")
@@ -275,7 +275,7 @@ public class DatabaseSeeder
                     return now;
             });
 
-        var messages = messageFaker.Generate(20);
+        var messages = messageFaker.Generate(300);
         context.Messages.AddRange(messages);
 
         var childMessageFaker = new Faker<Message>("pl")
@@ -301,7 +301,7 @@ public class DatabaseSeeder
                     return now;
             });
 
-        var childMessages = childMessageFaker.Generate(10);
+        var childMessages = childMessageFaker.Generate(300);
         context.Messages.AddRange(childMessages);
 
         var emojis = new[] { "👍", "❤️", "😂", "😮", "😢", "👏", "🎉", "🔥", "👀", "🚀" };
@@ -321,7 +321,7 @@ public class DatabaseSeeder
                 return f.PickRandom(currentUsers).Id;
             }) ;
         
-        var reactions = reactionFaker.Generate(30);
+        var reactions = reactionFaker.Generate(400);
         context.Reactions.AddRange(reactions);
 
         var contactPersonFaker = new Faker<ContactPerson>("pl")
@@ -391,7 +391,6 @@ public class DatabaseSeeder
             projects.Where(p => !p.IsSetToScrum).Select(p => p.Id)
         );
         var scrumIds = projects.Where(p => p.IsSetToScrum).Select(p => p.Id).ToList();
-        int sprintsToGenerate = Math.Max(10, requiredProjectIds.Count);
 
         var sprintsFaker = new Faker<Sprint>("pl")
             .RuleFor(s => s.Id, f => f.Random.Guid())
@@ -444,7 +443,7 @@ public class DatabaseSeeder
                 return picked;
             });
 
-        var sprints = sprintsFaker.Generate(sprintsToGenerate);        
+        var sprints = sprintsFaker.Generate(30);        
         context.Sprints.AddRange(sprints);
 
         var filesBaseFaker = new Faker<File>("pl")
