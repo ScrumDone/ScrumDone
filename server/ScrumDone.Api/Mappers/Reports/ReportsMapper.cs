@@ -13,5 +13,6 @@ namespace ScrumDone.Api.Mappers
     public static partial class ReportMapper
     {
         private static int capacityHours = 40;
+
     }
 }
