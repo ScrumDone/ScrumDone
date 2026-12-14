@@ -23,7 +23,7 @@ namespace ScrumDone.Api.Controllers
             _messagesService = messagesService;
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -42,7 +42,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _messagesService.UpdateMessageAsync(id, dto, userId));
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> RemoveMessage([FromRoute] Guid id)
@@ -51,7 +51,7 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        [HttpPost("{id}/reactions")]
+        [HttpPost("{id:guid}/reactions")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -70,7 +70,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _messagesService.PostReactionAsync(id, authorId, dto));
         }
 
-        [HttpDelete("{id}/reactions")]
+        [HttpDelete("{id:guid}/reactions")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> RemoveReactionToMessage(
