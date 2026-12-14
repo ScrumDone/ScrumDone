@@ -12,10 +12,11 @@ export function getInitialsFromName(name: string): string {
 export function useCurrentUser() {
     const userName = useAuthUserName();
 
-    const { data, isLoading, isError } = useQuery({
+    const { data, isLoading, isError, error } = useQuery({
         queryKey: CURRENT_USER_QUERY_KEY,
         queryFn: getCurrentUser,
         enabled: !!userName,
+        retry: false,
     });
 
     return {
@@ -23,5 +24,6 @@ export function useCurrentUser() {
         currentUserId: data?.id ?? null,
         isLoading: !!userName && isLoading,
         isError,
+        error,
     };
 }
