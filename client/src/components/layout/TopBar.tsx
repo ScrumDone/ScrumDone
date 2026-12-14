@@ -11,20 +11,32 @@ import {
 } from '../../hooks/users/useCurrentUser';
 import { ApiError } from '../../api/client';
 import { logout } from '../../api/auth';
-import { clearAuthSession } from '../../lib/authSession';
+import { clearAuthSession, useAuthUserName } from '../../lib/authSession';
 import logoutIcon from '../../assets/auth/logout.svg';
 
 const TopBar: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { currentUser, isLoading } = useCurrentUser();
+  const authUserName = useAuthUserName();
+  const { currentUser, isLoading, isError, error } = useCurrentUser();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const displayName = currentUser?.name ?? STRINGS.navigation.topBar.user.name;
-  const displayInitials = currentUser ? getInitialsFromName(currentUser.name) : 'AN';
+  const displayName = currentUser?.name ?? authUserName ?? 'Konto';
+  const displayInitials = currentUser
+    ? getInitialsFromName(currentUser.name)
+    : getInitialsFromName(displayName);
+
+  useEffect(() => {
+    if (!isError) return;
+    if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) return;
+
+    clearAuthSession();
+    queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+    navigate('/login', { replace: true });
+  }, [error, isError, navigate, queryClient]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
