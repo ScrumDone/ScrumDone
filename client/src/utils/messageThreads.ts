@@ -9,6 +9,7 @@ export type MessageThread = {
  * Układa płaską listę wiadomości w wątki na podstawie parentMessageId.
  * Zakłada kolejność z backendu: wiadomość nadrzędna jest zawsze przed odpowiedziami.
  * Odpowiedź na odpowiedź trafia do tego samego wątku, więc jest tylko jeden poziom wcięcia.
+ * Odpowiedzi w wątku są od najstarszej, bo backend wstawia je zaraz pod wiadomością nadrzędną.
  */
 export function buildMessageThreads(messages: MessageDto[]): MessageThread[] {
   const threads: MessageThread[] = [];
@@ -27,6 +28,10 @@ export function buildMessageThreads(messages: MessageDto[]): MessageThread[] {
       threads.push(thread);
       threadByMessageId.set(message.id, thread);
     }
+  }
+
+  for (const thread of threads) {
+    thread.replies.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   }
 
   return threads;
