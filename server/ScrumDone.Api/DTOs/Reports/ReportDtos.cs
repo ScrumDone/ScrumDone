@@ -108,6 +108,7 @@ namespace ScrumDone.Api.DTOs.Reports
         public decimal DoneHours { get; set; }
     }
 
+    #region Completed Report
     public class CompletedReportQuery
     {
         public DateTimeOffset? From { get; set; }
@@ -119,6 +120,45 @@ namespace ScrumDone.Api.DTOs.Reports
     public class CompletedReportDto
     {
         public DateTimeOffset CreatedAt { get; set; }
+        public ReportPeriodDto Period { get; set; } = new();
+        public ReportScopeDto Scope { get; set; } = new();
+        public ReportTotalsDto Totals { get; set; } = new();
+        public List<ProjectReportDto> Projects { get; set; } = new();
+    }
+
+    public class ReportPeriodDto
+    {
+        public DateTimeOffset? From { get; set; }
+        public DateTimeOffset? To { get; set; }
+    }
+
+    public class ReportScopeDto
+    {
+        public Guid? CompanyId { get; set; } // lub int? w zależności od typu ID
+        public string? CompanyName { get; set; }
+        public Guid? ProjectId { get; set; }
+        public string? ProjectName { get; set; }
+    }
+
+    public class ReportTotalsDto
+    {
+        public int CompletedCount { get; set; }
+        public decimal EstimateHours { get; set; } // lub double / int
+        public int ProjectCount { get; set; }
+    }
+
+    public class ProjectReportDto
+    {
+        public Guid ProjectId { get; set; } // lub int
+        public string Name { get; set; } = string.Empty;
+        public int CompletedCount { get; set; }
+        public decimal EstimateHours { get; set; }
+        public List<AssignmentListItemDto> Assignments { get; set; } = new();
+    }
+
+    public class CompletedReportDtov1
+    {
+        public DateTimeOffset CreatedAt { get; set; }
         public Guid? CompanyId { get; set; }
         public Guid? ProjectId { get; set; }
         public string? CompanyName { get; set; }
@@ -127,4 +167,5 @@ namespace ScrumDone.Api.DTOs.Reports
         public DateTimeOffset? To { get; set; }
         public List<AssignmentListItemDto> CompletedAssingments { get; set; } = new List<AssignmentListItemDto>();
     }
+    #endregion
 }

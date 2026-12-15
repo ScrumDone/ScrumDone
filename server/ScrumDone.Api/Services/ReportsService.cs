@@ -254,53 +254,81 @@ namespace ScrumDone.Api.Services
 
         public async Task<CompletedReportDto> CompletedReport(CompletedReportQuery query)
         {
-            var assignments = _context.Assignments.Where(a => a.Status.Name == DoneStatus).AsQueryable();
+            var assignments = _context.Assignments
+                .Where(a => a.Status.Name == DoneStatus)
+                .AsQueryable();
 
-            string CompanyName;
-            string ProjectName;
+            string? companyName = null;
+            string? projectName = null;
 
-            if (query.CompanyId != null)
+            if (query.CompanyId.HasValue)
             {
                 assignments = assignments.Where(a => a.Project.CompanyId == query.CompanyId.Value);
-                CompanyName = await _context.Companies
-                    .Where(c => c.Id == query.CompanyId)
+                companyName = await _context.Companies
+                    .Where(c => c.Id == query.CompanyId.Value)
                     .Select(c => c.Name)
                     .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Company), query.CompanyId.Value);
             }
 
-            if (query.ProjectId != null)
+            if (query.ProjectId.HasValue)
             {
                 assignments = assignments.Where(a => a.ProjectId == query.ProjectId.Value);
-                ProjectName = await _context.Projects
-                    .Where(c => c.Id == query.ProjectId)
-                    .Select(c => c.Name)
+                projectName = await _context.Projects
+                    .Where(p => p.Id == query.ProjectId.Value)
+                    .Select(p => p.Name)
                     .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Project), query.ProjectId.Value);
             }
 
-            if (query.From != null)
+            if (query.From.HasValue)
             {
                 assignments = assignments.Where(a => a.CompletedAt >= query.From.Value);
             }
 
-            if (query.To != null)
+            if (query.To.HasValue)
             {
                 assignments = assignments.Where(a => a.CompletedAt <= query.To.Value);
             }
 
-            var filteredAssignments = await assignments.OrderBy(a => a.ProjectId).Select(a => a.ToListItemDto()).ToListAsync();
+            var rawAssignments = await assignments
+                .OrderBy(a => a.Project.Name)
+                .ThenByDescending(a => a.CompletedAt)
+                .Select(a => a.ToListItemDto())
+                .ToListAsync();
+
+            var projectGroups = rawAssignments
+                .GroupBy(x => new { x.ProjectId, x.ProjectName })
+                .Select(g => new ProjectReportDto
+                {
+                    ProjectId = g.Key.ProjectId,
+                    Name = g.Key.ProjectName,
+                    CompletedCount = g.Count(),
+                    EstimateHours = g.Sum(x => x.EstimateHours ?? 0),
+                    Assignments = g.Select(x => x).ToList()
+                })
+                .ToList();
 
             return new CompletedReportDto
             {
                 CreatedAt = DateTimeOffset.UtcNow,
-                CompanyId = query.CompanyId,
-                ProjectId = query.ProjectId,
-
-                CompanyName = query.CompanyId 
-
-                From = query.From,
-                To = query.To,
-
-                CompletedAssingments = filteredAssignments
+                Period = new ReportPeriodDto
+                {
+                    From = query.From,
+                    To = query.To
+                },
+                Scope = new ReportScopeDto
+                {
+                    CompanyId = query.CompanyId,
+                    CompanyName = companyName,
+                    ProjectId = query.ProjectId,
+                    ProjectName = projectName
+                },
+                Totals = new ReportTotalsDto
+                {
+                    CompletedCount = projectGroups.Sum(p => p.CompletedCount),
+                    EstimateHours = projectGroups.Sum(p => p.EstimateHours),
+                    ProjectCount = projectGroups.Count
+                },
+                Projects = projectGroups
             };
         }
 
