@@ -1,3 +1,18 @@
+# ScrumDone frontend
+
+## Docker
+
+Ensure the correct .env file is present (see `.env.example`), then run in the `/client` directory:
+
+`docker compose --env-file .env.development up --build`
+
+The app is available at http://localhost:3000. Stop `npm run dev` first, as it uses the same port, or set a different `FRONTEND_PORT`.
+
+For other environments use a different file, e.g. `--env-file .env.staging` or `--env-file .env.production`.
+
+- `VITE_API_URL` is built into the files, so changing it requires `--build`
+- `FRONTEND_URL` in the backend .env must match the address in the browser, including the port. Otherwise CORS blocks the requests
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
