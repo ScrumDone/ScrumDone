@@ -102,7 +102,7 @@ namespace Scrumdone.Api.Services
                 throw new ConflictException("Sprints cannot be removed from Kanban projects");
             }
 
-            var relatedAssignments =  _context.Assignment
+            var relatedAssignments =  _context.Assignments
                 .Where(a => a.SprintId == sprint.Id).ToList();
 
             foreach (var assignment in relatedAssignments)

@@ -86,7 +86,7 @@ public class LabelsEndpointTests
             var seed = SeedBase(db);
             (labelA, labelB) = await SeedTwoLabels(db);
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -120,7 +120,7 @@ public class LabelsEndpointTests
             var seed = SeedBase(db);
             labelId = (await SeedTwoLabels(db)).Label1;
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -164,7 +164,7 @@ public class LabelsEndpointTests
             var seed = SeedBase(db);
             labelId = (await SeedTwoLabels(db)).Label1;
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -192,7 +192,7 @@ public class LabelsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -226,7 +226,7 @@ public class LabelsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -258,7 +258,7 @@ public class LabelsEndpointTests
             var seed = SeedBase(db);
             labelA = (await SeedTwoLabels(db)).Label1;
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
