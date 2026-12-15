@@ -1,9 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, FaceSmileIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
 import { MessageEditForm } from './MessageEditForm';
 import { MessageMenu } from './MessageMenu';
+import { ReactionCounts } from './ReactionCounts';
+import { ReactionPicker } from './ReactionPicker';
 import { getMessageTextError } from '../../api/messages';
+import { LIKE_EMOJI } from '../../constants/reactions';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
 import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
 import type { MessageDto } from '../../types/message';
@@ -188,8 +191,18 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
 };
 
 const MessageList = ({ assignmentId }: TaskActivityProps) => {
-  const { messages, isLoading, isFetching, error, refetch, hasOlder, isLoadingOlder, loadOlder, removeMessage } =
-    useAssignmentMessages(assignmentId);
+  const {
+    messages,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+    hasOlder,
+    isLoadingOlder,
+    loadOlder,
+    removeMessage,
+    toggleReaction,
+  } = useAssignmentMessages(assignmentId);
   const { currentUserId } = useCurrentUser();
   // Otwarty formularz odpowiedzi; naraz może być tylko jeden
   const [replyTarget, setReplyTarget] = useState<{ threadId: string; message: MessageDto } | null>(null);
@@ -234,6 +247,9 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
     isHighlighted: highlightedId === message.id,
     isDeleting: removeMessage.isPending && removeMessage.variables === message.id,
     hasDeleteError: removeMessage.isError && removeMessage.variables === message.id,
+    isReacting: toggleReaction.isPending && toggleReaction.variables.message.id === message.id,
+    hasReactionError: toggleReaction.isError && toggleReaction.variables.message.id === message.id,
+    onToggleReaction: (emoji: string) => toggleReaction.mutate({ message, emoji }),
     onReply: () => openReply(threadId, message),
     onDelete: () => deleteMessage(message.id),
   });
@@ -345,6 +361,9 @@ type MessageBlockProps = {
   isHighlighted: boolean;
   isDeleting: boolean;
   hasDeleteError: boolean;
+  isReacting: boolean;
+  hasReactionError: boolean;
+  onToggleReaction: (emoji: string) => void;
   onReply: () => void;
   onDelete: () => void;
   onShowParent?: (id: string) => void;
@@ -358,12 +377,18 @@ const MessageBlock = ({
   isHighlighted,
   isDeleting,
   hasDeleteError,
+  isReacting,
+  hasReactionError,
+  onToggleReaction,
   onReply,
   onDelete,
   onShowParent,
 }: MessageBlockProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const showEditForm = isEditing && !message.isDeleted;
+  const { reactionCounts } = message.reactions;
+  const myEmojis = reactionCounts.filter((reaction) => reaction.reactedByMe).map((reaction) => reaction.emoji);
+  const isLiked = myEmojis.includes(LIKE_EMOJI);
 
   return (
     <div id={getMessageElementId(message.id)} className="flex items-start gap-3">
@@ -415,27 +440,40 @@ const MessageBlock = ({
         )}
 
         {message.isDeleted || showEditForm ? null : (
-          <div className="mt-3 flex items-center gap-4 text-slate-600">
-            <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-              <HandThumbUpIcon className="h-5 w-5" />
-              <span className="text-[12px] font-semibold">Polub</span>
-            </button>
+          <>
+            <ReactionCounts counts={reactionCounts} disabled={isReacting} onToggle={onToggleReaction} />
 
-            <button type="button" onClick={onReply} className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-              <ArrowUturnLeftIcon className="h-5 w-5" />
-              <span className="text-[12px] font-semibold">Odpowiedz</span>
-            </button>
+            <div className="mt-3 flex items-center gap-4 text-slate-600">
+              <button
+                type="button"
+                onClick={() => onToggleReaction(LIKE_EMOJI)}
+                disabled={isReacting}
+                aria-pressed={isLiked}
+                className={`inline-flex items-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${isLiked ? 'text-scrumdone-blue-main' : 'hover:text-slate-900'}`}
+              >
+                <HandThumbUpIcon className="h-5 w-5" />
+                <span className="text-[12px] font-semibold">Polub</span>
+              </button>
 
-            <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-              <FaceSmileIcon className="h-5 w-5" />
-              <span className="text-[12px] font-semibold">Reakcja</span>
-            </button>
+              <button type="button" onClick={onReply} className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+                <ArrowUturnLeftIcon className="h-5 w-5" />
+                <span className="text-[12px] font-semibold">Odpowiedz</span>
+              </button>
 
-            {isOwn ? (
-              <MessageMenu isDeleting={isDeleting} onEdit={() => setIsEditing(true)} onDelete={onDelete} />
-            ) : null}
-          </div>
+              <ReactionPicker myEmojis={myEmojis} disabled={isReacting} onToggle={onToggleReaction} />
+
+              {isOwn ? (
+                <MessageMenu isDeleting={isDeleting} onEdit={() => setIsEditing(true)} onDelete={onDelete} />
+              ) : null}
+            </div>
+          </>
         )}
+
+        {hasReactionError ? (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            Nie udało się zapisać reakcji. Spróbuj ponownie.
+          </p>
+        ) : null}
 
         {hasDeleteError ? (
           <p role="alert" className="mt-2 text-sm text-red-600">
