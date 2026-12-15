@@ -22,38 +22,38 @@ namespace ScrumDone.Api.Controllers
             _reportsService = reportsService;
         }
 
-        [HttpGet("workload/{id}")]
+        [HttpGet("workload/{projectId}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid id)
+        public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid projectId)
         {
-            return Ok(await _reportsService.CreateWorkloadReport(id));
+            return Ok(await _reportsService.CreateWorkloadReport(projectId));
         }
 
-        [HttpGet("sprints/{id}")]
+        [HttpGet("sprints/{projectId}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsReport(
-            [FromRoute] Guid id, 
+            [FromRoute] Guid projectId, 
             [FromQuery] SprintsReportQuery query,
             [FromServices] IValidator<SprintsReportQuery> validator)
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateSprintReport(id, query.nPastSprints));
+            return Ok(await _reportsService.CreateSprintReport(projectId, query.nPastSprints));
         }
 
-        [HttpGet("sprints-velocity/{id}")]
+        [HttpGet("sprints-velocity/{projectId}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsVelocityReport(
-            [FromRoute] Guid id, 
+            [FromRoute] Guid projectId, 
             [FromQuery] SprintsReportQuery query,
             [FromServices] IValidator<SprintsReportQuery> validator)
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateVelocityReport(id, query.nPastSprints));
+            return Ok(await _reportsService.CreateVelocityReport(projectId, query.nPastSprints));
         }
     }
 }
