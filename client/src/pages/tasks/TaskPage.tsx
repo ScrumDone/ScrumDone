@@ -216,7 +216,7 @@ const TaskPage: React.FC = () => {
                                     <TaskAttachments />
                                     <TaskSubtasks assignment={assignment} />
                                     <TaskRelatedIssues />
-                                    <TaskActivity />
+                                    <TaskActivity assignmentId={assignment.id} />
                                 </div>
 
                                 <aside className="w-96 shrink-0 space-y-6 pt-21">

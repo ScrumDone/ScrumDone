@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, FaceSmileIcon, HandThumbUpIcon, PaperClipIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
+import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
+import { getInitialsFromName } from '../../hooks/users/useCurrentUser';
+import type { MessageDto } from '../../types/message';
+import { buildMessageThreads } from '../../utils/messageThreads';
 
 const activityTabs = ['Rozmowy', 'Komentarze', 'Historia', 'Wymagania'];
 
@@ -11,99 +15,21 @@ const quickReplies = [
   'Rozumiem, dziękuję',
 ];
 
-type ActivityReply = {
-  author: string;
-  initials: string;
-  date: string;
-  time: string;
-  message: string;
-  bgClassName?: string;
+const messageDateFormat = new Intl.DateTimeFormat('pl-PL', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+type TaskActivityProps = {
+  assignmentId: string;
 };
 
-type ActivityThread = {
-  author: string;
-  initials: string;
-  date: string;
-  time: string;
-  message: string;
-  bgClassName?: string;
-  reply?: ActivityReply;
-};
-
-const activityThreads: ActivityThread[] = [
-  {
-    author: 'Artur Nowak',
-    initials: 'AN',
-    date: '21.03.2026',
-    time: '10:30:00',
-    message: 'Czy mógłbyś dodać więcej szczegółów na temat interakcji z use case diagram?',
-    bgClassName: 'bg-slate-100 text-slate-700',
-    reply: {
-      author: 'Eryk Baczyński',
-      initials: 'EB',
-      date: '21.03.2026',
-      time: '11:15:00',
-      message: 'Oczywiście, dodam to dzisiaj po południu.',
-      bgClassName: 'bg-slate-100 text-slate-700',
-    },
-  },
-  {
-    author: 'Maria Kowalska',
-    initials: 'MK',
-    date: '22.03.2026',
-    time: '09:45:00',
-    message: 'Świetna robota! Mockupy wyglądają bardzo profesjonalnie. Mam tylko jedną uwagę - czy możemy zmienić paletę kolorów w sekcji dashboardu na bardziej stonowaną?',
-    bgClassName: 'bg-slate-100 text-slate-700',
-    reply: {
-      author: 'Eryk Baczyński',
-      initials: 'EB',
-      date: '22.03.2026',
-      time: '10:20:00',
-      message: 'Dziękuję! Tak, mogę to zmienić. Myślałem o użyciu odcieni szarości z akcentem niebieskiego. Co o tym sądzisz?',
-      bgClassName: 'bg-slate-100 text-slate-700',
-    },
-  },
-];
-
-const formatActivityDateTime = () => {
-  const now = new Date();
-  const date = new Intl.DateTimeFormat('pl-PL').format(now);
-  const time = new Intl.DateTimeFormat('pl-PL', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(now);
-
-  return { date, time };
-};
-
-export const TaskActivity = () => {
-  const [threads, setThreads] = useState<ActivityThread[]>(activityThreads);
+export const TaskActivity = ({ assignmentId }: TaskActivityProps) => {
   const [comment, setComment] = useState('');
-
-  const submitComment = () => {
-    const trimmedComment = comment.trim();
-
-    if (!trimmedComment) {
-      return;
-    }
-
-    const { date, time } = formatActivityDateTime();
-
-    setThreads((currentThreads) => [
-      {
-        author: 'AN',
-        initials: 'AN',
-        date,
-        time,
-        message: trimmedComment,
-        bgClassName: 'bg-sky-500 text-white',
-      },
-      ...currentThreads,
-    ]);
-    setComment('');
-  };
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -153,10 +79,7 @@ export const TaskActivity = () => {
 
       <form
         className="flex min-h-16.5 flex-1 items-start justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submitComment();
-        }}
+        onSubmit={(event) => event.preventDefault()}
       >
         <textarea
           value={comment}
@@ -174,86 +97,123 @@ export const TaskActivity = () => {
       </form>
     </div>
 
-    <div className="space-y-6">
-      {threads.map((thread) => (
-        <article key={`${thread.author}-${thread.time}`} className="group">
-          <MessageBlock
-            author={thread.author}
-            initials={thread.initials}
-            date={thread.date}
-            time={thread.time}
-            message={thread.message}
-            bgClassName={thread.bgClassName}
-          />
-
-          {thread.reply ? (
-            <div className="mt-5 ml-10">
-              <MessageBlock
-                author={thread.reply.author}
-                initials={thread.reply.initials}
-                date={thread.reply.date}
-                time={thread.reply.time}
-                message={thread.reply.message}
-                bgClassName={thread.reply.bgClassName}
-              />
-            </div>
-          ) : null}
-        </article>
-      ))}
-    </div>
+    <MessageList assignmentId={assignmentId} />
     </section>
   );
 };
 
-type MessageBlockProps = {
-  author: string;
-  initials: string;
-  date: string;
-  time: string;
-  message: string;
-  bgClassName: string | undefined;
+const MessageList = ({ assignmentId }: TaskActivityProps) => {
+  const { messages, isLoading, isFetching, error, refetch, hasOlder, isLoadingOlder, loadOlder } =
+    useAssignmentMessages(assignmentId);
+
+  if (isLoading) {
+    return <p className="animate-pulse text-sm text-slate-500">Ładowanie wiadomości...</p>;
+  }
+
+  if (error && messages.length === 0) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+        <p className="text-red-600">Nie udało się załadować wiadomości.</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="font-medium text-scrumdone-blue-main hover:underline"
+        >
+          Spróbuj ponownie
+        </button>
+      </div>
+    );
+  }
+
+  if (messages.length === 0) {
+    return <p className="text-sm text-slate-500">Brak wiadomości w tym zadaniu.</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {buildMessageThreads(messages).map(({ root, replies }) => (
+        <article key={root.id} className="space-y-5">
+          <MessageBlock message={root} />
+
+          {replies.map((reply) => (
+            <div key={reply.id} className="ml-10">
+              <MessageBlock message={reply} />
+            </div>
+          ))}
+        </article>
+      ))}
+
+      {error ? (
+        <p role="alert" className="text-sm text-red-600">
+          Nie udało się pobrać wiadomości. Lista może być nieaktualna.
+        </p>
+      ) : null}
+
+      {hasOlder ? (
+        <button
+          type="button"
+          onClick={loadOlder}
+          disabled={isFetching}
+          className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoadingOlder ? 'Ładowanie...' : 'Załaduj starsze'}
+        </button>
+      ) : null}
+    </div>
+  );
 };
 
-const MessageBlock = ({ author, initials, date, time, message, bgClassName }: MessageBlockProps) => (
+const MessageBlock = ({ message }: { message: MessageDto }) => (
   <div className="flex items-start gap-3">
     <Avatar
-      initials={initials}
+      initials={getInitialsFromName(message.authorProfile.name)}
       size="sm"
       className="shrink-0"
-      bgClassName={bgClassName ?? 'bg-slate-200'}
+      bgClassName="bg-slate-100"
       textClassName="text-slate-700"
     />
 
     <div className="group/message min-w-0 flex-1">
       <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-[15px] font-medium text-slate-900">{author}</span>
-        <span className="text-[13px] text-slate-500">{date}, {time}</span>
+        <span className="text-[15px] font-medium text-slate-900">{message.authorProfile.name}</span>
+        <time dateTime={message.createdAt} className="text-[13px] text-slate-500">
+          {messageDateFormat.format(new Date(message.createdAt))}
+        </time>
+        {message.isEdited && !message.isDeleted ? (
+          <span className="text-[13px] text-slate-400">(edytowano)</span>
+        ) : null}
       </div>
 
       <div className="rounded-xl bg-slate-50 px-4 py-3 text-[15px] leading-6 text-slate-700 transition-colors hover:bg-slate-100/80">
-        <p>{message}</p>
+        {message.isDeleted ? (
+          <p className="italic text-slate-400">Wiadomość usunięta</p>
+        ) : (
+          <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+        )}
       </div>
 
-      <div className="mt-3 flex items-center gap-4 text-slate-600 opacity-0 transition-opacity group-hover/message:opacity-100">
-        <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-          <HandThumbUpIcon className="h-5 w-5" />
-          <span className="text-[12px] font-semibold">Polub</span>
-        </button>
+      {message.isDeleted ? null : (
+        <div className="mt-3 flex items-center gap-4 text-slate-600 opacity-0 transition-opacity group-hover/message:opacity-100">
+          <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+            <HandThumbUpIcon className="h-5 w-5" />
+            <span className="text-[12px] font-semibold">Polub</span>
+          </button>
 
-        <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-          <ArrowUturnLeftIcon className="h-5 w-5" />
-          <span className="text-[12px] font-semibold">Odpowiedz</span>
-        </button>
+          <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+            <ArrowUturnLeftIcon className="h-5 w-5" />
+            <span className="text-[12px] font-semibold">Odpowiedz</span>
+          </button>
 
-        <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-          <FaceSmileIcon className="h-5 w-5" />
-          <span className="text-[12px] font-semibold">Reakcja</span>
-        </button>
+          <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+            <FaceSmileIcon className="h-5 w-5" />
+            <span className="text-[12px] font-semibold">Reakcja</span>
+          </button>
 
-        <button type="button" className="rounded p-1 transition-colors hover:bg-white hover:text-slate-900">
-          <EllipsisVerticalIcon className="h-5 w-5" />
-        </button>
-      </div>
+          <button type="button" className="rounded p-1 transition-colors hover:bg-white hover:text-slate-900">
+            <EllipsisVerticalIcon className="h-5 w-5" />
+          </button>
+        </div>
+      )}
     </div>
   </div>
 );
