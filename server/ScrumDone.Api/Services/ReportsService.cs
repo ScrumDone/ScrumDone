@@ -24,25 +24,25 @@ namespace ScrumDone.Api.Services
         }
         public async Task<ReportWorkloadDto> CreateWorkloadReport(Guid id)
         {
-            if (!await _context.Projects.AnyAsync(p => p.Id == id))
-                throw new NotFoundException(nameof(Project), id);
+            var now = DateTimeOffset.UtcNow;
 
             var rawData = await _context.Projects
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(p => p.Id == id)
                 .Select(p => new
                 {
                     ProjectId = p.Id,
                     ProjectName = p.Name,
                     Users = p.TeamMembers
-                        .Select(tm => tm.User)
-                        .Distinct()
+                        .GroupBy(tm => tm.UserId)
+                        .Select(g => g.First().User)
                         .Select(u => new
                         {
                             User = u,
                             OpenAssignments = u.Assignments
                                 .Select(ua => ua.Assignment)
-                                .Where(a =>a.Sprint != null && a.Sprint.StartDate < DateTimeOffset.UtcNow && a.Sprint.EndDate > DateTimeOffset.UtcNow)
+                                .Where(a =>a.Sprint != null && a.Sprint.StartDate <= now && a.Sprint.EndDate >= now)
                                 .Select(a => new
                                 {
                                     ProjectName = a.Project.Name,
@@ -54,6 +54,11 @@ namespace ScrumDone.Api.Services
                         .ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            if (rawData == null)
+            {
+                throw new NotFoundException(nameof(Project), id);
+            }
 
             var reportWorkload = new ReportWorkloadDto
             {
@@ -100,8 +105,8 @@ namespace ScrumDone.Api.Services
 
             var projectsBasics = reportWorkload.UsersWorkloads
                 .SelectMany(uw => uw.ByProject)
+                .DistinctBy(bp => bp.ProjectId)
                 .Select(bp => new ProjectsBasics{ProjectName = bp.ProjectName, ProjectId = bp.ProjectId })
-                .Distinct()
                 .ToList();
 
             reportWorkload.Projects = projectsBasics;
@@ -113,7 +118,7 @@ namespace ScrumDone.Api.Services
         {
             var sprintReport = new ReportSprintsDto();
 
-            var sprint = await _context.Sprints.Include(s => s.Project).Include(s => s.Assignments).FirstOrDefaultAsync(s => s.Id == id) ?? throw new NotFoundException(nameof(Sprint), id);
+            var sprint = await _context.Sprints.AsNoTracking().AsSplitQuery().Include(s => s.Project).Include(s => s.Assignments).FirstOrDefaultAsync(s => s.Id == id) ?? throw new NotFoundException(nameof(Sprint), id);
             var sprintSummary = new MiniSprintSummary { Id = sprint.Id, Name = sprint.Name };
             sprintReport.Sprint = sprintSummary;
 
@@ -126,29 +131,30 @@ namespace ScrumDone.Api.Services
             var plannedCount = sprint.Assignments.Count();
             sprintReport.PlannedCount = plannedCount;
 
-            var pastSprints = _context.Sprints.Include(s => s.Assignments)
+            var pastSprints = await _context.Sprints
+                .AsNoTracking()
                 .Where(s => s.EndDate < sprint.EndDate && s.ProjectId == project.Id)
                 .OrderByDescending(s => s.EndDate)
                 .Take(nPastSprints)
-                .ToList();
-
-            var estimatesPerSprint = pastSprints
-            .GroupBy(s => new {s.Id, s.Name})
-            .Select(g => new PastSprintSummary
-            {
-                Id = g.Key.Id,
-                Name = g.Key.Name,
-                TotalHours = g.SelectMany(s => s.Assignments).Sum(a => a.TimeEstimate) ?? 0m
-            })
-            .ToList();
+                .Select(s => new PastSprintSummary
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    TotalHours = s.Assignments.Sum(a => a.TimeEstimate) ?? 0m
+                })
+                .ToListAsync();
             
-            sprintReport.PastSprints = estimatesPerSprint;
+            sprintReport.PastSprints = pastSprints;
 
-            sprintReport.RecommendedMinHours = estimatesPerSprint.Select(e => e.TotalHours).DefaultIfEmpty(0m).Min();
-            sprintReport.RecommendedMaxHours = estimatesPerSprint.Select(e => e.TotalHours).DefaultIfEmpty(0m).Max();
-            sprintReport.AverageSprintHours = estimatesPerSprint.Select(e => e.TotalHours).DefaultIfEmpty(0m).Average();
+            sprintReport.RecommendedMinHours = pastSprints.Select(e => e.TotalHours).DefaultIfEmpty(0m).Min();
+            sprintReport.RecommendedMaxHours = pastSprints.Select(e => e.TotalHours).DefaultIfEmpty(0m).Max();
+            sprintReport.AverageSprintHours = pastSprints.Select(e => e.TotalHours).DefaultIfEmpty(0m).Average();
 
-            if (sprintReport.PlannedHours > sprintReport.RecommendedMaxHours)
+            if (!pastSprints.Any())
+            {
+                sprintReport.Status = "No Historical Data";
+            }
+            else if (sprintReport.PlannedHours > sprintReport.RecommendedMaxHours)
             {
                 sprintReport.OverloadHours = sprintReport.PlannedHours - sprintReport.RecommendedMaxHours;
                 sprintReport.Status = "Overloaded";
