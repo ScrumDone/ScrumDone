@@ -22,16 +22,21 @@ namespace ScrumDone.Api.Controllers
 
         // (multipart/form-data with one field named "file")
         [HttpPost]
+        [Consumes("multipart/form-data")]
         [RequestSizeLimit(FilesService.MaxFileSizeBytes + 1024 * 1024)]   // a little extra for multipart overhead
         [ProducesResponseType(typeof(FileDto), StatusCodes.Status201Created)]
-        public async Task<IActionResult> Upload(IFormFile file, CancellationToken ct)
+        public async Task<IActionResult> Upload(
+            [FromForm] FileUploadDto dto,
+            [FromServices] IValidator<FileUploadDto> validator,
+            CancellationToken ct)
         {
+            await validator.ValidateAndThrowAsync(dto);
             if (User.GetUserId() is not Guid authorId)
             {
                 return Unauthorized();
             }
 
-            return StatusCode(StatusCodes.Status201Created, await _filesService.UploadAsync(file, authorId, ct));
+            return StatusCode(StatusCodes.Status201Created, await _filesService.UploadAsync(dto, authorId, ct));
         }
 
         [HttpGet]
@@ -50,7 +55,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // (the file itself, as a download)
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Download([FromRoute] Guid id, CancellationToken ct)
@@ -66,7 +71,7 @@ namespace ScrumDone.Api.Controllers
             return File(response.ResponseStream, "application/octet-stream", name);   // a name makes it an attachment
         }
 
-        [HttpDelete]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Remove([FromRoute] Guid id, CancellationToken ct)

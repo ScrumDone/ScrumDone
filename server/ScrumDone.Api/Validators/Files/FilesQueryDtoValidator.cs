@@ -11,6 +11,14 @@ namespace ScrumDone.Api.Validators.Files
     {
         public FilesQueryDtoValidator() 
         {
+            RuleFor(x => x.ProjectIds)
+            .Must(i => i!.Count() <= 100)
+            .When(x => x.ProjectIds != null);
+
+            RuleFor(x => x.AssignmentIds)
+            .Must(i => i!.Count() <= 100)
+            .When(x => x.AssignmentIds != null);
+
             RuleFor(x => x.Page)
                 .GreaterThanOrEqualTo(1);
 
