@@ -35,7 +35,7 @@ namespace ScrumDone.Api.Services
 
             var usersData = await _context.Users
                 .AsNoTracking()
-                .Where(u => u.Projects.Any(tm => tm.ProjectId == id)) // jeśli na User nie ma nawigacji Projects, użyj wariantu poniżej
+                .Where(u => u.Projects.Any(tm => tm.ProjectId == id))
                 .Select(u => new
                 {
                     User = u,
