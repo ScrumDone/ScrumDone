@@ -3,24 +3,28 @@ export type UserSummary = {
   name: string;
 };
 
-export type UserCreateDto = {
-  name: string;
-  roleId: string;
-  profilePictureUrl?: string | null;
-};
-
-export type UserUpdateDto = {
-  name?: string | null;
-  roleId?: string | null;
-  profilePictureUrl?: string | null;
-};
-
 export type UserQueryParams = {
   page?: number;
   limit?: number;
 };
 
-export type UserPermission = {
-  permissionName: string;
+
+/** PATCH /api/users/current — zwykły user może zmienić tylko imię. */
+export type UserUpdateDto = {
+  name?: string | null;
+};
+
+export type UserUpdateAsAdminDto = {
+  name?: string | null;
+  userName?: string | null;
+  email?: string | null;
+};
+
+export type UserAddRolesDto = {
+  rolesIds: string[];     // camelCase z RolesIds
+};
+
+export type RoleSummary = {
   id: string;
+  name: string;
 };

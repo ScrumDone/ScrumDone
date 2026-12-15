@@ -309,14 +309,14 @@ public class DatabaseSeeder
         var reactionFaker = new Faker<Reaction>("pl")
             .RuleFor(r => r.Id, f => f.Random.Guid())
             .RuleFor(r => r.Emoji, f => f.PickRandom(emojis))
-            .RuleFor(r => r.CommentId, f => f.PickRandom(messages).Id)
+            .RuleFor(r => r.MessageId, f => f.PickRandom(messages).Id)
             .RuleFor(r => r.CreatedAt, (f, currentReaction) =>
             {
-                return messages.First(m => m.Id == currentReaction.CommentId).CreatedAt;
+                return messages.First(m => m.Id == currentReaction.MessageId).CreatedAt;
             })
             .RuleFor(r => r.AuthorId, (f, current) =>
             {
-                var currentAssignment = assignments.First(a => a.Id == messages.First(m => m.Id == current.CommentId).AssignmentId);
+                var currentAssignment = assignments.First(a => a.Id == messages.First(m => m.Id == current.MessageId).AssignmentId);
                 var currentUsers = projects.First(p => p.Id == currentAssignment.ProjectId).TeamMembers;
                 return f.PickRandom(currentUsers).Id;
             }) ;

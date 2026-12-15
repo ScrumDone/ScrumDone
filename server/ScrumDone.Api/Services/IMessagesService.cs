@@ -5,8 +5,12 @@ namespace ScrumDone.Api.Services
 {
     public interface IMessagesService
     {
-        Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto);
+        Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto, Guid userId);
         
-        Task DeleteMessageAsync(Guid id);
+        Task RemoveMessageAsync(Guid id);
+ 
+        Task<MessageDto> PostReactionAsync(Guid messageId, Guid authorId, ReactionCreateDto dto);
+
+        Task RemoveReactionAsync(Guid id, Guid userId, ReactionRemoveDto dto);
     }
 }

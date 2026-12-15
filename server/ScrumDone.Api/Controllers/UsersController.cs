@@ -40,7 +40,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.GetUsersAsync(query));
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUser(
             [FromRoute] Guid id)
@@ -82,7 +82,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // Admin
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -97,7 +97,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // Admin
-        [HttpPut("{id}/block")]
+        [HttpPut("{id:guid}/block")]
         [ProducesResponseType(typeof(PagedResultDto<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -108,7 +108,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }
 
-        [HttpPut("{id}/roles")]
+        [HttpPut("{id:guid}/roles")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> AddRoles(
@@ -122,7 +122,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         /*
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status501NotImplemented)]
@@ -148,7 +148,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetUserById), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -164,7 +164,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.UpdateUserAsync(id, dto));
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -15,9 +15,9 @@ namespace ScrumDone.Api.Controllers
     [ApiController]
     public class ProjectsController : ControllerBase
     {
-        // assignments are created and listed via /projects/{id}/assignments
-        // sprints are created via /projects/{id}/sprints
-        // labels are scoped per project via /projects/{id}/assignment-labels
+        // assignments are created and listed via /projects/{id:guid}/assignments
+        // sprints are created via /projects/{id:guid}/sprints
+        // labels are scoped per project via /projects/{id:guid}/assignment-labels
         // order by created date desc unless otherwise specified
         // client-side filters (priority, status, assignee, label) applied after load — not query params here //Why not?
 
@@ -41,7 +41,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _projectsService.GetProjectsAsync(query));
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(ProjectDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProject([FromRoute] Guid id)
@@ -62,7 +62,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetProject), new {id = result.Id}, result);
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(ProjectDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -77,7 +77,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteProject([FromRoute] Guid id)
@@ -86,9 +86,9 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /projects/{id}/members
+        // /projects/{id:guid}/members
 
-        [HttpGet("{id}/members")]
+        [HttpGet("{id:guid}/members")]
         [ProducesResponseType(typeof(IEnumerable<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -102,7 +102,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpPost("{id}/members/{userId}")]
+        [HttpPost("{id:guid}/members/{userId:guid}")]
         [ProducesResponseType(typeof(IEnumerable<Guid>), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -115,7 +115,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(AddMember), new {id = id, userId = userId}, user);
         }
 
-        [HttpDelete("{id}/members/{userId}")]
+        [HttpDelete("{id:guid}/members/{userId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> RemoveMember(
@@ -126,8 +126,8 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /projects/{id}/sprints
-        [HttpGet("{id}/sprints/current")]
+        // /projects/{id:guid}/sprints
+        [HttpGet("{id:guid}/sprints/current")]
         [ProducesResponseType(typeof(SprintDetailDto), StatusCodes.Status200OK)]  // ← Summary
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetCurrentSprint(
@@ -138,7 +138,7 @@ namespace ScrumDone.Api.Controllers
         }
 
 
-        [HttpGet("{id}/sprints")]
+        [HttpGet("{id:guid}/sprints")]
         [ProducesResponseType(typeof(PagedResultDto<SprintSummaryDto>), StatusCodes.Status200OK)]  // ← Summary
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprints(
@@ -151,7 +151,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpPost("{id}/sprints")]
+        [HttpPost("{id:guid}/sprints")]
         [ProducesResponseType(typeof(SprintSummaryDto), StatusCodes.Status201Created)]  // ← Summary
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -165,10 +165,10 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetSprints), new {id = result.Id}, result);
         }
 
-        // /projects/{id}/assignment-labels
+        // /projects/{id:guid}/assignment-labels
         // labels are scoped per project — not global
 
-        [HttpGet("{id}/assignment-labels")]
+        [HttpGet("{id:guid}/assignment-labels")]
         [ProducesResponseType(typeof(IEnumerable<AssignmentLabelDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAssignmentLabels([FromRoute] Guid id)
@@ -177,7 +177,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpPost("{id}/assignment-labels")]
+        [HttpPost("{id:guid}/assignment-labels")]
         [ProducesResponseType(typeof(AssignmentLabelDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -191,7 +191,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetAssignmentLabels), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}/assignment-labels/{labelId}")]
+        [HttpPatch("{id:guid}/assignment-labels/{labelId:guid}")]
         [ProducesResponseType(typeof(AssignmentLabelDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -206,7 +206,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpDelete("{id}/assignment-labels/{labelId}")]
+        [HttpDelete("{id:guid}/assignment-labels/{labelId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteAssignmentLabel(

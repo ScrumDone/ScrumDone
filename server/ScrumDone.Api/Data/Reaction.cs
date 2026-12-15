@@ -11,7 +11,7 @@ namespace ScrumDone.Api.Data
         public DateTimeOffset CreatedAt { get; set; }
 
         public Guid AuthorId { get; set; }
-        public Guid CommentId { get; set; }
+        public Guid MessageId { get; set; }
 
     }
 }

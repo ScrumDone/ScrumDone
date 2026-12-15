@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
-import type { UserSummary } from '../../types/user';
+import { useQuery } from '@tanstack/react-query';
+import { getCurrentUser } from '../../api/users';
 import { useAuthUserName } from '../../lib/authSession';
+
+export const CURRENT_USER_QUERY_KEY = ['users', 'current'] as const;
 
 export function getInitialsFromName(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -10,16 +12,21 @@ export function getInitialsFromName(name: string): string {
 export function useCurrentUser() {
     const userName = useAuthUserName();
 
-    const currentUser = useMemo<UserSummary | null>(
-        () => (userName ? { id: '', name: userName } : null),
-        [userName],
-    );
+    const { data, isLoading, isError, error } = useQuery({
+        queryKey: CURRENT_USER_QUERY_KEY,
+        queryFn: getCurrentUser,
+        enabled: !!userName,
+        retry: false,
+        staleTime: 60_000,
+    });
 
     return {
-        currentUser,
-        // Bez endpointu /me nie znamy id — nie podstawiamy users[0].
-        currentUserId: null as string | null,
-        isLoading: false,
-        isError: false,
+        currentUser: data ?? null,
+        currentUserId: data?.id ?? null,
+        // Login z sesji, dopóki API nie odda imienia — nie pokazujemy mocka „Artur Nowak”.
+        displayName: data?.name || userName,
+        isLoading: !!userName && isLoading && !data,
+        isError,
+        error,
     };
 }
