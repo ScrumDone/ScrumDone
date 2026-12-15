@@ -213,7 +213,7 @@ namespace ScrumDone.Api.Migrations
 
                     b.HasIndex("StatusId");
 
-                    b.ToTable("Assignment");
+                    b.ToTable("Assignments");
                 });
 
             modelBuilder.Entity("ScrumDone.Api.Data.AssignmentAssignmentLabelMTMRelation", b =>

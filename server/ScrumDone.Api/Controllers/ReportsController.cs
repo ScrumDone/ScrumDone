@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.Data;
@@ -32,9 +33,27 @@ namespace ScrumDone.Api.Controllers
         [HttpGet("sprints/{id}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetSprintsReport([FromRoute] Guid id)
+        public async Task<IActionResult> GetSprintsReport(
+            [FromRoute] Guid id, 
+            [FromQuery] SprintsReportQuery query,
+            [FromServices] IValidator<SprintsReportQuery> validator)
         {
-            return Ok(await _reportsService.CreateSprintReport(id, 5));
+            await validator.ValidateAndThrowAsync(query);
+
+            return Ok(await _reportsService.CreateSprintReport(id, query.nPastSprints));
+        }
+
+        [HttpGet("sprints-velocity/{id}")]
+        [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSprintsVelocityReport(
+            [FromRoute] Guid id, 
+            [FromQuery] SprintsReportQuery query,
+            [FromServices] IValidator<SprintsReportQuery> validator)
+        {
+            await validator.ValidateAndThrowAsync(query);
+
+            return Ok(await _reportsService.CreateVelocityReport(id, query.nPastSprints));
         }
     }
 }

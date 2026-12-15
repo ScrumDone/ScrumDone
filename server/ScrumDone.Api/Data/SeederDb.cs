@@ -1,12 +1,8 @@
-using System.Reflection.Emit;
 using Bogus;
 using ScrumDone.Api.Data;
 using Assignment = ScrumDone.Api.Data.Assignment;
-using AssignmentStatus = ScrumDone.Api.Data.AssignmentStatus;
 using File = ScrumDone.Api.Data.File;
 using Company = ScrumDone.Api.Data.Company;
-using Bogus.DataSets;
-using Microsoft.EntityFrameworkCore.Infrastructure.Internal;
 using ScrumDone.Api.Utilities;
 using Microsoft.AspNetCore.Identity;
 public class DatabaseSeeder
@@ -215,7 +211,7 @@ public class DatabaseSeeder
             });;
 
         var assignments = assignmentFaker.Generate(400);
-        context.Assignment.AddRange(assignments);
+        context.Assignments.AddRange(assignments);
 
         var childAssignmentFaker = assignmentFaker.Clone()
             .RuleFor(a => a.ParentAssignmentId, f => f.PickRandom(assignments).Id)
@@ -236,7 +232,7 @@ public class DatabaseSeeder
             });;
 
         var childAssignments = childAssignmentFaker.Generate(200);
-        context.Assignment.AddRange(childAssignments);
+        context.Assignments.AddRange(childAssignments);
 
         var companyNoteFaker = new Faker<CompanyNote>("pl")
             .RuleFor(n => n.Id, f => f.Random.Guid())

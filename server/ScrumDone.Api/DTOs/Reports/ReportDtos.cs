@@ -1,8 +1,5 @@
-﻿using ScrumDone.Api.DTOs.Sprints;
+﻿using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ScrumDone.Api.DTOs.Users;
-using ScrumDone.Api.DTOs.Sprints;
-using System.Text.Json.Serialization;
-using ScrumDone.Api.DTOs.Projects;
 
 namespace ScrumDone.Api.DTOs.Reports
 {
@@ -41,8 +38,14 @@ namespace ScrumDone.Api.DTOs.Reports
     #endregion
 
     #region Sprint performance related
+    public class SprintsReportQuery
+    {
+        public int nPastSprints { get; set; }
+    }
+
     public class ReportSprintsDto
     {
+        public DateTimeOffset CreatedAt { get; set; }
         public MiniSprintSummary Sprint { get; set; }
         public ShortProjectSummary Project { get; set; }
         public decimal RecommendedMinHours { get; set; }
@@ -74,4 +77,33 @@ namespace ScrumDone.Api.DTOs.Reports
         public string Name { get; set; }
     }
     #endregion
+
+    public class ReportVelocityDto
+    {
+        public DateTimeOffset CreatedAt { get; set; }
+        public ShortProjectSummary Project { get; set; } = null!;
+        public List<SprintVelocitySummary> Sprints { get; set; } = new();
+        
+        public decimal AverageVelocityHours { get; set; }
+        public decimal MinVelocityHours { get; set; }
+        public decimal MaxVelocityHours { get; set; }
+        
+        public decimal BacklogRemainingHours { get; set; }
+        public int SprintsRemaining { get; set; }
+        public int SprintLengthDays { get; set; }
+        
+        public DateTimeOffset? ExpectedFinishDate { get; set; }
+        public DateTimeOffset? ForecastFinishDate { get; set; }
+        public int? DelayDays { get; set; }
+    }
+
+    public class SprintVelocitySummary
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public DateTimeOffset StartDate { get; set; }
+        public DateTimeOffset EndDate { get; set; }
+        public decimal PlannedHours { get; set; }
+        public decimal DoneHours { get; set; }
+    }
 }

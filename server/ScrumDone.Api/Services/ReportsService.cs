@@ -13,6 +13,7 @@ namespace ScrumDone.Api.Services
 {
     public class ReportsService : IReportsService
     {
+        private const string DoneStatus = "Done";
         private readonly AppDbContext _context;
 
         private static decimal capacityHours = 40m; 
@@ -168,7 +169,98 @@ namespace ScrumDone.Api.Services
                 sprintReport.Status = "OK";
             }
 
+            sprintReport.CreatedAt = DateTimeOffset.UtcNow;
+
             return sprintReport;
+        }
+
+        public async Task<ReportVelocityDto> CreateVelocityReport(Guid projectId, int nPastSprints = 6)
+        {
+            var now = DateTimeOffset.UtcNow;
+
+            var project = await _context.Projects
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == projectId)
+                ?? throw new NotFoundException(nameof(Project), projectId);
+
+            var pastSprints = await _context.Sprints
+                .AsNoTracking()
+                .Where(s => s.ProjectId == projectId && s.EndDate <= now)
+                .OrderByDescending(s => s.EndDate)
+                .Take(nPastSprints)
+                .Select(s => new SprintVelocitySummary
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    StartDate = s.StartDate,
+                    EndDate = s.EndDate,
+
+                    PlannedHours = s.Assignments.Sum(a => a.TimeEstimate) ?? 0m,
+                    DoneHours = s.Assignments
+                        .Where(a => a.Status.Name == DoneStatus)
+                        .Sum(a => a.TimeEstimate) ?? 0m
+                })
+                .ToListAsync();
+
+            pastSprints.Reverse();
+
+            var avgVelocity = pastSprints.Select(s => s.DoneHours).DefaultIfEmpty(0m).Average();
+            var minVelocity = pastSprints.Select(s => s.DoneHours).DefaultIfEmpty(0m).Min();
+            var maxVelocity = pastSprints.Select(s => s.DoneHours).DefaultIfEmpty(0m).Max();
+
+            var backlogRemainingHours = await _context.Assignments
+                .AsNoTracking()
+                .Where(a => a.ProjectId == projectId && a.Status.Name != DoneStatus)
+                .SumAsync(a => a.TimeEstimate) ?? 0m;
+
+            int sprintLengthDays = 14;
+            if (pastSprints.Any())
+            {
+                sprintLengthDays = pastSprints
+                    .Select(s => (int)Math.Round((s.EndDate - s.StartDate).TotalDays))
+                    .Where(days => days > 0)
+                    .GroupBy(days => days)
+                    .OrderByDescending(g => g.Count())
+                    .Select(g => g.Key)
+                    .FirstOrDefault(14);
+            }
+
+            int sprintsRemaining = 0;
+            DateTimeOffset? forecastEndDate = null;
+            int? delayDays = null;
+
+            if (backlogRemainingHours == 0m)
+            {
+                forecastEndDate = now;
+            }
+            else if (avgVelocity > 0m)
+            {
+                sprintsRemaining = (int)Math.Ceiling(backlogRemainingHours / avgVelocity);
+
+                var baseDate = pastSprints.Any() ? pastSprints.Last().EndDate : now;
+                forecastEndDate = baseDate.AddDays(sprintsRemaining * sprintLengthDays);
+            }
+
+            if (project.ExpectedFinishDate.HasValue && forecastEndDate.HasValue)
+            {
+                delayDays = (forecastEndDate.Value.Date - project.ExpectedFinishDate.Value.Date).Days;
+            }
+
+            return new ReportVelocityDto
+            {
+                CreatedAt = now,
+                Project = project.ToShortSummary(),
+                ExpectedFinishDate = project.ExpectedFinishDate,
+                Sprints = pastSprints,
+                AverageVelocityHours = Math.Round(avgVelocity, 2),
+                MinVelocityHours = minVelocity,
+                MaxVelocityHours = maxVelocity,
+                BacklogRemainingHours = backlogRemainingHours,
+                SprintsRemaining = sprintsRemaining,
+                SprintLengthDays = sprintLengthDays,
+                ForecastFinishDate = forecastEndDate,
+                DelayDays = delayDays
+            };
         }
 
     }
