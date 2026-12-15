@@ -210,7 +210,7 @@ public class DatabaseSeeder
                     return now;
             });;
 
-        var assignments = assignmentFaker.Generate(400);
+        var assignments = assignmentFaker.Generate(1000);
         context.Assignments.AddRange(assignments);
 
         var childAssignmentFaker = assignmentFaker.Clone()
