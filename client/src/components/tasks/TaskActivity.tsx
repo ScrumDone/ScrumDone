@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, FaceSmileIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
+import { MessageEditForm } from './MessageEditForm';
+import { MessageMenu } from './MessageMenu';
 import { getMessageTextError } from '../../api/messages';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
 import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
@@ -186,8 +188,9 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
 };
 
 const MessageList = ({ assignmentId }: TaskActivityProps) => {
-  const { messages, isLoading, isFetching, error, refetch, hasOlder, isLoadingOlder, loadOlder } =
+  const { messages, isLoading, isFetching, error, refetch, hasOlder, isLoadingOlder, loadOlder, removeMessage } =
     useAssignmentMessages(assignmentId);
+  const { currentUserId } = useCurrentUser();
   // Otwarty formularz odpowiedzi; naraz może być tylko jeden
   const [replyTarget, setReplyTarget] = useState<{ threadId: string; message: MessageDto } | null>(null);
   const [expandedThreadIds, setExpandedThreadIds] = useState<string[]>([]);
@@ -214,6 +217,26 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
     document.getElementById(getMessageElementId(id))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setHighlightedId(id);
   };
+
+  const deleteMessage = (id: string) => {
+    if (!window.confirm('Czy na pewno chcesz usunąć tę wiadomość?')) return;
+
+    removeMessage.mutate(id, {
+      // Backend nie przyjmuje odpowiedzi na usuniętą wiadomość
+      onSuccess: () => setReplyTarget((target) => (target?.message.id === id ? null : target)),
+    });
+  };
+
+  const getBlockProps = (threadId: string, message: MessageDto) => ({
+    assignmentId,
+    message,
+    isOwn: message.authorProfile.id === currentUserId,
+    isHighlighted: highlightedId === message.id,
+    isDeleting: removeMessage.isPending && removeMessage.variables === message.id,
+    hasDeleteError: removeMessage.isError && removeMessage.variables === message.id,
+    onReply: () => openReply(threadId, message),
+    onDelete: () => deleteMessage(message.id),
+  });
 
   if (isLoading) {
     return <p className="animate-pulse text-sm text-slate-500">Ładowanie wiadomości...</p>;
@@ -251,11 +274,7 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
 
         return (
           <article key={root.id} className="space-y-5">
-            <MessageBlock
-              message={root}
-              isHighlighted={highlightedId === root.id}
-              onReply={() => openReply(root.id, root)}
-            />
+            <MessageBlock {...getBlockProps(root.id, root)} />
 
             {replies.length > 0 ? (
               <button
@@ -273,10 +292,8 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
               ? replies.map((reply) => (
                   <div key={reply.id} className="ml-10">
                     <MessageBlock
-                      message={reply}
+                      {...getBlockProps(root.id, reply)}
                       parent={messagesById.get(reply.parentMessageId ?? '')}
-                      isHighlighted={highlightedId === reply.id}
-                      onReply={() => openReply(root.id, reply)}
                       onShowParent={showMessage}
                     />
                   </div>
@@ -319,77 +336,113 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
 };
 
 type MessageBlockProps = {
+  assignmentId: string;
   message: MessageDto;
   /** Wiadomość, na którą to jest odpowiedź. */
   parent?: MessageDto | undefined;
+  /** Czy autorem jest zalogowany użytkownik. */
+  isOwn: boolean;
   isHighlighted: boolean;
+  isDeleting: boolean;
+  hasDeleteError: boolean;
   onReply: () => void;
+  onDelete: () => void;
   onShowParent?: (id: string) => void;
 };
 
-const MessageBlock = ({ message, parent, isHighlighted, onReply, onShowParent }: MessageBlockProps) => (
-  <div id={getMessageElementId(message.id)} className="flex items-start gap-3">
-    <Avatar
-      initials={getInitialsFromName(message.authorProfile.name)}
-      size="sm"
-      className="shrink-0"
-      bgClassName="bg-slate-100"
-      textClassName="text-slate-700"
-    />
+const MessageBlock = ({
+  assignmentId,
+  message,
+  parent,
+  isOwn,
+  isHighlighted,
+  isDeleting,
+  hasDeleteError,
+  onReply,
+  onDelete,
+  onShowParent,
+}: MessageBlockProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const showEditForm = isEditing && !message.isDeleted;
 
-    <div className="min-w-0 flex-1">
-      <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-[15px] font-medium text-slate-900">{message.authorProfile.name}</span>
-        <time dateTime={message.createdAt} className="text-[13px] text-slate-500">
-          {messageDateFormat.format(new Date(message.createdAt))}
-        </time>
-        {message.isEdited && !message.isDeleted ? (
-          <span className="text-[13px] text-slate-400">(edytowano)</span>
-        ) : null}
-        {parent ? (
-          <button
-            type="button"
-            onClick={() => onShowParent?.(parent.id)}
-            title="Pokaż komentarz, którego dotyczy odpowiedź"
-            className="max-w-80 truncate text-[13px] text-scrumdone-blue-main hover:underline"
-          >
-            Odpowiedź do: {parent.authorProfile.name} – {parent.isDeleted ? 'Wiadomość usunięta' : `„${parent.text}”`}
-          </button>
-        ) : null}
-      </div>
+  return (
+    <div id={getMessageElementId(message.id)} className="flex items-start gap-3">
+      <Avatar
+        initials={getInitialsFromName(message.authorProfile.name)}
+        size="sm"
+        className="shrink-0"
+        bgClassName="bg-slate-100"
+        textClassName="text-slate-700"
+      />
 
-      <div
-        className={`rounded-xl px-4 py-3 text-[15px] leading-6 text-slate-700 transition-colors duration-500 ${isHighlighted ? 'bg-sky-100' : 'bg-slate-50 hover:bg-slate-100/80'}`}
-      >
-        {message.isDeleted ? (
-          <p className="italic text-slate-400">Wiadomość usunięta</p>
-        ) : (
-          <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
-        )}
-      </div>
-
-      {message.isDeleted ? null : (
-        <div className="mt-3 flex items-center gap-4 text-slate-600">
-          <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-            <HandThumbUpIcon className="h-5 w-5" />
-            <span className="text-[12px] font-semibold">Polub</span>
-          </button>
-
-          <button type="button" onClick={onReply} className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-            <ArrowUturnLeftIcon className="h-5 w-5" />
-            <span className="text-[12px] font-semibold">Odpowiedz</span>
-          </button>
-
-          <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-            <FaceSmileIcon className="h-5 w-5" />
-            <span className="text-[12px] font-semibold">Reakcja</span>
-          </button>
-
-          <button type="button" className="rounded p-1 transition-colors hover:bg-white hover:text-slate-900">
-            <EllipsisVerticalIcon className="h-5 w-5" />
-          </button>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="text-[15px] font-medium text-slate-900">{message.authorProfile.name}</span>
+          <time dateTime={message.createdAt} className="text-[13px] text-slate-500">
+            {messageDateFormat.format(new Date(message.createdAt))}
+          </time>
+          {message.isEdited && !message.isDeleted ? (
+            <span className="text-[13px] text-slate-400">(edytowano)</span>
+          ) : null}
+          {parent ? (
+            <button
+              type="button"
+              onClick={() => onShowParent?.(parent.id)}
+              title="Pokaż komentarz, którego dotyczy odpowiedź"
+              className="max-w-80 truncate text-[13px] text-scrumdone-blue-main hover:underline"
+            >
+              Odpowiedź do: {parent.authorProfile.name} – {parent.isDeleted ? 'Wiadomość usunięta' : `„${parent.text}”`}
+            </button>
+          ) : null}
         </div>
-      )}
+
+        {showEditForm ? (
+          <MessageEditForm
+            assignmentId={assignmentId}
+            message={message}
+            onClose={() => setIsEditing(false)}
+          />
+        ) : (
+          <div
+            className={`rounded-xl px-4 py-3 text-[15px] leading-6 text-slate-700 transition-colors duration-500 ${isHighlighted ? 'bg-sky-100' : 'bg-slate-50 hover:bg-slate-100/80'}`}
+          >
+            {message.isDeleted ? (
+              <p className="italic text-slate-400">Wiadomość usunięta</p>
+            ) : (
+              <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+            )}
+          </div>
+        )}
+
+        {message.isDeleted || showEditForm ? null : (
+          <div className="mt-3 flex items-center gap-4 text-slate-600">
+            <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+              <HandThumbUpIcon className="h-5 w-5" />
+              <span className="text-[12px] font-semibold">Polub</span>
+            </button>
+
+            <button type="button" onClick={onReply} className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+              <ArrowUturnLeftIcon className="h-5 w-5" />
+              <span className="text-[12px] font-semibold">Odpowiedz</span>
+            </button>
+
+            <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+              <FaceSmileIcon className="h-5 w-5" />
+              <span className="text-[12px] font-semibold">Reakcja</span>
+            </button>
+
+            {isOwn ? (
+              <MessageMenu isDeleting={isDeleting} onEdit={() => setIsEditing(true)} onDelete={onDelete} />
+            ) : null}
+          </div>
+        )}
+
+        {hasDeleteError ? (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            Nie udało się usunąć wiadomości. Spróbuj ponownie.
+          </p>
+        ) : null}
+      </div>
     </div>
-  </div>
-);
+  );
+};
