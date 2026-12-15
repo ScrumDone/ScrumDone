@@ -252,6 +252,58 @@ namespace ScrumDone.Api.Services
             };
         }
 
+        public async Task<CompletedReportDto> CompletedReport(CompletedReportQuery query)
+        {
+            var assignments = _context.Assignments.Where(a => a.Status.Name == DoneStatus).AsQueryable();
+
+            string CompanyName;
+            string ProjectName;
+
+            if (query.CompanyId != null)
+            {
+                assignments = assignments.Where(a => a.Project.CompanyId == query.CompanyId.Value);
+                CompanyName = await _context.Companies
+                    .Where(c => c.Id == query.CompanyId)
+                    .Select(c => c.Name)
+                    .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Company), query.CompanyId.Value);
+            }
+
+            if (query.ProjectId != null)
+            {
+                assignments = assignments.Where(a => a.ProjectId == query.ProjectId.Value);
+                ProjectName = await _context.Projects
+                    .Where(c => c.Id == query.ProjectId)
+                    .Select(c => c.Name)
+                    .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Project), query.ProjectId.Value);
+            }
+
+            if (query.From != null)
+            {
+                assignments = assignments.Where(a => a.CompletedAt >= query.From.Value);
+            }
+
+            if (query.To != null)
+            {
+                assignments = assignments.Where(a => a.CompletedAt <= query.To.Value);
+            }
+
+            var filteredAssignments = await assignments.OrderBy(a => a.ProjectId).Select(a => a.ToListItemDto()).ToListAsync();
+
+            return new CompletedReportDto
+            {
+                CreatedAt = DateTimeOffset.UtcNow,
+                CompanyId = query.CompanyId,
+                ProjectId = query.ProjectId,
+
+                CompanyName = query.CompanyId 
+
+                From = query.From,
+                To = query.To,
+
+                CompletedAssingments = filteredAssignments
+            };
+        }
+
     }
 
 }

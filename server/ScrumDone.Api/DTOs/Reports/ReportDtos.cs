@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ScrumDone.Api.DTOs.Users;
+using ScrumDone.Api.DTOs.Assignments;
 
 namespace ScrumDone.Api.DTOs.Reports
 {
@@ -105,5 +106,25 @@ namespace ScrumDone.Api.DTOs.Reports
         public DateTimeOffset EndDate { get; set; }
         public decimal PlannedHours { get; set; }
         public decimal DoneHours { get; set; }
+    }
+
+    public class CompletedReportQuery
+    {
+        public DateTimeOffset? From { get; set; }
+        public DateTimeOffset? To { get; set; }
+        public Guid? ProjectId { get; set; }
+        public Guid? CompanyId { get; set; }
+    }
+
+    public class CompletedReportDto
+    {
+        public DateTimeOffset CreatedAt { get; set; }
+        public Guid? CompanyId { get; set; }
+        public Guid? ProjectId { get; set; }
+        public string? CompanyName { get; set; }
+        public string? ProjectName { get; set; }
+        public DateTimeOffset? From { get; set; }
+        public DateTimeOffset? To { get; set; }
+        public List<AssignmentListItemDto> CompletedAssingments { get; set; } = new List<AssignmentListItemDto>();
     }
 }
