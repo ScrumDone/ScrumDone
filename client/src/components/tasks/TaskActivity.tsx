@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, FaceSmileIcon, HandThumbUpIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { useState, type FormEvent } from 'react';
+import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, FaceSmileIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
+import { getMessageTextError } from '../../api/messages';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
 import { getInitialsFromName } from '../../hooks/users/useCurrentUser';
 import type { MessageDto } from '../../types/message';
@@ -28,10 +29,7 @@ type TaskActivityProps = {
   assignmentId: string;
 };
 
-export const TaskActivity = ({ assignmentId }: TaskActivityProps) => {
-  const [comment, setComment] = useState('');
-
-  return (
+export const TaskActivity = ({ assignmentId }: TaskActivityProps) => (
     <section className="rounded-xl border border-slate-200 bg-white p-5">
     <div className="mb-5 flex items-center justify-between">
       <div className="flex items-baseline gap-2">
@@ -61,44 +59,94 @@ export const TaskActivity = ({ assignmentId }: TaskActivityProps) => {
       ))}
     </div>
 
-    <div className="mb-5 flex flex-wrap gap-2">
-      {quickReplies.map((reply) => (
-        <button
-          key={reply}
-          type="button"
-          onClick={() => setComment(reply)}
-          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] leading-4 font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
-        >
-          {reply}
-        </button>
-      ))}
-    </div>
-
-    <div className="mb-6 flex items-start gap-3">
-      <Avatar initials="AN" size="md" className="shrink-0" bgClassName="bg-sky-500" />
-
-      <form
-        className="flex min-h-16.5 flex-1 items-start justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <textarea
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          placeholder="Dodaj komentarz..."
-          rows={2}
-          className="min-h-10 flex-1 resize-none border-0 bg-transparent pt-0.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
-        />
-
-        <div className="flex items-center gap-1">
-          <button type="button" className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
-            <PaperClipIcon className="h-5 w-5" />
-          </button>
-        </div>
-      </form>
-    </div>
-
+    {/* key: po przejściu do innego zadania formularz zaczyna od pustego pola */}
+    <MessageForm key={assignmentId} assignmentId={assignmentId} />
     <MessageList assignmentId={assignmentId} />
     </section>
+);
+
+const MessageForm = ({ assignmentId }: TaskActivityProps) => {
+  const [comment, setComment] = useState('');
+  const { addMessage } = useAssignmentMessages(assignmentId);
+
+  const text = comment.trim();
+  const isSending = addMessage.isPending;
+  const errorMessage = addMessage.error
+    ? (getMessageTextError(addMessage.error) ?? 'Nie udało się wysłać wiadomości. Spróbuj ponownie.')
+    : null;
+
+  const changeComment = (value: string) => {
+    setComment(value);
+    // Błąd dotyczył poprzedniej treści
+    if (addMessage.isError) addMessage.reset();
+  };
+
+  const submitComment = (event: FormEvent) => {
+    event.preventDefault();
+    if (!text || isSending) return;
+
+    // Pole czyścimy dopiero po sukcesie, żeby przy błędzie nie stracić wpisanej treści
+    addMessage.mutate({ text }, { onSuccess: () => setComment('') });
+  };
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap gap-2">
+        {quickReplies.map((reply) => (
+          <button
+            key={reply}
+            type="button"
+            onClick={() => changeComment(reply)}
+            disabled={isSending}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] leading-4 font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {reply}
+          </button>
+        ))}
+      </div>
+
+      <div className="mb-6 flex items-start gap-3">
+        <Avatar initials="AN" size="md" className="shrink-0" bgClassName="bg-sky-500" />
+
+        <div className="min-w-0 flex-1">
+          <form
+            className="flex min-h-16.5 items-start justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3"
+            onSubmit={submitComment}
+          >
+            <textarea
+              value={comment}
+              onChange={(event) => changeComment(event.target.value)}
+              readOnly={isSending}
+              placeholder="Dodaj komentarz..."
+              aria-label="Treść wiadomości"
+              aria-invalid={errorMessage !== null}
+              rows={2}
+              className="min-h-10 flex-1 resize-none border-0 bg-transparent pt-0.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+            />
+
+            <div className="flex items-center gap-1">
+              <button type="button" className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
+                <PaperClipIcon className="h-5 w-5" />
+              </button>
+
+              <button
+                type="submit"
+                disabled={!text || isSending}
+                aria-label="Wyślij wiadomość"
+                title="Wyślij wiadomość"
+                className="rounded p-1 text-scrumdone-blue-main transition-colors hover:bg-white disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+              >
+                <PaperAirplaneIcon className="h-5 w-5" />
+              </button>
+            </div>
+          </form>
+
+          {errorMessage ? (
+            <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage}</p>
+          ) : null}
+        </div>
+      </div>
+    </>
   );
 };
 
