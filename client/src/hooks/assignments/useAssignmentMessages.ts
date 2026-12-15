@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createMessage, deleteMessage, getMessages, updateMessage } from '../../api/messages';
+import {
+  addReaction,
+  createMessage,
+  deleteMessage,
+  getMessages,
+  removeReaction,
+  updateMessage,
+} from '../../api/messages';
 import type { ApiError } from '../../api/client';
 import type {
   MessageCreateDto,
@@ -56,6 +63,17 @@ export function useAssignmentMessages(assignmentId: string) {
     onSuccess: refreshMessages,
   });
 
+  const toggleReaction = useMutation({
+    mutationFn: async ({ message, emoji }: { message: MessageDto; emoji: string }) => {
+      const isMine = message.reactions.reactionCounts.some(
+        (reaction) => reaction.emoji === emoji && reaction.reactedByMe,
+      );
+      await (isMine ? removeReaction(message.id, emoji) : addReaction(message.id, emoji));
+    },
+    // Także po błędzie: najczęściej znaczy, że liczniki na ekranie były nieaktualne
+    onSettled: refreshMessages,
+  });
+
   const loadOlder = () => {
     // Domyślnie fetchNextPage przerywa trwające odświeżanie i lista zostałaby nieaktualna
     if (query.hasNextPage) void query.fetchNextPage({ cancelRefetch: false });
@@ -73,5 +91,6 @@ export function useAssignmentMessages(assignmentId: string) {
     addMessage,
     editMessage,
     removeMessage,
+    toggleReaction,
   };
 }

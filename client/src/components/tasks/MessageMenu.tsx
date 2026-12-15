@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import { EllipsisVerticalIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { useDropdown } from '../../hooks/utils/useDropdown';
 
 type MessageMenuProps = {
   isDeleting: boolean;
@@ -9,37 +9,18 @@ type MessageMenuProps = {
 
 /** Menu ⋮ z edycją i usuwaniem. Pokazujemy je tylko autorowi wiadomości. */
 export const MessageMenu = ({ isDeleting, onEdit, onDelete }: MessageMenuProps) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setIsOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
-    };
-
-    document.addEventListener('mousedown', closeOnOutsideClick);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [isOpen]);
+  const { isOpen, containerRef, toggle, close } = useDropdown();
 
   const closeAndRun = (action: () => void) => {
-    setIsOpen(false);
+    close();
     action();
   };
 
   return (
-    <div ref={menuRef} className="relative">
+    <div ref={containerRef} className="relative flex">
       <button
         type="button"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={toggle}
         disabled={isDeleting}
         aria-label="Opcje wiadomości"
         aria-expanded={isOpen}

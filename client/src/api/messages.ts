@@ -23,6 +23,14 @@ export function deleteMessage(id: string) {
   return apiDelete(`/api/messages/${id}`);
 }
 
+export function addReaction(messageId: string, emoji: string) {
+  return apiPost<MessageDto, { emoji: string }>(`/api/messages/${messageId}/reactions`, { emoji });
+}
+
+export function removeReaction(messageId: string, emoji: string) {
+  return apiDelete(`/api/messages/${messageId}/reactions?emoji=${encodeURIComponent(emoji)}`);
+}
+
 /**
  * Błąd walidacji treści wiadomości (400 z createMessage / updateMessage) po polsku.
  * Zwraca null, gdy błąd nie dotyczy pola Text, np. 404 albo brak sieci.
