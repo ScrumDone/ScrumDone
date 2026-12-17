@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getFiles } from '../../api/files';
 import type { ApiError } from '../../api/client';
-import type { FilesQueryParams, PaginatedFilesResponse } from '../../types/file';
+import type { FileDto, FilesQueryParams, PaginatedFilesResponse } from '../../types/file';
 
 export const FILES_QUERY_KEY = ['files'] as const;
 
@@ -33,4 +34,35 @@ export function useProjectFiles(projectId: string, enabled = true) {
     { projectIds: projectId ? [projectId] : [], limit: 50 },
     enabled && Boolean(projectId),
   );
+}
+
+/** Global library: standalone + attached files (merged, de-duped). */
+export function useLibraryFiles(enabled = true) {
+  const standaloneQuery = useFiles({ standalone: true, limit: 100 }, enabled);
+  const attachedQuery = useFiles({ standalone: false, limit: 100 }, enabled);
+
+  const items = useMemo(() => {
+    const byId = new Map<string, FileDto>();
+    for (const file of [
+      ...(standaloneQuery.data?.items ?? []),
+      ...(attachedQuery.data?.items ?? []),
+    ]) {
+      byId.set(file.id, file);
+    }
+    return [...byId.values()].sort((a, b) => {
+      const aTime = new Date(a.createdAt).getTime();
+      const bTime = new Date(b.createdAt).getTime();
+      return bTime - aTime;
+    });
+  }, [standaloneQuery.data?.items, attachedQuery.data?.items]);
+
+  return {
+    items,
+    isLoading: standaloneQuery.isLoading || attachedQuery.isLoading,
+    isError: standaloneQuery.isError || attachedQuery.isError,
+    error: standaloneQuery.error ?? attachedQuery.error ?? null,
+    refetch: async () => {
+      await Promise.all([standaloneQuery.refetch(), attachedQuery.refetch()]);
+    },
+  };
 }
