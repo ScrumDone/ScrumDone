@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
+import ReportProjectMultiSelect from './ReportProjectMultiSelect'
 import ReportProjectSelect from './ReportProjectSelect'
 import ReportPreviewFrame from './previews/ReportPreviewFrame'
 import { LIVE_REPORT_TYPES, getReportType, type ReportTypeId } from './previews/reportTypes'
@@ -22,11 +23,23 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
 
     const selected = getReportType(type)
     const projectSelection = useReportProject()
+    const { projects } = projectSelection
+
+    // null = użytkownik nic nie zmienił, czyli zaznaczone są wszystkie.
+    const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
+    const selectedIds = checkedIds ?? projects.map((project) => project.id)
+    const canGenerate = selected.multipleProjects ? selectedIds.length > 0 : Boolean(projectSelection.projectId)
 
     const openReport = () => {
-        const params = new URLSearchParams({ projectId: projectSelection.projectId })
+        const params = new URLSearchParams()
+        if (!selected.multipleProjects) {
+            params.set('projectId', projectSelection.projectId)
+        } else if (selectedIds.length < projects.length) {
+            // Brak projectId w adresie = wszystkie projekty.
+            selectedIds.forEach((projectId) => params.append('projectId', projectId))
+        }
         if (name.trim()) params.set('name', name.trim())
-        navigate(`/reports/${type}?${params}`)
+        navigate({ pathname: `/reports/${type}`, search: params.toString() })
     }
 
     return (
@@ -100,9 +113,21 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
 
                         <div>
                             <label className={LABEL_CLASS} htmlFor="report-project">
-                                Projekt
+                                {selected.multipleProjects ? 'Projekty' : 'Projekt'}
                             </label>
-                            <ReportProjectSelect id="report-project" selection={projectSelection} className={SELECT_CLASS} />
+                            {selected.multipleProjects ? (
+                                <ReportProjectMultiSelect
+                                    id="report-project"
+                                    projects={projects}
+                                    selectedIds={selectedIds}
+                                    onChange={setCheckedIds}
+                                    isLoading={projectSelection.isLoading}
+                                    isError={projectSelection.isError}
+                                    className={SELECT_CLASS}
+                                />
+                            ) : (
+                                <ReportProjectSelect id="report-project" selection={projectSelection} className={SELECT_CLASS} />
+                            )}
                         </div>
                     </div>
 
@@ -126,7 +151,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                     <button
                         type="button"
                         onClick={openReport}
-                        disabled={!projectSelection.projectId}
+                        disabled={!canGenerate}
                         className="h-[42px] w-[116px] cursor-pointer rounded-[10px] bg-scrumdone-blue-main font-segoe-ui text-sm text-white hover:bg-[#00A0DD] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Wygeneruj

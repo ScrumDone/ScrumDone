@@ -6,16 +6,20 @@ import { PreviewCard } from './ReportPreviewParts'
 import TeamWorkloadView from './TeamWorkloadView'
 
 interface TeamWorkloadReportProps {
-    projectId: string
+    /** Pusta lista = wszystkie projekty. */
+    projectIds: string[]
 }
 
-/** Raport „Obciążenie zespołu” na danych z GET /api/reports/workload/{projectId}. */
-const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ projectId }) => {
-    const { data: report, isLoading, isError, refetch } = useWorkloadReport(projectId)
-    // Raport nie zawiera kolorów projektów, więc bierzemy je z listy projektów.
-    const { data: projects } = useProjects(REPORT_PROJECTS_QUERY)
+/** Raport „Obciążenie zespołu” na danych z GET /api/reports/workload/{projectId}, połączonych z wybranych projektów. */
+const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ projectIds }) => {
+    // Lista projektów daje id dla „wszystkich” i kolory, których raport nie zawiera.
+    const projectsQuery = useProjects(REPORT_PROJECTS_QUERY)
+    const projects = projectsQuery.data?.items ?? []
+    const isAllProjects = projectIds.length === 0
+    const reportQuery = useWorkloadReport(isAllProjects ? projects.map((project) => project.id) : projectIds)
+    const report = reportQuery.data
 
-    if (isLoading) {
+    if (reportQuery.isLoading || (isAllProjects && projectsQuery.isLoading)) {
         return (
             <MessageCard>
                 <p role="status" className="animate-pulse">Ładowanie raportu...</p>
@@ -23,13 +27,16 @@ const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ projectId }) =>
         )
     }
 
-    if (isError) {
+    if (reportQuery.isError || (isAllProjects && projectsQuery.isError)) {
         return (
             <MessageCard>
                 <p role="alert" className="text-red-700">Nie udało się wczytać raportu.</p>
                 <button
                     type="button"
-                    onClick={() => void refetch()}
+                    onClick={() => {
+                        if (projectsQuery.isError) void projectsQuery.refetch()
+                        reportQuery.refetch()
+                    }}
                     className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50"
                 >
                     Spróbuj ponownie
@@ -39,18 +46,24 @@ const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ projectId }) =>
     }
 
     if (!report) {
-        return <MessageCard>W linku brakuje projektu. Wygeneruj raport ponownie.</MessageCard>
+        return <MessageCard>Nie ma jeszcze żadnego projektu.</MessageCard>
     }
 
     if (report.usersWorkloads.length === 0) {
-        return <MessageCard>Projekt „{report.projectName}” nie ma jeszcze członków zespołu.</MessageCard>
+        return <MessageCard>W wybranych projektach nie ma jeszcze członków zespołu.</MessageCard>
     }
+
+    const scope = isAllProjects
+        ? 'wszystkie projekty'
+        : report.projectNames.length === 1
+          ? `zespół projektu ${report.projectNames[0]}`
+          : `zespoły ${report.projectNames.length} projektów`
 
     return (
         <TeamWorkloadView
             report={report}
-            subtitle={`Zadania z trwających sprintów • suma estymat (h) • zespół projektu ${report.projectName}`}
-            projectColors={new Map(projects?.items.map((project) => [project.id, project.hexColor]))}
+            subtitle={`Zadania z trwających sprintów • suma estymat (h) • ${scope}`}
+            projectColors={new Map(projects.map((project) => [project.id, project.hexColor]))}
         />
     )
 }

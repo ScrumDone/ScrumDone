@@ -10,7 +10,8 @@ const BACK_LINK_CLASS = 'inline-flex items-center text-sm font-medium text-gray-
 /**
  * Pełny widok raportu na aktualnych danych z API, w naturalnym rozmiarze (1032 px) i bez szarego tła wokół karty.
  * Na węższych ekranach <ReportPreviewFrame> zmniejsza go do szerokości strony.
- * Raporty nie są zapisywane, więc wszystko, co go opisuje, jest w adresie: /reports/:reportType?projectId=…&name=…
+ * Raporty nie są zapisywane, więc wszystko, co go opisuje, jest w adresie: /reports/:reportType?projectId=…&projectId=…&name=…
+ * Bez projectId raport obejmuje wszystkie projekty.
  */
 const ReportDetailsPage: React.FC = () => {
     const { reportType: reportTypeId } = useParams<{ reportType: string }>()
@@ -42,7 +43,7 @@ const ReportDetailsPage: React.FC = () => {
 
                             <div className="mx-auto w-full max-w-[1032px]">
                                 <ReportPreviewFrame bare>
-                                    <Report projectId={searchParams.get('projectId') ?? ''} />
+                                    <Report projectIds={searchParams.getAll('projectId')} />
                                 </ReportPreviewFrame>
                             </div>
                         </>

@@ -15,7 +15,7 @@ const hoursClass: Record<UserWorkloadStatus, string> = {
 }
 
 interface TeamWorkloadViewProps {
-    report: ReportWorkloadDto
+    report: Pick<ReportWorkloadDto, 'capacityHours' | 'projects' | 'usersWorkloads'>
     subtitle: string
     /** Id projektu → kolor. */
     projectColors: Map<string, string>
