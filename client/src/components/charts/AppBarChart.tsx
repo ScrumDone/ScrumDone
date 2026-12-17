@@ -9,10 +9,16 @@ import {
     getSeriesColor,
     gridProps,
     hasChartData,
+    shortenLabel,
     xAxisProps,
     yAxisProps,
     type ChartProps,
 } from './chartTheme'
+
+interface BarChartProps<Row> extends ChartProps<Row> {
+    /** Skraca dłuższe podpisy osi X i pokazuje wszystkie. Bez tego Recharts pomija te, które się nie mieszczą. */
+    maxLabelLength?: number
+}
 
 /** Wykres słupkowy w stylu aplikacji. Do porównywania wartości, np. zaplanowane i zrobione godziny w sprintach. */
 function AppBarChart<Row extends object>({
@@ -26,7 +32,8 @@ function AppBarChart<Row extends object>({
     onRetry,
     emptyMessage = 'Brak danych do wyświetlenia.',
     height = DEFAULT_CHART_HEIGHT,
-}: ChartProps<Row>) {
+    maxLabelLength,
+}: BarChartProps<Row>) {
     const hasData = hasChartData(data, series)
 
     return (
@@ -44,7 +51,14 @@ function AppBarChart<Row extends object>({
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data} margin={chartMargin} barGap={2} title={title}>
                         <CartesianGrid {...gridProps} />
-                        <XAxis dataKey={(row: Row) => formatCategory(row[xKey])} {...xAxisProps} />
+                        <XAxis
+                            dataKey={(row: Row) => formatCategory(row[xKey])}
+                            {...xAxisProps}
+                            {...(maxLabelLength !== undefined && {
+                                interval: 0,
+                                tickFormatter: (label: string) => shortenLabel(label, maxLabelLength),
+                            })}
+                        />
                         <YAxis {...yAxisProps} tickFormatter={(value: number) => formatValue(value, unit)} />
                         <Tooltip
                             cursor={{ fill: 'var(--color-slate-100)', stroke: 'none' }}

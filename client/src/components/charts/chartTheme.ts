@@ -48,7 +48,8 @@ export const xAxisProps = {
     axisLine: { stroke: 'var(--color-slate-300)' },
 } as const
 
-export const yAxisProps = { tick, tickLine: false, axisLine: false, width: 'auto' } as const
+/** Stała szerokość, bo przy 'auto' Recharts źle mierzy napisy w pomniejszonym podglądzie raportu i je ucina. */
+export const yAxisProps = { tick, tickLine: false, axisLine: false, width: 52 } as const
 
 export const chartMargin = { top: 8, right: 8, bottom: 0, left: 0 }
 
@@ -61,6 +62,10 @@ export function formatValue(value: number, unit?: string) {
 /** Podpis na osi X. Recharts pomija kategorię null, więc np. sprint bez nazwy zniknąłby z wykresu. */
 export function formatCategory(value: unknown) {
     return value === null || value === undefined || value === '' ? '—' : String(value)
+}
+
+export function shortenLabel(label: string, maxLength: number) {
+    return label.length > maxLength ? `${label.slice(0, maxLength - 1).trimEnd()}…` : label
 }
 
 export function getSeriesColor(series: { color?: string }, index: number) {

@@ -4,10 +4,23 @@ import ProjectPortfolioPreview from './ProjectPortfolioPreview'
 import SprintSummaryPreview from './SprintSummaryPreview'
 import TeamWorkloadPreview from './TeamWorkloadPreview'
 import TeamWorkloadReport from './TeamWorkloadReport'
+import TeamVelocityPreview from './TeamVelocityPreview'
+import TeamVelocityReport from './TeamVelocityReport'
 import DeadlinesPreview from './DeadlinesPreview'
 
-/** Identyfikatory typów raportów. Wartości odpowiadają enumowi ReportType na backendzie. */
-export type ReportTypeId = 'ProjectStatus' | 'ProjectPortfolio' | 'SprintSummary' | 'TeamWorkload' | 'Deadlines'
+/** Identyfikatory typów raportów, używane też w adresie strony raportu. */
+export type ReportTypeId = 'ProjectStatus' | 'ProjectPortfolio' | 'SprintSummary' | 'TeamWorkload' | 'TeamVelocity' | 'Deadlines'
+
+/** Parametry z adresu raportu. Każdy raport bierze te, których potrzebuje. */
+interface ReportParams {
+    userIds: string[]
+    projectId: string
+    sprintCount: number
+}
+
+/** Z ilu ostatnich sprintów można policzyć tempo. */
+export const SPRINT_COUNTS = [3, 6, 12]
+export const DEFAULT_SPRINT_COUNT = 6
 
 interface ReportTypeDefinition {
     id: ReportTypeId
@@ -20,9 +33,11 @@ interface ReportTypeDefinition {
     /** Statyczny podgląd z przykładowymi danymi. Owijać w <ReportPreviewFrame>. */
     Preview: ComponentType
     /** Ten sam raport na danych z API. Brak = raport jest na razie tylko makietą. */
-    Report?: ComponentType<{ userIds: string[] }>
+    Report?: ComponentType<ReportParams>
     /** Raport obejmuje wszystkie projekty, a wybiera się osoby. Brak = wybiera się jeden projekt. */
     selectsPeople?: boolean
+    /** Raport liczy się z ostatnich N sprintów projektu, a N wybiera się w popupie. */
+    selectsSprintCount?: boolean
 }
 
 export const REPORT_TYPES: ReportTypeDefinition[] = [
@@ -59,6 +74,16 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         Preview: TeamWorkloadPreview,
         Report: TeamWorkloadReport,
         selectsPeople: true,
+    },
+    {
+        id: 'TeamVelocity',
+        name: 'Tempo zespołu i prognoza',
+        question: 'Jak szybko pracujemy i kiedy skończymy?',
+        description:
+            'Godziny zaplanowane i zrobione w ostatnich zakończonych sprintach projektu oraz średnie, najniższe i najwyższe tempo. Do tego pozostały backlog, liczba sprintów do końca i prognoza zakończenia wobec planu.',
+        Preview: TeamVelocityPreview,
+        Report: TeamVelocityReport,
+        selectsSprintCount: true,
     },
     {
         id: 'Deadlines',
