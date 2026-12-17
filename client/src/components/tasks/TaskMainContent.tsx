@@ -8,7 +8,10 @@ import {
 } from '@heroicons/react/24/outline'
 import type { Assignment, UpdateAssignmentDto } from '../../types/assignment'
 import { useUpdateAssignment } from '../../hooks/assignments/useUpdateAssignment'
-import { TaskDescriptionFiles } from './TaskDescriptionFiles'
+import {
+  TaskDescriptionFiles,
+  type TaskDescriptionFilesHandle,
+} from './TaskDescriptionFiles'
 
 interface TaskMainContentProps {
   assignment: Assignment
@@ -19,6 +22,7 @@ const DESCRIPTION_MAX_LENGTH = 1000
 
 export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) => {
   const menuRef = useRef<HTMLDivElement>(null)
+  const filesRef = useRef<TaskDescriptionFilesHandle>(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [nameDraft, setNameDraft] = useState(assignment.name)
@@ -26,8 +30,10 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
   const [nameError, setNameError] = useState<string | null>(null)
   const [descriptionError, setDescriptionError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [isSavingAll, setIsSavingAll] = useState(false)
 
-  const { mutate: updateAssignment, isPending: isSaving } = useUpdateAssignment()
+  const { mutateAsync: updateAssignment, isPending: isSavingAssignment } = useUpdateAssignment()
+  const isSaving = isSavingAssignment || isSavingAll
 
   useEffect(() => {
     if (!isEditing) {
@@ -62,6 +68,7 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
   }
 
   const cancelEditing = () => {
+    filesRef.current?.discard()
     setNameDraft(assignment.name)
     setDescriptionDraft(assignment.description ?? '')
     setNameError(null)
@@ -70,7 +77,7 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
     setIsEditing(false)
   }
 
-  const save = () => {
+  const save = async () => {
     const trimmedName = nameDraft.trim()
     let hasError = false
 
@@ -97,32 +104,37 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
 
     const nameChanged = trimmedName !== assignment.name
     const descriptionChanged = descriptionDraft !== (assignment.description ?? '')
+    const filesChanged = filesRef.current?.hasPendingChanges() ?? false
 
-    if (!nameChanged && !descriptionChanged) {
+    if (!nameChanged && !descriptionChanged && !filesChanged) {
       setIsEditing(false)
       setSaveError(null)
       return
     }
 
-    const data: UpdateAssignmentDto = {}
-    if (nameChanged) data.name = trimmedName
-    if (descriptionChanged) data.description = descriptionDraft
-
     setSaveError(null)
-    updateAssignment(
-      { id: assignment.id, data },
-      {
-        onSuccess: () => {
-          setIsEditing(false)
-          setNameError(null)
-          setDescriptionError(null)
-          setSaveError(null)
-        },
-        onError: () => {
-          setSaveError('Nie udało się zapisać zmian. Spróbuj ponownie.')
-        },
-      },
-    )
+    setIsSavingAll(true)
+    try {
+      if (filesChanged) {
+        await filesRef.current?.commit()
+      }
+
+      if (nameChanged || descriptionChanged) {
+        const data: UpdateAssignmentDto = {}
+        if (nameChanged) data.name = trimmedName
+        if (descriptionChanged) data.description = descriptionDraft
+        await updateAssignment({ id: assignment.id, data })
+      }
+
+      setIsEditing(false)
+      setNameError(null)
+      setDescriptionError(null)
+      setSaveError(null)
+    } catch {
+      setSaveError('Nie udało się zapisać zmian. Spróbuj ponownie.')
+    } finally {
+      setIsSavingAll(false)
+    }
   }
 
   return (
@@ -295,7 +307,11 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
             <div className="mb-6 text-[15px] text-slate-600">{assignment.description}</div>
           )}
 
-          <TaskDescriptionFiles assignmentId={assignment.id} isEditing={isEditing} />
+          <TaskDescriptionFiles
+            ref={filesRef}
+            assignmentId={assignment.id}
+            isEditing={isEditing}
+          />
         </div>
       </section>
     </div>
