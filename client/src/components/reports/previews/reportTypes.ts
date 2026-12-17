@@ -6,19 +6,29 @@ import TeamWorkloadPreview from './TeamWorkloadPreview'
 import TeamWorkloadReport from './TeamWorkloadReport'
 import TeamVelocityPreview from './TeamVelocityPreview'
 import TeamVelocityReport from './TeamVelocityReport'
+import SprintPlanningPreview from './SprintPlanningPreview'
+import SprintPlanningReport from './SprintPlanningReport'
 import DeadlinesPreview from './DeadlinesPreview'
 
 /** Identyfikatory typów raportów, używane też w adresie strony raportu. */
-export type ReportTypeId = 'ProjectStatus' | 'ProjectPortfolio' | 'SprintSummary' | 'TeamWorkload' | 'TeamVelocity' | 'Deadlines'
+export type ReportTypeId =
+    | 'ProjectStatus'
+    | 'ProjectPortfolio'
+    | 'SprintSummary'
+    | 'TeamWorkload'
+    | 'TeamVelocity'
+    | 'SprintPlanning'
+    | 'Deadlines'
 
 /** Parametry z adresu raportu. Każdy raport bierze te, których potrzebuje. */
 interface ReportParams {
     userIds: string[]
     projectId: string
+    sprintId: string
     sprintCount: number
 }
 
-/** Z ilu ostatnich sprintów można policzyć tempo. */
+/** Z ilu ostatnich sprintów można policzyć raport. */
 export const SPRINT_COUNTS = [3, 6, 12]
 export const DEFAULT_SPRINT_COUNT = 6
 
@@ -36,6 +46,8 @@ interface ReportTypeDefinition {
     Report?: ComponentType<ReportParams>
     /** Raport obejmuje wszystkie projekty, a wybiera się osoby. Brak = wybiera się jeden projekt. */
     selectsPeople?: boolean
+    /** Raport dotyczy jednego sprintu z wybranego projektu. */
+    selectsSprint?: boolean
     /** Raport liczy się z ostatnich N sprintów projektu, a N wybiera się w popupie. */
     selectsSprintCount?: boolean
 }
@@ -83,6 +95,17 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
             'Godziny zaplanowane i zrobione w ostatnich zakończonych sprintach projektu oraz średnie, najniższe i najwyższe tempo. Do tego pozostały backlog, liczba sprintów do końca i prognoza zakończenia wobec planu.',
         Preview: TeamVelocityPreview,
         Report: TeamVelocityReport,
+        selectsSprintCount: true,
+    },
+    {
+        id: 'SprintPlanning',
+        name: 'Planowanie sprintu',
+        question: 'Ile pracy realnie wziąć do następnego sprintu?',
+        description:
+            'Zalecany zakres godzin i średnia z poprzednich sprintów projektu, a obok godziny i liczba zadań w wybranym sprincie. Status pokazuje, czy sprint jest przeładowany, w normie, czy ma za mało pracy.',
+        Preview: SprintPlanningPreview,
+        Report: SprintPlanningReport,
+        selectsSprint: true,
         selectsSprintCount: true,
     },
     {

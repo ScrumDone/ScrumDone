@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import ReportPeopleMultiSelect from './ReportPeopleMultiSelect'
 import ReportProjectSelect from './ReportProjectSelect'
+import ReportSprintSelect from './ReportSprintSelect'
 import ReportPreviewFrame from './previews/ReportPreviewFrame'
 import {
     DEFAULT_SPRINT_COUNT,
@@ -12,6 +13,7 @@ import {
     type ReportTypeId,
 } from './previews/reportTypes'
 import { useReportProject } from '../../hooks/reports/useReportProject'
+import { useReportSprint } from '../../hooks/reports/useReportSprint'
 import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
 interface ReportGenerateModalProps {
@@ -31,6 +33,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
 
     const selected = getReportType(type)
     const projectSelection = useReportProject()
+    const sprintSelection = useReportSprint(selected.selectsSprint ? projectSelection.projectId : '')
     const workload = useWorkloadReport({ enabled: Boolean(selected.selectsPeople) })
     const people = (workload.data?.usersWorkloads ?? [])
         .map((person) => person.userSummary)
@@ -39,11 +42,15 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
     // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
     const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
     const selectedIds = checkedIds ?? people.map((person) => person.id)
-    const canGenerate = selected.selectsPeople ? selectedIds.length > 0 : Boolean(projectSelection.projectId)
+    const canGenerate = selected.selectsPeople
+        ? selectedIds.length > 0
+        : Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
 
     const openReport = () => {
         const params = new URLSearchParams()
-        if (!selected.selectsPeople) {
+        if (selected.selectsSprint) {
+            params.set('sprintId', sprintSelection.sprintId)
+        } else if (!selected.selectsPeople) {
             params.set('projectId', projectSelection.projectId)
         } else if (selectedIds.length < people.length) {
             // Brak userId w adresie = wszystkie osoby.
@@ -141,6 +148,15 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
                             )}
                         </div>
+
+                        {selected.selectsSprint && (
+                            <div>
+                                <label className={LABEL_CLASS} htmlFor="report-sprint">
+                                    Sprint
+                                </label>
+                                <ReportSprintSelect id="report-sprint" selection={sprintSelection} className={SELECT_CLASS} />
+                            </div>
+                        )}
 
                         {selected.selectsSprintCount && (
                             <div>

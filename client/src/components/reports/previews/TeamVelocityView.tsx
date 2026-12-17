@@ -3,6 +3,7 @@ import type { ReportVelocityDto } from '../../../types/report'
 import AppBarChart from '../../charts/AppBarChart'
 import { formatValue, type ChartSeries } from '../../charts/chartTheme'
 import { Kpi, KpiRow, PreviewCard } from './ReportPreviewParts'
+import { formatCount, formatDate, formatDays, getMaxLabelLength } from './reportFormat'
 
 type SprintRow = ReportVelocityDto['sprints'][number]
 
@@ -10,21 +11,6 @@ const series: ChartSeries<SprintRow>[] = [
     { dataKey: 'plannedHours', label: 'zaplanowane' },
     { dataKey: 'doneHours', label: 'zrobione' },
 ]
-
-/** Tyle znaków mieści się łącznie pod wykresem w stałej szerokości raportu. Pełna nazwa sprintu jest w dymku. */
-const AXIS_LABEL_CHARACTERS = 125
-
-const formatDate = (date: string) =>
-    new Date(date).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' })
-
-const pluralRules = new Intl.PluralRules('pl-PL')
-
-function formatCount(count: number, one: string, few: string, many: string) {
-    const rule = pluralRules.select(count)
-    return `${count} ${rule === 'one' ? one : rule === 'few' ? few : many}`
-}
-
-const formatDays = (days: number) => formatCount(days, 'dzień', 'dni', 'dni')
 
 /** Kafelek „Prognoza końca”: data i porównanie z planem albo powód, dla którego daty nie ma. */
 function getForecast(report: ReportVelocityDto): React.ComponentProps<typeof Kpi> {
@@ -96,7 +82,7 @@ const TeamVelocityView: React.FC<{ report: ReportVelocityDto }> = ({ report }) =
                 xKey="name"
                 series={series}
                 unit="h"
-                maxLabelLength={Math.floor(AXIS_LABEL_CHARACTERS / Math.max(sprints.length, 1))}
+                maxLabelLength={getMaxLabelLength(sprints.length)}
                 emptyMessage="Projekt nie ma jeszcze zakończonych sprintów, więc nie da się policzyć tempa."
             />
         </PreviewCard>
