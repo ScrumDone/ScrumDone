@@ -213,7 +213,7 @@ const TaskPage: React.FC = () => {
                             <div className="flex gap-10">
                                 <div className="flex-1 space-y-6">
                                     <TaskMainContent assignment={assignment} />
-                                    <TaskAttachments />
+                                    <TaskAttachments assignmentId={assignment.id} />
                                     <TaskSubtasks assignment={assignment} />
                                     <TaskRelatedIssues />
                                     <TaskActivity assignmentId={assignment.id} />
