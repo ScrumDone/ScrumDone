@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DocumentTextIcon,
   PhotoIcon,
@@ -34,6 +34,8 @@ type ImagePreviewState = {
   description: string
 }
 
+const TILE_CLASS = 'h-24 w-24'
+
 function formatAttachmentDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '—'
@@ -56,12 +58,13 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
   isEditing,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const previewUrlRef = useRef<string | null>(null)
+  const lightboxUrlRef = useRef<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busyFileId, setBusyFileId] = useState<string | null>(null)
   const [preview, setPreview] = useState<ImagePreviewState | null>(null)
+  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({})
 
   const { data, isLoading, isError, error: listError } = useAssignmentFiles(assignmentId)
   const { upload, cancel, progress, isUploading, error: uploadError, retry } = useFileUpload()
@@ -69,20 +72,68 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
   const { currentUserId } = useCurrentUser()
 
   const files = data?.items ?? []
+  const imageFileKey = useMemo(
+    () =>
+      (data?.items ?? [])
+        .filter((file) => isImageExtension(getFileExtension(file.name)))
+        .map((file) => file.id)
+        .sort()
+        .join(','),
+    [data?.items],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    const createdUrls: string[] = []
+
+    const imageFiles = files.filter((file) =>
+      isImageExtension(getFileExtension(file.name)),
+    )
+
+    void (async () => {
+      const next: Record<string, string> = {}
+
+      await Promise.all(
+        imageFiles.map(async (file) => {
+          try {
+            const { blob } = await downloadFile(file.id, file.name)
+            if (cancelled) return
+            const url = URL.createObjectURL(blob)
+            createdUrls.push(url)
+            next[file.id] = url
+          } catch {
+            // brak dostępu / błąd — zostaje ikona
+          }
+        }),
+      )
+
+      if (!cancelled) {
+        setThumbUrls(next)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+      createdUrls.forEach((url) => URL.revokeObjectURL(url))
+      setThumbUrls({})
+    }
+    // imageFileKey covers id set; files used only for names/ids of that set
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageFileKey])
 
   useEffect(() => {
     return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current)
-        previewUrlRef.current = null
+      if (lightboxUrlRef.current) {
+        URL.revokeObjectURL(lightboxUrlRef.current)
+        lightboxUrlRef.current = null
       }
     }
   }, [])
 
   const closePreview = useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current)
-      previewUrlRef.current = null
+    if (lightboxUrlRef.current) {
+      URL.revokeObjectURL(lightboxUrlRef.current)
+      lightboxUrlRef.current = null
     }
     setPreview(null)
   }, [])
@@ -118,13 +169,23 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
     setActionError(null)
     setBusyFileId(file.id)
     try {
-      const { blob, filename } = await downloadFile(file.id, file.name)
-      const extension = getFileExtension(filename)
+      const extension = getFileExtension(file.name)
 
       if (isImageExtension(extension)) {
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+        const existingThumb = thumbUrls[file.id]
+        if (existingThumb) {
+          setPreview({
+            url: existingThumb,
+            name: file.name,
+            description: `${formatFileSize(file.sizeBytes)} · ${formatAttachmentDate(file.createdAt)}`,
+          })
+          return
+        }
+
+        const { blob, filename } = await downloadFile(file.id, file.name)
+        if (lightboxUrlRef.current) URL.revokeObjectURL(lightboxUrlRef.current)
         const url = URL.createObjectURL(blob)
-        previewUrlRef.current = url
+        lightboxUrlRef.current = url
         setPreview({
           url,
           name: filename,
@@ -132,6 +193,8 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
         })
         return
       }
+
+      const { blob, filename } = await downloadFile(file.id, file.name)
 
       if (isPdfExtension(extension)) {
         const url = URL.createObjectURL(blob)
@@ -188,6 +251,8 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
           files.map((file) => {
             const isOwner = Boolean(currentUserId && file.authorId === currentUserId)
             const isBusy = busyFileId === file.id || deleteMutation.isPending
+            const thumbUrl = thumbUrls[file.id]
+            const isImage = isImageExtension(getFileExtension(file.name))
 
             return (
               <div key={file.id} className="group relative w-24">
@@ -198,8 +263,18 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
                   className="w-full text-left disabled:opacity-60"
                   title="Otwórz / pobierz"
                 >
-                  <div className="mb-2 flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition group-hover:border-scrumdone-blue-main">
-                    <FileTypeIcon name={file.name} />
+                  <div
+                    className={`mb-2 flex ${TILE_CLASS} items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition group-hover:border-scrumdone-blue-main`}
+                  >
+                    {isImage && thumbUrl ? (
+                      <img
+                        src={thumbUrl}
+                        alt={file.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <FileTypeIcon name={file.name} />
+                    )}
                   </div>
                   <div className="space-y-0.5">
                     <p className="truncate text-[11px] font-medium text-slate-500">{file.name}</p>
@@ -245,7 +320,7 @@ export const TaskDescriptionFiles: React.FC<TaskDescriptionFilesProps> = ({
                 void handleSelectedFiles(event.dataTransfer.files)
               }
             }}
-            className={`flex h-24 w-24 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-2 text-center transition-colors ${
+            className={`flex ${TILE_CLASS} cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-2 text-center transition-colors ${
               isDragging
                 ? 'border-scrumdone-blue-main bg-scrumdone-blue-200/40'
                 : 'border-slate-300 bg-slate-50 hover:border-scrumdone-blue-main hover:bg-white'

@@ -34,31 +34,31 @@ const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ isOpen, imageUrl,
             onClick={onClose}
         >
             <div
-                className="relative mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-2xl"
+                className="relative mx-auto w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl"
                 onClick={(event) => event.stopPropagation()}
             >
-                <div className="border-b border-slate-200 px-8 py-6">
+                <div className="border-b border-slate-200 px-4 py-3">
                     <div className="relative">
-                        <div className="min-w-0 pr-12">
-                            <h2 className="truncate text-2xl font-semibold text-slate-900">{title}</h2>
-                            <p className="mt-2 text-sm text-slate-500">{description}</p>
+                        <div className="min-w-0 pr-10">
+                            <h2 className="truncate text-base font-semibold text-slate-900">{title}</h2>
+                            <p className="mt-1 text-xs text-slate-500">{description}</p>
                         </div>
                         <button
                             type="button"
                             onClick={onClose}
-                            className="absolute -right-2 -top-2 inline-flex h-8 w-8 items-center justify-center rounded-md bg-transparent text-slate-900 transition duration-150 hover:bg-transparent focus:outline-none focus:border-2 focus:border-slate-400 focus:bg-transparent"
+                            className="absolute -right-1 -top-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-900 transition duration-150 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300"
                             aria-label="Zamknij podgląd obrazu"
                         >
-                            <XMarkIcon className="h-5 w-5" />
+                            <XMarkIcon className="h-4 w-4" />
                         </button>
                     </div>
                 </div>
 
-                <div className="flex min-h-[26rem] items-center justify-center overflow-hidden bg-slate-100 p-6">
+                <div className="flex max-h-[55vh] items-center justify-center overflow-hidden bg-slate-100 p-3">
                     <img
                         src={imageUrl}
                         alt={imageAlt}
-                        className="max-h-[80vh] max-w-full rounded-[1.5rem] object-contain shadow-lg"
+                        className="max-h-[50vh] max-w-full rounded-xl object-contain"
                     />
                 </div>
             </div>
