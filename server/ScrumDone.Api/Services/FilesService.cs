@@ -57,7 +57,7 @@ namespace ScrumDone.Api.Services
             if (dto.ProjectId != null && !await _context.Projects.AnyAsync(p => p.Id == dto.ProjectId, ct))
                 throw new NotFoundException(nameof(Project), dto.ProjectId!.Value);
 
-            if (dto.AssignmentId != null && !await _context.Assignment.AnyAsync(a => a.Id == dto.AssignmentId, ct))
+            if (dto.AssignmentId != null && !await _context.Assignments.AnyAsync(a => a.Id == dto.AssignmentId, ct))
                 throw new NotFoundException(nameof(Assignment), dto.AssignmentId!.Value);
 
 
