@@ -4,7 +4,13 @@ import { XMarkIcon } from '@heroicons/react/24/outline'
 import ReportPeopleMultiSelect from './ReportPeopleMultiSelect'
 import ReportProjectSelect from './ReportProjectSelect'
 import ReportPreviewFrame from './previews/ReportPreviewFrame'
-import { LIVE_REPORT_TYPES, getReportType, type ReportTypeId } from './previews/reportTypes'
+import {
+    DEFAULT_SPRINT_COUNT,
+    LIVE_REPORT_TYPES,
+    SPRINT_COUNTS,
+    getReportType,
+    type ReportTypeId,
+} from './previews/reportTypes'
 import { useReportProject } from '../../hooks/reports/useReportProject'
 import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
@@ -20,6 +26,7 @@ const SELECT_CLASS = `${FIELD_CLASS} cursor-pointer appearance-none`
 const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) => {
     const [name, setName] = useState('')
     const [type, setType] = useState<ReportTypeId>('TeamWorkload')
+    const [sprintCount, setSprintCount] = useState(DEFAULT_SPRINT_COUNT)
     const navigate = useNavigate()
 
     const selected = getReportType(type)
@@ -42,6 +49,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
             // Brak userId w adresie = wszystkie osoby.
             selectedIds.forEach((userId) => params.append('userId', userId))
         }
+        if (selected.selectsSprintCount) params.set('sprints', String(sprintCount))
         if (name.trim()) params.set('name', name.trim())
         navigate({ pathname: `/reports/${type}`, search: params.toString() })
     }
@@ -90,7 +98,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 id="report-name"
                                 type="text"
                                 value={name}
-                                placeholder="Obciążenie zespołu"
+                                placeholder={selected.name}
                                 onChange={(event) => setName(event.target.value)}
                                 className={FIELD_CLASS}
                             />
@@ -133,6 +141,26 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
                             )}
                         </div>
+
+                        {selected.selectsSprintCount && (
+                            <div>
+                                <label className={LABEL_CLASS} htmlFor="report-sprint-count">
+                                    Liczba ostatnich sprintów
+                                </label>
+                                <select
+                                    id="report-sprint-count"
+                                    value={sprintCount}
+                                    onChange={(event) => setSprintCount(Number(event.target.value))}
+                                    className={SELECT_CLASS}
+                                >
+                                    {SPRINT_COUNTS.map((count) => (
+                                        <option key={count} value={count}>
+                                            {count}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex h-full min-w-0 flex-col rounded-[14px] border border-slate-200 bg-slate-50 px-[15px] py-[14px]">

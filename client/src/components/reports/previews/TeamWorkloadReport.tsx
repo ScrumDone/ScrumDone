@@ -1,7 +1,9 @@
 import React from 'react'
 import { useWorkloadReport } from '../../../hooks/reports/useWorkloadReport'
-import { PreviewCard } from './ReportPreviewParts'
+import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
 import TeamWorkloadView from './TeamWorkloadView'
+
+const HEADER = { title: 'Obciążenie zespołu', subtitle: 'Kto ile ma pracy?' }
 
 interface TeamWorkloadReportProps {
     /** Pusta lista = wszystkie osoby. */
@@ -12,35 +14,15 @@ interface TeamWorkloadReportProps {
 const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ userIds }) => {
     const { data: report, projects, isLoading, isError, refetch } = useWorkloadReport()
 
-    if (isLoading) {
-        return (
-            <MessageCard>
-                <p role="status" className="animate-pulse">Ładowanie raportu...</p>
-            </MessageCard>
-        )
-    }
-
-    if (isError) {
-        return (
-            <MessageCard>
-                <p role="alert" className="text-red-700">Nie udało się wczytać raportu.</p>
-                <button
-                    type="button"
-                    onClick={refetch}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50"
-                >
-                    Spróbuj ponownie
-                </button>
-            </MessageCard>
-        )
-    }
+    if (isLoading) return <ReportLoadingCard {...HEADER} />
+    if (isError) return <ReportErrorCard {...HEADER} onRetry={refetch} />
 
     if (!report) {
-        return <MessageCard>Nie ma jeszcze żadnego projektu.</MessageCard>
+        return <ReportMessageCard {...HEADER}>Nie ma jeszcze żadnego projektu.</ReportMessageCard>
     }
 
     if (report.usersWorkloads.length === 0) {
-        return <MessageCard>W projektach nie ma jeszcze członków zespołu.</MessageCard>
+        return <ReportMessageCard {...HEADER}>W projektach nie ma jeszcze członków zespołu.</ReportMessageCard>
     }
 
     const usersWorkloads =
@@ -49,7 +31,7 @@ const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ userIds }) => {
             : report.usersWorkloads.filter((person) => userIds.includes(person.userSummary.id))
 
     if (usersWorkloads.length === 0) {
-        return <MessageCard>Wybranych osób nie ma już w żadnym projekcie.</MessageCard>
+        return <ReportMessageCard {...HEADER}>Wybranych osób nie ma już w żadnym projekcie.</ReportMessageCard>
     }
 
     return (
@@ -60,11 +42,5 @@ const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ userIds }) => {
         />
     )
 }
-
-const MessageCard: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <PreviewCard title="Obciążenie zespołu" subtitle="Kto ile ma pracy?">
-        <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-sm text-slate-500">{children}</div>
-    </PreviewCard>
-)
 
 export default TeamWorkloadReport
