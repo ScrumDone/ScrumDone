@@ -9,7 +9,6 @@ import { ApiError } from '../../api/client';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 import { TaskMainContent } from '../../components/tasks/TaskMainContent';
-import { TaskAttachments } from '../../components/tasks/TaskAttachments';
 import { TaskSubtasks } from '../../components/tasks/TaskSubtasks';
 import { TaskRelatedIssues } from '../../components/tasks/TaskRelatedIssues';
 import { TaskActivity } from '../../components/tasks/TaskActivity';
@@ -213,7 +212,6 @@ const TaskPage: React.FC = () => {
                             <div className="flex gap-10">
                                 <div className="flex-1 space-y-6">
                                     <TaskMainContent assignment={assignment} />
-                                    <TaskAttachments assignmentId={assignment.id} />
                                     <TaskSubtasks assignment={assignment} />
                                     <TaskRelatedIssues />
                                     <TaskActivity assignmentId={assignment.id} />
