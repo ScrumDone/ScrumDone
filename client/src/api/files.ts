@@ -1,0 +1,147 @@
+import {
+  ApiError,
+  apiDelete,
+  apiErrorFromBody,
+  apiGet,
+  apiGetBlob,
+  buildUrl,
+  type QueryParamValue,
+} from './client';
+import type {
+  FileDto,
+  FilesQueryParams,
+  PaginatedFilesResponse,
+  UploadFileInput,
+} from '../types/file';
+
+function filesQueryToParams(params: FilesQueryParams): Record<string, QueryParamValue> {
+  const result: Record<string, QueryParamValue> = {};
+
+  if (params.page != null) result['page'] = params.page;
+  if (params.limit != null) {
+    const parsedLimit = Number(params.limit);
+    result['limit'] = Number.isFinite(parsedLimit)
+      ? Math.min(Math.max(parsedLimit, 1), 100)
+      : params.limit;
+  }
+  if (params.standalone != null) result['standalone'] = params.standalone;
+  if (params.projectIds?.length) result['projectIds'] = params.projectIds;
+  if (params.assignmentIds?.length) result['assignmentIds'] = params.assignmentIds;
+
+  return result;
+}
+
+export function getFiles(params?: FilesQueryParams) {
+  return apiGet<PaginatedFilesResponse>(
+    '/api/files',
+    params ? filesQueryToParams(params) : undefined,
+  );
+}
+
+export type UploadFileOptions = {
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+};
+
+export function uploadFile(
+  input: UploadFileInput,
+  options: UploadFileOptions = {},
+): Promise<FileDto> {
+  const { file, assignmentId, projectId, description } = input;
+
+  if (assignmentId && projectId) {
+    throw new ApiError(
+      'A file can belong to only one of: project, assignment.',
+      400,
+    );
+  }
+
+  const formData = new FormData();
+  formData.append('File', file);
+  if (assignmentId) formData.append('AssignmentId', assignmentId);
+  if (projectId) formData.append('ProjectId', projectId);
+  if (description != null && description !== '') {
+    formData.append('Description', description);
+  }
+
+  const { onProgress, signal } = options;
+
+  return new Promise<FileDto>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', buildUrl('/api/files'));
+    xhr.withCredentials = true;
+    xhr.responseType = 'text';
+
+    const onAbort = () => {
+      xhr.abort();
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        reject(new DOMException('Upload aborted', 'AbortError'));
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (!onProgress || !event.lengthComputable || event.total <= 0) return;
+      const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+      onProgress(percent);
+    };
+
+    xhr.onload = () => {
+      signal?.removeEventListener('abort', onAbort);
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as FileDto);
+        } catch {
+          reject(new ApiError('Invalid upload response', xhr.status));
+        }
+        return;
+      }
+
+      let body: unknown;
+      try {
+        body = xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
+      } catch {
+        body = undefined;
+      }
+      reject(apiErrorFromBody(xhr.status, body));
+    };
+
+    xhr.onerror = () => {
+      signal?.removeEventListener('abort', onAbort);
+      reject(new ApiError('Network error during upload', 0));
+    };
+
+    xhr.onabort = () => {
+      signal?.removeEventListener('abort', onAbort);
+      reject(new DOMException('Upload aborted', 'AbortError'));
+    };
+
+    xhr.send(formData);
+  });
+}
+
+export async function downloadFile(id: string, fallbackName = 'file') {
+  const { blob, filename } = await apiGetBlob(`/api/files/${id}`);
+  return { blob, filename: filename ?? fallbackName };
+}
+
+export function deleteFile(id: string) {
+  return apiDelete(`/api/files/${id}`);
+}
+
+export function triggerBrowserDownload(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}
