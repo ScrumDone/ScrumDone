@@ -1,0 +1,109 @@
+import type { UserSummary } from './user';
+
+/** Skrócone dane projektu w nagłówku raportu. */
+export type ShortProjectSummary = {
+  id: string;
+  name: string;
+};
+
+// --- Raport 3: tempo zespołu i prognoza ---
+
+export type SprintVelocitySummary = {
+  id: string;
+  /** Null, gdy sprint nie ma nazwy (w bazie jest opcjonalna). */
+  name: string | null;
+  startDate: string;
+  endDate: string;
+  plannedHours: number;
+  doneHours: number;
+};
+
+/** GET /api/reports/sprints-velocity/{projectId} */
+export type ReportVelocityDto = {
+  createdAt: string;
+  project: ShortProjectSummary;
+  /** Zakończone sprinty, od najstarszego do najnowszego. */
+  sprints: SprintVelocitySummary[];
+  averageVelocityHours: number;
+  minVelocityHours: number;
+  maxVelocityHours: number;
+  backlogRemainingHours: number;
+  /** 0 także wtedy, gdy prognozy nie da się policzyć (forecastFinishDate === null). */
+  sprintsRemaining: number;
+  sprintLengthDays: number;
+  /** Termin ustawiony w projekcie. Null, gdy projekt go nie ma. */
+  expectedFinishDate: string | null;
+  /** Null, gdy została praca, ale średnie tempo wynosi 0. */
+  forecastFinishDate: string | null;
+  /** Dodatnie = opóźnienie, ujemne = przed terminem. Null, gdy brakuje jednej z dat. */
+  delayDays: number | null;
+};
+
+// --- Raport 5: ile pracy wziąć do następnego sprintu ---
+
+export type SprintReportStatus = 'OK' | 'Overloaded' | 'Underloaded' | 'No Historical Data';
+
+export type MiniSprintSummary = {
+  id: string;
+  /** Null, gdy sprint nie ma nazwy (w bazie jest opcjonalna). */
+  name: string | null;
+};
+
+export type PastSprintSummary = {
+  id: string;
+  /** Null, gdy sprint nie ma nazwy (w bazie jest opcjonalna). */
+  name: string | null;
+  totalHours: number;
+};
+
+/** GET /api/reports/sprints/{id}. Uwaga: id sprintu, choć backend nazywa parametr projectId. */
+export type ReportSprintsDto = {
+  createdAt: string;
+  sprint: MiniSprintSummary;
+  project: ShortProjectSummary;
+  recommendedMinHours: number;
+  recommendedMaxHours: number;
+  averageSprintHours: number;
+  plannedHours: number;
+  plannedCount: number;
+  /** Godziny ponad recommendedMaxHours. 0, gdy sprint nie jest przeciążony. */
+  overloadHours: number;
+  status: SprintReportStatus;
+  /** Poprzednie sprinty, od najnowszego do najstarszego. */
+  pastSprints: PastSprintSummary[];
+};
+
+// --- Raport 6: obciążenie zespołu ---
+
+export type UserWorkloadStatus = 'OK' | 'Overloaded' | 'Underloaded';
+
+export type ProjectsBasics = {
+  projectName: string;
+  projectId: string;
+};
+
+export type WorkloadPerProject = {
+  projectName: string;
+  projectId: string;
+  hours: number;
+  count: number;
+};
+
+export type UserWorkload = {
+  userSummary: UserSummary;
+  capacityHours: number;
+  openHours: number;
+  openCount: number;
+  byProject: WorkloadPerProject[];
+  userStatus: UserWorkloadStatus;
+};
+
+/** GET /api/reports/workload/{projectId} */
+export type ReportWorkloadDto = {
+  generatedAt: string;
+  capacityHours: number;
+  projectName: string;
+  /** Wszystkie projekty, w których członkowie zespołu mają zadania w trwających sprintach. */
+  projects: ProjectsBasics[];
+  usersWorkloads: UserWorkload[];
+};
