@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
-import ReportProjectMultiSelect from './ReportProjectMultiSelect'
+import ReportPeopleMultiSelect from './ReportPeopleMultiSelect'
 import ReportProjectSelect from './ReportProjectSelect'
 import ReportPreviewFrame from './previews/ReportPreviewFrame'
 import { LIVE_REPORT_TYPES, getReportType, type ReportTypeId } from './previews/reportTypes'
 import { useReportProject } from '../../hooks/reports/useReportProject'
+import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
 interface ReportGenerateModalProps {
     onClose: () => void
@@ -23,20 +24,23 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
 
     const selected = getReportType(type)
     const projectSelection = useReportProject()
-    const { projects } = projectSelection
+    const workload = useWorkloadReport({ enabled: Boolean(selected.selectsPeople) })
+    const people = (workload.data?.usersWorkloads ?? [])
+        .map((person) => person.userSummary)
+        .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
 
-    // null = użytkownik nic nie zmienił, czyli zaznaczone są wszystkie.
+    // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
     const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
-    const selectedIds = checkedIds ?? projects.map((project) => project.id)
-    const canGenerate = selected.multipleProjects ? selectedIds.length > 0 : Boolean(projectSelection.projectId)
+    const selectedIds = checkedIds ?? people.map((person) => person.id)
+    const canGenerate = selected.selectsPeople ? selectedIds.length > 0 : Boolean(projectSelection.projectId)
 
     const openReport = () => {
         const params = new URLSearchParams()
-        if (!selected.multipleProjects) {
+        if (!selected.selectsPeople) {
             params.set('projectId', projectSelection.projectId)
-        } else if (selectedIds.length < projects.length) {
-            // Brak projectId w adresie = wszystkie projekty.
-            selectedIds.forEach((projectId) => params.append('projectId', projectId))
+        } else if (selectedIds.length < people.length) {
+            // Brak userId w adresie = wszystkie osoby.
+            selectedIds.forEach((userId) => params.append('userId', userId))
         }
         if (name.trim()) params.set('name', name.trim())
         navigate({ pathname: `/reports/${type}`, search: params.toString() })
@@ -86,7 +90,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 id="report-name"
                                 type="text"
                                 value={name}
-                                placeholder="Obciążenie zespołu – Projekt"
+                                placeholder="Obciążenie zespołu"
                                 onChange={(event) => setName(event.target.value)}
                                 className={FIELD_CLASS}
                             />
@@ -112,21 +116,21 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                         </div>
 
                         <div>
-                            <label className={LABEL_CLASS} htmlFor="report-project">
-                                {selected.multipleProjects ? 'Projekty' : 'Projekt'}
+                            <label className={LABEL_CLASS} htmlFor="report-scope">
+                                {selected.selectsPeople ? 'Osoby' : 'Projekt'}
                             </label>
-                            {selected.multipleProjects ? (
-                                <ReportProjectMultiSelect
-                                    id="report-project"
-                                    projects={projects}
+                            {selected.selectsPeople ? (
+                                <ReportPeopleMultiSelect
+                                    id="report-scope"
+                                    people={people}
                                     selectedIds={selectedIds}
                                     onChange={setCheckedIds}
-                                    isLoading={projectSelection.isLoading}
-                                    isError={projectSelection.isError}
+                                    isLoading={workload.isLoading}
+                                    isError={workload.isError}
                                     className={SELECT_CLASS}
                                 />
                             ) : (
-                                <ReportProjectSelect id="report-project" selection={projectSelection} className={SELECT_CLASS} />
+                                <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
                             )}
                         </div>
                     </div>

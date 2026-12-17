@@ -43,7 +43,7 @@ const sampleReport: ReportWorkloadDto = {
 const TeamWorkloadPreview: React.FC = () => (
     <TeamWorkloadView
         report={sampleReport}
-        subtitle="Otwarte zadania • suma estymat (h) • wszystkie projekty"
+        subtitle="Zadania z trwających sprintów • suma estymat (h) • wszystkie projekty"
         projectColors={projectColors}
     />
 )

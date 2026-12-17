@@ -20,9 +20,9 @@ interface ReportTypeDefinition {
     /** Statyczny podgląd z przykładowymi danymi. Owijać w <ReportPreviewFrame>. */
     Preview: ComponentType
     /** Ten sam raport na danych z API. Brak = raport jest na razie tylko makietą. */
-    Report?: ComponentType<{ projectIds: string[] }>
-    /** Raport można wygenerować dla kilku projektów naraz. Brak = wybiera się jeden. */
-    multipleProjects?: boolean
+    Report?: ComponentType<{ userIds: string[] }>
+    /** Raport obejmuje wszystkie projekty, a wybiera się osoby. Brak = wybiera się jeden projekt. */
+    selectsPeople?: boolean
 }
 
 export const REPORT_TYPES: ReportTypeDefinition[] = [
@@ -55,10 +55,10 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         name: 'Obciążenie zespołu',
         question: 'Kto ile ma pracy?',
         description:
-            'Obciążenie każdej osoby z wybranych projektów, w podziale na projekty. Godziny z estymat zadań w trwających sprintach względem 40 h. Przeciążeni i osoby z wolnymi mocami wyróżnieni.',
+            'Obciążenie wybranych osób ze wszystkich projektów, w podziale na projekty. Godziny z estymat zadań w trwających sprintach względem 40 h. Przeciążeni i osoby z wolnymi mocami wyróżnieni.',
         Preview: TeamWorkloadPreview,
         Report: TeamWorkloadReport,
-        multipleProjects: true,
+        selectsPeople: true,
     },
     {
         id: 'Deadlines',

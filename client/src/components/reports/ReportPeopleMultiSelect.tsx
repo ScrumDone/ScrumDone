@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
-import type { ProjectListItem } from '../../types/project'
+import type { UserSummary } from '../../types/user'
 
-interface ReportProjectMultiSelectProps {
+interface ReportPeopleMultiSelectProps {
     id: string
-    projects: ProjectListItem[]
+    people: UserSummary[]
     selectedIds: string[]
-    onChange: (projectIds: string[]) => void
+    onChange: (userIds: string[]) => void
     isLoading: boolean
     isError: boolean
     className: string
@@ -15,10 +15,10 @@ interface ReportProjectMultiSelectProps {
 const ACTION_CLASS =
     'cursor-pointer text-[13px] text-sky-700 hover:underline disabled:cursor-default disabled:text-slate-400 disabled:no-underline'
 
-/** Rozwijana lista projektów, na której można zaznaczyć kilka pozycji. */
-const ReportProjectMultiSelect: React.FC<ReportProjectMultiSelectProps> = ({
+/** Rozwijana lista osób, na której można zaznaczyć kilka pozycji. */
+const ReportPeopleMultiSelect: React.FC<ReportPeopleMultiSelectProps> = ({
     id,
-    projects,
+    people,
     selectedIds,
     onChange,
     isLoading,
@@ -47,20 +47,20 @@ const ReportProjectMultiSelect: React.FC<ReportProjectMultiSelectProps> = ({
     }, [isOpen])
 
     const getLabel = () => {
-        if (isLoading) return 'Ładowanie projektów...'
-        if (isError) return 'Nie udało się wczytać projektów'
-        if (projects.length === 0) return 'Brak projektów'
-        if (selectedIds.length === 0) return 'Nie wybrano projektu'
-        if (selectedIds.length === projects.length) return `Wszystkie projekty (${projects.length})`
-        if (selectedIds.length === 1) return projects.find((project) => project.id === selectedIds[0])?.name
-        return `Wybrano ${selectedIds.length} z ${projects.length}`
+        if (isLoading) return 'Ładowanie osób...'
+        if (isError) return 'Nie udało się wczytać osób'
+        if (people.length === 0) return 'Brak osób w projektach'
+        if (selectedIds.length === 0) return 'Nie wybrano nikogo'
+        if (selectedIds.length === people.length) return `Wszystkie osoby (${people.length})`
+        if (selectedIds.length === 1) return people.find((person) => person.id === selectedIds[0])?.name
+        return `Wybrano ${selectedIds.length} z ${people.length}`
     }
 
-    const toggle = (projectId: string) =>
+    const toggle = (userId: string) =>
         onChange(
-            selectedIds.includes(projectId)
-                ? selectedIds.filter((selectedId) => selectedId !== projectId)
-                : [...selectedIds, projectId],
+            selectedIds.includes(userId)
+                ? selectedIds.filter((selectedId) => selectedId !== userId)
+                : [...selectedIds, userId],
         )
 
     return (
@@ -70,7 +70,7 @@ const ReportProjectMultiSelect: React.FC<ReportProjectMultiSelectProps> = ({
                 type="button"
                 aria-expanded={isOpen}
                 aria-describedby={`${id}-value`}
-                disabled={projects.length === 0}
+                disabled={people.length === 0}
                 onClick={() => setIsOpen((open) => !open)}
                 className={`${className} flex items-center justify-between gap-2 text-left`}
             >
@@ -86,8 +86,8 @@ const ReportProjectMultiSelect: React.FC<ReportProjectMultiSelectProps> = ({
                     <div className="flex justify-between gap-3 border-b border-slate-100 px-3 py-2">
                         <button
                             type="button"
-                            disabled={selectedIds.length === projects.length}
-                            onClick={() => onChange(projects.map((project) => project.id))}
+                            disabled={selectedIds.length === people.length}
+                            onClick={() => onChange(people.map((person) => person.id))}
                             className={ACTION_CLASS}
                         >
                             Zaznacz wszystkie
@@ -102,16 +102,16 @@ const ReportProjectMultiSelect: React.FC<ReportProjectMultiSelectProps> = ({
                         </button>
                     </div>
                     <ul className="max-h-60 overflow-y-auto py-1">
-                        {projects.map((project) => (
-                            <li key={project.id}>
+                        {people.map((person) => (
+                            <li key={person.id}>
                                 <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm leading-5 text-slate-800 hover:bg-slate-50">
                                     <input
                                         type="checkbox"
-                                        checked={selectedIds.includes(project.id)}
-                                        onChange={() => toggle(project.id)}
+                                        checked={selectedIds.includes(person.id)}
+                                        onChange={() => toggle(person.id)}
                                         className="h-4 w-4 shrink-0 cursor-pointer accent-scrumdone-blue-main"
                                     />
-                                    <span className="min-w-0 wrap-break-word">{project.name}</span>
+                                    <span className="min-w-0 wrap-break-word">{person.name}</span>
                                 </label>
                             </li>
                         ))}
@@ -122,4 +122,4 @@ const ReportProjectMultiSelect: React.FC<ReportProjectMultiSelectProps> = ({
     )
 }
 
-export default ReportProjectMultiSelect
+export default ReportPeopleMultiSelect

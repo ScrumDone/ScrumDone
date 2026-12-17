@@ -28,12 +28,16 @@ const TeamWorkloadView: React.FC<TeamWorkloadViewProps> = ({ report, subtitle, p
     const underloaded = people.filter((person) => person.userStatus === 'Underloaded')
     // Wspólna skala pasków. Pojemność wypada w 2/3 szerokości, chyba że ktoś ma tyle godzin, że by się nie zmieścił.
     const scaleHours = Math.max(report.capacityHours * 1.5, ...people.map((person) => person.openHours))
+    // Projekt bez godzin nie ma koloru na żadnym pasku, więc w legendzie tylko by mylił.
+    const visibleProjects = report.projects.filter(({ projectId }) =>
+        people.some((person) => person.byProject.some((project) => project.projectId === projectId && project.hours > 0)),
+    )
     const getColor = (projectId: string) => projectColors.get(projectId) ?? FALLBACK_PROJECT_COLOR
 
     return (
         <PreviewCard title="Obciążenie zespołu" subtitle={subtitle}>
             <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-slate-600">
-                {report.projects.map((project) => (
+                {visibleProjects.map((project) => (
                     <li key={project.projectId} className="flex items-center gap-1.5">
                         <span
                             aria-hidden="true"

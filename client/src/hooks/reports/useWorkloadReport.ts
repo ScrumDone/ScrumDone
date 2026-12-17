@@ -1,11 +1,11 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { getWorkloadReport } from '../../api/reports';
 import type { ReportWorkloadDto } from '../../types/report';
+import { useProjects } from '../projects/useProjects';
+import { REPORT_PROJECTS_QUERY } from './useReportProject';
 
-/** Raport obciążenia złożony z raportów kilku projektów. */
-export type TeamWorkload = Pick<ReportWorkloadDto, 'capacityHours' | 'projects' | 'usersWorkloads'> & {
-  projectNames: string[];
-};
+/** Raport obciążenia złożony z raportów wszystkich projektów. */
+export type TeamWorkload = Pick<ReportWorkloadDto, 'capacityHours' | 'projects' | 'usersWorkloads'>;
 
 /**
  * Łączy raporty projektów w jeden. Backend w każdym z nich podaje komplet godzin danej osoby, ze wszystkich projektów,
@@ -20,7 +20,6 @@ function mergeReports(reports: ReportWorkloadDto[]): TeamWorkload | undefined {
 
   return {
     capacityHours: first.capacityHours,
-    projectNames: reports.map((report) => report.projectName),
     projects: [...projects.values()],
     usersWorkloads: [...people.values()],
   };
@@ -39,13 +38,32 @@ function combineQueries(queries: UseQueryResult<ReportWorkloadDto>[]) {
   };
 }
 
-/** Obciążenie ludzi z podanych projektów. Endpoint przyjmuje jeden projekt, więc leci jedno zapytanie na projekt. */
-export function useWorkloadReport(projectIds: string[]) {
-  return useQueries({
-    queries: [...new Set(projectIds)].map((projectId) => ({
-      queryKey: ['reports', 'workload', projectId],
-      queryFn: () => getWorkloadReport(projectId),
+/**
+ * Obciążenie wszystkich osób ze wszystkich projektów.
+ * Endpoint przyjmuje jeden projekt, więc leci jedno zapytanie na projekt z listy.
+ */
+export function useWorkloadReport({ enabled = true }: { enabled?: boolean } = {}) {
+  const projectsQuery = useProjects(REPORT_PROJECTS_QUERY, { enabled });
+  const projects = projectsQuery.data?.items ?? [];
+
+  const reportsQuery = useQueries({
+    queries: projects.map(({ id }) => ({
+      queryKey: ['reports', 'workload', id],
+      queryFn: () => getWorkloadReport(id),
+      enabled,
     })),
     combine: combineQueries,
   });
+
+  return {
+    data: reportsQuery.data,
+    /** Potrzebne do kolorów, których raport nie zawiera. */
+    projects,
+    isLoading: projectsQuery.isLoading || reportsQuery.isLoading,
+    isError: projectsQuery.isError || reportsQuery.isError,
+    refetch: () => {
+      if (projectsQuery.isError) void projectsQuery.refetch();
+      reportsQuery.refetch();
+    },
+  };
 }
