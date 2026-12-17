@@ -1,95 +1,140 @@
-import React, { useState } from 'react';
-import { 
-  ArrowDownTrayIcon, 
-  DocumentTextIcon, 
-  LockClosedIcon, 
-  PhotoIcon, 
-  GlobeAltIcon,
-  TableCellsIcon 
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowDownTrayIcon,
+  DocumentTextIcon,
+  PhotoIcon,
+  TableCellsIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline';
-import FilePreviewModal from './ProjectFilePreviewModal';
+import { downloadFile } from '../../api/files';
+import {
+  formatFileSize,
+  getFileExtension,
+  isImageExtension,
+} from '../../constants/files';
+import type { FileDto } from '../../types/file';
 
-export interface FileItem {
-  id: number;
-  name: string;
-  size: string;
-  author: string;
-  date: string;
-  type: string;
-  url?: string;
-  isPublic?: boolean;
+export type ProjectFileRowProps = {
+  file: FileDto;
+  authorLabel: string;
+  currentUserId: string | null;
+  isBusy?: boolean;
+  onOpen: (file: FileDto) => void;
+  onDownload: (file: FileDto) => void;
+  onDelete: (file: FileDto) => void;
+};
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
 }
 
-interface ProjectFileRowProps {
-  file: FileItem;
-  currentUser: string;
+function TypeIcon({ name }: { name: string }) {
+  const ext = getFileExtension(name);
+  if (isImageExtension(ext)) return <PhotoIcon className="h-7 w-7 text-slate-500" />;
+  if (['xls', 'xlsx', 'csv'].includes(ext)) {
+    return <TableCellsIcon className="h-7 w-7 text-slate-500" />;
+  }
+  return <DocumentTextIcon className="h-7 w-7 text-slate-500" />;
 }
 
-const ProjectFileRow: React.FC<ProjectFileRowProps> = ({ file, currentUser }) => {
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [isPublic, setIsPublic] = useState(file.isPublic ?? false);
+const ProjectFileRow: React.FC<ProjectFileRowProps> = ({
+  file,
+  authorLabel,
+  currentUserId,
+  isBusy = false,
+  onOpen,
+  onDownload,
+  onDelete,
+}) => {
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const isOwner = Boolean(currentUserId && file.authorId === currentUserId);
+  const isImage = isImageExtension(getFileExtension(file.name));
 
-  const isOwner = currentUser === file.author;
-  const hasAccess = isPublic || isOwner;
+  useEffect(() => {
+    if (!isImage) return;
 
-  if (!hasAccess) return null;
+    let cancelled = false;
+    let objectUrl: string | null = null;
 
-  const renderIcon = () => {
-    const t = file.type.toUpperCase();
-    if (t === 'PNG' || t === 'JPG' || t === 'JPEG') return <PhotoIcon className="h-7 w-7 text-slate-500" />;
-    if (t === 'EXCEL' || t === 'XLSX') return <TableCellsIcon className="h-7 w-7 text-slate-500" />;
-    return <DocumentTextIcon className="h-7 w-7 text-slate-500" />;
-  };
+    void (async () => {
+      try {
+        const { blob } = await downloadFile(file.id, file.name);
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setThumbUrl(objectUrl);
+      } catch {
+        // ikona jako fallback
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setThumbUrl(null);
+    };
+  }, [file.id, file.name, isImage]);
 
   return (
-    <>
-      <li className="flex flex-col gap-4 px-6 py-5 md:grid md:grid-cols-[5rem_2fr_1fr_1fr_16rem] md:items-center md:gap-30 hover:bg-slate-50/50 transition-colors">
-        <div className="flex items-center">
+    <li className="flex flex-col gap-4 px-6 py-5 transition-colors hover:bg-slate-50/50 md:grid md:grid-cols-[5rem_2fr_1fr_1fr_16rem] md:items-center md:gap-8">
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={() => onOpen(file)}
+          disabled={isBusy}
+          className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-[4px] border border-slate-300 bg-white transition hover:scale-105 hover:border-scrumdone-blue-main active:scale-95 disabled:opacity-60"
+        >
+          {isImage && thumbUrl ? (
+            <img src={thumbUrl} alt={file.name} className="h-full w-full object-cover" />
+          ) : (
+            <TypeIcon name={file.name} />
+          )}
+        </button>
+      </div>
+
+      <div className="flex min-w-0 flex-col justify-center">
+        <button
+          type="button"
+          onClick={() => onOpen(file)}
+          disabled={isBusy}
+          className="truncate pr-4 text-left font-segoe-ui text-sm font-medium text-black hover:text-scrumdone-blue-main disabled:opacity-60"
+        >
+          {file.name}
+        </button>
+        <p className="mt-1 text-xs text-slate-500">{formatFileSize(file.sizeBytes)}</p>
+      </div>
+
+      <div className="text-sm text-black">{authorLabel}</div>
+      <div className="text-sm text-slate-700">{formatDate(file.createdAt)}</div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onDownload(file)}
+          disabled={isBusy}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-black hover:bg-slate-50 disabled:opacity-60"
+        >
+          <ArrowDownTrayIcon className="h-4 w-4" />
+          Pobierz
+        </button>
+        {isOwner ? (
           <button
-            onClick={() => hasAccess && setIsPreviewOpen(true)}
-            className="flex h-16 w-16 items-center justify-center rounded-[4px] border border-slate-300 bg-white transition hover:border-scrumdone-blue-main hover:scale-105 active:scale-95"
+            type="button"
+            onClick={() => onDelete(file)}
+            disabled={isBusy}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-black hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
           >
-            {renderIcon()}
+            <TrashIcon className="h-4 w-4" />
+            Usuń
           </button>
-        </div>
-
-        <div className="flex flex-col justify-center min-w-0">
-          <button 
-            onClick={() => hasAccess && setIsPreviewOpen(true)}
-            className="text-left font-segoe-ui text-sm font-medium text-black hover:text-scrumdone-blue-main truncate pr-4"
-          >
-            {file.name}
-          </button>
-          <p className="mt-1 text-xs text-slate-500">{file.size}</p>
-        </div>
-
-        <div className="text-sm text-black">{file.author}</div>
-        <div className="text-sm text-slate-700">{file.date}</div>
-
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={() => isOwner && setIsPublic(!isPublic)}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-black hover:bg-slate-50"
-          >
-            {isPublic ? <GlobeAltIcon className="h-4 w-4" /> : <LockClosedIcon className="h-4 w-4" />}
-            Dostęp
-          </button>
-          <button 
-            onClick={() => hasAccess && alert("Pobieranie...")}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-black hover:bg-slate-50"
-          >
-            <ArrowDownTrayIcon className="h-4 w-4" />
-            Pobierz
-          </button>
-        </div>
-      </li>
-
-      <FilePreviewModal 
-        isOpen={isPreviewOpen} 
-        file={{ ...file, isPublic }} 
-        onClose={() => setIsPreviewOpen(false)} 
-      />
-    </>
+        ) : null}
+      </div>
+    </li>
   );
 };
 
