@@ -32,6 +32,7 @@
   
   <ItemGroup>
     <InternalsVisibleTo Include="ScrumDone.Api.Tests" />
+    <None Update="Utils\logo_small.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- <PropertyGroup> For Mapper debugging

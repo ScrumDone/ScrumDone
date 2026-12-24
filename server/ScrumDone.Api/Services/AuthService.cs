@@ -92,15 +92,11 @@ namespace ScrumDone.Api.Services
             var baseUrl = _configuration["Frontend:BaseUrl"]!.TrimEnd('/');
             var invitationLink = $"{baseUrl}/auth/invite?id={invitation.Id}&token={token}";
 
-            Console.WriteLine($"This invitation is: {invitationLink}");
+            //Console.WriteLine($"This invitation is: {invitationLink}");
 
-            await _emailService.SendAsync(
-                email,
-                "You're invited to ScrumDone",
-                html: $"<p>You've been invited to ScrumDone.</p>" +
-                    $"<p><a href=\"{invitationLink}\">Accept invitation</a></p>",
-                text: $"You've been invited to ScrumDone. Accept the invitation here: {invitationLink}");
-
+            var mail = EmailService.Invitation(invitationLink, invitation.ExpiresAt);
+            await _emailService.SendAsync(email, mail.Subject, mail.Html, mail.Text);
+            
             return;
         }
 
@@ -175,16 +171,11 @@ namespace ScrumDone.Api.Services
             var baseUrl = _configuration["Frontend:BaseUrl"]!.TrimEnd('/');
             var resetLink = $"{baseUrl}/auth/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}";
 
-            Console.WriteLine(resetLink);
+            //Console.WriteLine(resetLink);
 
-            await _emailService.SendAsync(
-                user.Email!,
-                "Reset your ScrumDone password",
-                html: $"<p>Click the link below to reset your password.</p>" +
-                    $"<p><a href=\"{resetLink}\">Reset password</a></p>" +
-                    $"<p>If you didn't request this, ignore this email.</p>",
-                text: $"Reset your password here: {resetLink}\n\nIf you didn't request this, ignore this email.");
-
+            var mail = EmailService.PasswordReset(resetLink);
+            await _emailService.SendAsync(user.Email!, mail.Subject, mail.Html, mail.Text);
+            
             return;
         }
 

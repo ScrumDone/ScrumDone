@@ -30,7 +30,7 @@ namespace ScrumDone.Api.Controllers
             await validator.ValidateAndThrowAsync(dto);
             await _authService.InviteUser(dto);
             // Adding return until email is implemented
-            return Ok("Link temporarily printed to console. Will be moved to mail");
+            return Ok();
         }
 
         // register actually
@@ -56,7 +56,7 @@ namespace ScrumDone.Api.Controllers
             await validator.ValidateAndThrowAsync(dto);
             await _authService.ForgotPassword(dto);
 
-            return Ok("Link temporarily printed to console. Will be moved to mail");
+            return Ok();
         }
 
         [HttpPost("reset-password")]
