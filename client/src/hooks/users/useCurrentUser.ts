@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
 import { getCurrentUser } from '../../api/users';
-import { useAuthUserName } from '../../lib/authSession';
+import { clearAuthSession, useAuthUserName } from '../../lib/authSession';
 
 export const CURRENT_USER_QUERY_KEY = ['users', 'current'] as const;
 
@@ -9,10 +10,19 @@ export function getInitialsFromName(name: string): string {
     return parts.map((part) => part.charAt(0)).join('').toUpperCase().slice(0, 2) || '??';
 }
 
+export function isAuthSessionError(error: unknown): boolean {
+    return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+export function invalidateLocalAuthSession(queryClient: QueryClient) {
+    clearAuthSession();
+    queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+}
+
 export function useCurrentUser() {
     const userName = useAuthUserName();
 
-    const { data, isLoading, isError, error } = useQuery({
+    const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
         queryKey: CURRENT_USER_QUERY_KEY,
         queryFn: getCurrentUser,
         enabled: !!userName,
@@ -26,7 +36,9 @@ export function useCurrentUser() {
         // Login z sesji, dopóki API nie odda imienia — nie pokazujemy mocka „Artur Nowak”.
         displayName: data?.name || userName,
         isLoading: !!userName && isLoading && !data,
+        isFetching: !!userName && isFetching,
         isError,
         error,
+        refetch,
     };
 }

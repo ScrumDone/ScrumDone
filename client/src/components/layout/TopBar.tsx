@@ -5,13 +5,13 @@ import { BellIcon, Cog6ToothIcon, UserPlusIcon } from '@heroicons/react/24/outli
 import Avatar from '../common/Avatar';
 import { STRINGS } from '../../constants/strings';
 import {
-  CURRENT_USER_QUERY_KEY,
   getInitialsFromName,
+  invalidateLocalAuthSession,
+  isAuthSessionError,
   useCurrentUser,
 } from '../../hooks/users/useCurrentUser';
 import { ApiError } from '../../api/client';
 import { logout } from '../../api/auth';
-import { clearAuthSession } from '../../lib/authSession';
 import { useMockProfileAvatar } from '../../lib/mockProfileAvatar';
 import logoutIcon from '../../assets/auth/logout.svg';
 
@@ -30,10 +30,9 @@ const TopBar: React.FC = () => {
 
   useEffect(() => {
     if (!isError) return;
-    if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) return;
+    if (!isAuthSessionError(error)) return;
 
-    clearAuthSession();
-    queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+    invalidateLocalAuthSession(queryClient);
     navigate('/login', { replace: true });
   }, [error, isError, navigate, queryClient]);
 
@@ -60,13 +59,11 @@ const TopBar: React.FC = () => {
 
     try {
       await logout();
-      clearAuthSession();
-      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+      invalidateLocalAuthSession(queryClient);
       navigate('/login');
     } catch (error) {
       // Sesja UI i tak czyścimy — cookie mogło paść, a TopBar nie powinien pokazywać starego loginu.
-      clearAuthSession();
-      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+      invalidateLocalAuthSession(queryClient);
       setLogoutError(error instanceof ApiError ? error.message : 'Nie udało się wylogować.');
       navigate('/login');
     } finally {
