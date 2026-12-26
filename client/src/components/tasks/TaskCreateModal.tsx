@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { XMarkIcon, MagnifyingGlassIcon, PaperClipIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+import React, { useRef, useState } from 'react';
+import { XMarkIcon, MagnifyingGlassIcon, PaperClipIcon, ChevronDownIcon, TrashIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
 import { type PersonFilter } from '../common/PeopleFilter';
 import { useStatuses, usePriorities, useCreateAssignment } from '../../hooks/assignments/useAssignments';
@@ -14,6 +14,15 @@ import {
   ASSIGNMENT_LABEL_LIMIT_MESSAGE,
 } from '../../utils/labelDisplay';
 import { parseTimeEstimate, sanitizeTimeEstimateInput, TIME_ESTIMATE_MAX } from '../../utils/timeEstimate';
+import { uploadFile } from '../../api/files';
+import { ApiError } from '../../api/client';
+import {
+  ALLOWED_FILE_EXTENSIONS,
+  formatFileSize,
+  MAX_FILE_SIZE_BYTES,
+  validateUploadFile,
+} from '../../constants/files';
+import { FILES_QUERY_KEY } from '../../hooks/files/useFiles';
 
 //NOTE: Priorytety i statusy są pobierane dynamicznie z API bez mocku!!!!
 
@@ -37,6 +46,13 @@ const emptyFormData = (defaultSprintId = '') => ({
   timeEstimate: '',
 });
 
+type PendingFile = {
+  localId: string;
+  file: File;
+};
+
+const FILE_ACCEPT = ALLOWED_FILE_EXTENSIONS.map((extension) => `.${extension}`).join(',');
+
 const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   isOpen,
   onClose,
@@ -48,7 +64,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 
   const { data: statuses } = useStatuses();
   const { data: priorities } = usePriorities();
-  const { mutate: createAssignment } = useCreateAssignment();
+  const { mutateAsync: createAssignment } = useCreateAssignment();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { data: sprintsData } = useSprints(projectId); 
   const sprints = sprintsData?.items || [];
   const {
@@ -60,6 +77,10 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   const [formData, setFormData] = useState(() => emptyFormData(defaultSprintId ?? ''));
   const [timeEstimateError, setTimeEstimateError] = useState<string | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const openKey = isOpen ? (defaultSprintId ?? '') : null;
   const [lastOpenKey, setLastOpenKey] = useState<string | null>(null);
 
@@ -69,12 +90,47 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       setFormData(emptyFormData(openKey));
       setTimeEstimateError(null);
       setLabelError(null);
+      setPendingFiles([]);
+      setFileError(null);
+      setIsDragging(false);
+      setIsSubmitting(false);
     }
   }
 
   if (!isOpen) return null;
 
-  const handleSubmit = () => {
+  const stageSelectedFiles = (fileList: FileList | File[]) => {
+    const selected = Array.from(fileList);
+    if (selected.length === 0) return;
+
+    const nextFiles: PendingFile[] = [];
+    const errors: string[] = [];
+
+    for (const file of selected) {
+      const message = validateUploadFile(file);
+      if (message) {
+        errors.push(`${file.name}: ${message}`);
+        continue;
+      }
+      nextFiles.push({
+        localId: crypto.randomUUID(),
+        file,
+      });
+    }
+
+    if (nextFiles.length > 0) {
+      setPendingFiles((prev) => [...prev, ...nextFiles]);
+    }
+    setFileError(errors.length > 0 ? errors.join(' ') : null);
+  };
+
+  const removePendingFile = (localId: string) => {
+    setPendingFiles((prev) => prev.filter((item) => item.localId !== localId));
+  };
+
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
+
     if (!formData.name.trim()) {
       alert('Nazwa zadania jest wymagana');
       return;
@@ -129,17 +185,44 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       payload.timeEstimate = timeEstimate;
     }
 
-    // 3. Wywołanie mutacji
-    createAssignment(payload, {
-      onSuccess: () => {
-        onClose();
-        queryClient.invalidateQueries({ queryKey: ['assignments'] });
-      },
-      onError: (error) => {
-        console.error('Błąd tworzenia zadania:', error);
-        alert('Wystąpił błąd podczas tworzenia zadania.');
+    const filesToUpload = [...pendingFiles];
+    setIsSubmitting(true);
+
+    try {
+      const created = await createAssignment(payload);
+      await queryClient.invalidateQueries({ queryKey: ['assignments'] });
+
+      const failedNames: string[] = [];
+      for (const item of filesToUpload) {
+        try {
+          await uploadFile({ file: item.file, assignmentId: created.id });
+        } catch (error) {
+          console.error('Błąd dodawania załącznika:', error);
+          failedNames.push(item.file.name);
+        }
       }
-    });
+
+      if (filesToUpload.length > 0) {
+        await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
+      }
+
+      onClose();
+
+      if (failedNames.length > 0) {
+        alert(
+          `Zadanie zostało utworzone, ale nie udało się dodać plików: ${failedNames.join(', ')}. Możesz dodać je na stronie zadania.`,
+        );
+      }
+    } catch (error) {
+      console.error('Błąd tworzenia zadania:', error);
+      alert(
+        error instanceof ApiError
+          ? error.message || 'Wystąpił błąd podczas tworzenia zadania.'
+          : 'Wystąpił błąd podczas tworzenia zadania.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const toggleAssignee = (memberId: string) => {
@@ -186,7 +269,11 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
             <h2 className="text-[20px] font-semibold text-slate-900">Nowe zadanie</h2>
             <p className="text-[14px] text-slate-500">Utwórz nowe zadanie w projekcie</p>
           </div>
-          <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+          <button
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+          >
             <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
@@ -360,11 +447,92 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
           {/* Załączniki */}
           <div>
             <label className="mb-2 block text-[14px] font-medium text-slate-900">Załączniki (opcjonalnie)</label>
-            <div className="flex flex-col items-center justify-center rounded-[8px] border-2 border-dashed border-slate-200 bg-white py-6">
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              multiple
+              accept={FILE_ACCEPT}
+              disabled={isSubmitting}
+              onChange={(event) => {
+                if (event.target.files?.length) stageSelectedFiles(event.target.files);
+                event.target.value = '';
+              }}
+            />
+            <div
+              onDragEnter={(event) => {
+                event.preventDefault();
+                if (!isSubmitting) setIsDragging(true);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (!isSubmitting) setIsDragging(true);
+              }}
+              onDragLeave={(event) => {
+                event.preventDefault();
+                if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+                setIsDragging(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setIsDragging(false);
+                if (isSubmitting) return;
+                if (event.dataTransfer.files?.length) {
+                  stageSelectedFiles(event.dataTransfer.files);
+                }
+              }}
+              onClick={() => {
+                if (!isSubmitting) fileInputRef.current?.click();
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (isSubmitting) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed py-6 transition-colors ${
+                isDragging
+                  ? 'border-scrumdone-blue-main bg-scrumdone-blue-200/40'
+                  : 'border-slate-200 bg-white hover:border-scrumdone-blue-main'
+              } ${isSubmitting ? 'cursor-not-allowed opacity-60' : ''}`}
+            >
               <PaperClipIcon className="mb-2 h-6 w-6 text-slate-400 rotate-45" />
               <p className="text-[13px] text-slate-600">Kliknij lub przeciągnij pliki tutaj</p>
-              <p className="text-[11px] text-slate-400 text-center px-4">Maksymalny rozmiar: 25 MB</p>
+              <p className="text-[11px] text-slate-400 text-center px-4">
+                Maksymalny rozmiar: {MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB
+              </p>
             </div>
+            {pendingFiles.length > 0 ? (
+              <ul className="mt-2 space-y-1">
+                {pendingFiles.map((item) => (
+                  <li
+                    key={item.localId}
+                    className="flex items-center justify-between gap-3 rounded-[8px] bg-[#F5F6F8] px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] text-slate-700">{item.file.name}</p>
+                      <p className="text-[11px] text-slate-400">{formatFileSize(item.file.size)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      title="Usuń plik"
+                      disabled={isSubmitting}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        removePendingFile(item.localId);
+                      }}
+                      className="rounded-md p-1 text-slate-400 hover:bg-white hover:text-red-600 disabled:opacity-50"
+                    >
+                      <TrashIcon className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {fileError ? <p className="mt-1 text-xs text-red-600">{fileError}</p> : null}
           </div>
 
           {/* Sprint z mockowymi danymi */}
@@ -404,12 +572,17 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-8 py-4 bg-white">
           <button 
             onClick={onClose}
-            className="rounded-[8px] border border-slate-200 px-5 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+            disabled={isSubmitting}
+            className="rounded-[8px] border border-slate-200 px-5 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Anuluj
           </button>
-          <button onClick={handleSubmit} className="rounded-[8px] bg-scrumdone-blue-main px-5 py-2 text-[14px] font-medium text-white hover:bg-[#00A0DD]">
-            Utwórz zadanie
+          <button
+            onClick={() => void handleSubmit()}
+            disabled={isSubmitting}
+            className="rounded-[8px] bg-scrumdone-blue-main px-5 py-2 text-[14px] font-medium text-white hover:bg-[#00A0DD] disabled:opacity-50"
+          >
+            {isSubmitting ? 'Tworzenie…' : 'Utwórz zadanie'}
           </button>
         </div>
       </div>
