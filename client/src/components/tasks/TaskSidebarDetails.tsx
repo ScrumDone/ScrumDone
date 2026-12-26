@@ -16,28 +16,18 @@ import { useSprints } from '../../hooks/sprints/useSprints';
 import { useUpdateAssignment } from '../../hooks/assignments/useUpdateAssignment';
 import { useUpdateAssignees } from '../../hooks/assignments/useUpdateAssignees';
 import { formatSprintDisplayName } from '../../utils/sprintDisplay';
+import { formatTimeEstimate, parseTimeEstimate, sanitizeTimeEstimateInput, TIME_ESTIMATE_MAX } from '../../utils/timeEstimate';
 
 interface TaskSidebarDetailsProps {
   assignmentId: string;
   assignment: Assignment;
 }
 
-const TIME_ESTIMATE_MAX = 100;
-
 const toDateInputValue = (date: string | null) =>
   date ? new Date(date).toISOString().slice(0, 10) : '';
 
 const formatDate = (date: string | null) =>
   date ? new Date(date).toLocaleDateString('pl-PL') : 'Brak';
-
-const formatTimeEstimate = (value: number | null) => (value == null ? '' : `${value}h`);
-
-const parseTimeEstimate = (raw: string): number | null | 'invalid' => {
-  const normalized = raw.trim().replace(/h$/i, '').trim().replace(',', '.');
-  if (!normalized) return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) && value >= 0 ? value : 'invalid';
-};
 
 const sameAssigneeIds = (left: readonly { id: string }[], right: readonly { id: string }[]) => {
   if (left.length !== right.length) return false;
@@ -373,7 +363,7 @@ export const TaskSidebarDetails: React.FC<TaskSidebarDetailsProps> = ({ assignme
                     value={timeEstimateDraft}
                     disabled={isPersisting}
                     onChange={(event) => {
-                      setTimeEstimateDraft(event.target.value);
+                      setTimeEstimateDraft(sanitizeTimeEstimateInput(event.target.value));
                       setTimeEstimateError(null);
                     }}
                     onKeyDown={handleKeyDown}

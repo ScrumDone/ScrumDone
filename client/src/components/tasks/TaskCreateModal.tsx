@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { XMarkIcon, MagnifyingGlassIcon, PaperClipIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
 import { type PersonFilter } from '../common/PeopleFilter';
@@ -6,7 +6,14 @@ import { useStatuses, usePriorities, useCreateAssignment } from '../../hooks/ass
 import { useQueryClient } from '@tanstack/react-query';
 import type { CreateAssignmentDto } from '../../types/assignment';
 import { useSprints } from '../../hooks/sprints/useSprints';
-import { formatSprintDisplayName } from '../../utils/sprintDisplay'; 
+import { useProjectLabels } from '../../hooks/projects/useProjectLabels';
+import { formatSprintDisplayName } from '../../utils/sprintDisplay';
+import { LabelChip } from './LabelChip';
+import {
+  ASSIGNMENT_LABEL_LIMIT,
+  ASSIGNMENT_LABEL_LIMIT_MESSAGE,
+} from '../../utils/labelDisplay';
+import { parseTimeEstimate, sanitizeTimeEstimateInput, TIME_ESTIMATE_MAX } from '../../utils/timeEstimate';
 
 //NOTE: Priorytety i statusy są pobierane dynamicznie z API bez mocku!!!!
 
@@ -26,6 +33,8 @@ const emptyFormData = (defaultSprintId = '') => ({
   dueDate: '',
   assigneeIds: [] as string[],
   sprintId: defaultSprintId,
+  labelIds: [] as string[],
+  timeEstimate: '',
 });
 
 const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
@@ -42,20 +51,48 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   const { mutate: createAssignment } = useCreateAssignment();
   const { data: sprintsData } = useSprints(projectId); 
   const sprints = sprintsData?.items || [];
+  const {
+    data: projectLabels = [],
+    isLoading: isLabelsLoading,
+    isError: isLabelsError,
+  } = useProjectLabels(projectId);
 
   const [formData, setFormData] = useState(() => emptyFormData(defaultSprintId ?? ''));
+  const [timeEstimateError, setTimeEstimateError] = useState<string | null>(null);
+  const [labelError, setLabelError] = useState<string | null>(null);
+  const openKey = isOpen ? (defaultSprintId ?? '') : null;
+  const [lastOpenKey, setLastOpenKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setFormData(emptyFormData(defaultSprintId ?? ''));
+  if (openKey !== lastOpenKey) {
+    setLastOpenKey(openKey);
+    if (openKey !== null) {
+      setFormData(emptyFormData(openKey));
+      setTimeEstimateError(null);
+      setLabelError(null);
     }
-  }, [isOpen, defaultSprintId]);
+  }
 
   if (!isOpen) return null;
 
   const handleSubmit = () => {
     if (!formData.name.trim()) {
       alert('Nazwa zadania jest wymagana');
+      return;
+    }
+
+    const timeEstimate = parseTimeEstimate(formData.timeEstimate);
+    if (timeEstimate === 'invalid') {
+      setTimeEstimateError('Podaj liczbę godzin, np. 4 lub 4h.');
+      return;
+    }
+    if (timeEstimate != null && timeEstimate > TIME_ESTIMATE_MAX) {
+      setTimeEstimateError(`Maksymalnie ${TIME_ESTIMATE_MAX}h.`);
+      return;
+    }
+    setTimeEstimateError(null);
+
+    if (formData.labelIds.length > ASSIGNMENT_LABEL_LIMIT) {
+      setLabelError(ASSIGNMENT_LABEL_LIMIT_MESSAGE);
       return;
     }
 
@@ -84,6 +121,14 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       payload.sprintId = formData.sprintId;
     }
 
+    if (formData.labelIds.length > 0) {
+      payload.labelIds = formData.labelIds;
+    }
+
+    if (timeEstimate != null) {
+      payload.timeEstimate = timeEstimate;
+    }
+
     // 3. Wywołanie mutacji
     createAssignment(payload, {
       onSuccess: () => {
@@ -97,13 +142,6 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     });
   };
 
-  // Mockowe dane dla sprintów - w rzeczywistości powinny być pobierane z API, podobnie jak statusy i priorytety NOTE: NIE MA
-  //  const mockSprints = [
-  //    { id: 's1', name: 'Sprint 1 - Core Features' },
-  //    { id: 's2', name: 'Sprint 2 - Testing & QA' },
-  //    { id: 's3', name: 'Sprint 3 - Deployment' },
-  //  ];
-
   const toggleAssignee = (memberId: string) => {
   setFormData(prev => {
     const isAlreadyAssigned = prev.assigneeIds.includes(memberId);
@@ -115,6 +153,26 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     };
   });
 };
+
+  const toggleLabel = (labelId: string) => {
+    setFormData((prev) => {
+      const isSelected = prev.labelIds.includes(labelId);
+      if (!isSelected && prev.labelIds.length >= ASSIGNMENT_LABEL_LIMIT) {
+        setLabelError(ASSIGNMENT_LABEL_LIMIT_MESSAGE);
+        return prev;
+      }
+
+      setLabelError(null);
+      return {
+        ...prev,
+        labelIds: isSelected
+          ? prev.labelIds.filter((id) => id !== labelId)
+          : [...prev.labelIds, labelId],
+      };
+    });
+  };
+
+  const selectedLabels = projectLabels.filter((label) => formData.labelIds.includes(label.id));
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4 font-segoe-ui">
@@ -222,6 +280,52 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
             </div>
           </div>
 
+          {/* Etykiety projektu */}
+          <div>
+            <label className="mb-2 block text-[14px] font-medium text-slate-900">Etykiety (opcjonalnie)</label>
+            {selectedLabels.length > 0 ? (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {selectedLabels.map((label) => (
+                  <LabelChip
+                    key={label.id}
+                    name={label.name}
+                    hexColor={label.hexColor}
+                    onRemove={() => toggleLabel(label.id)}
+                  />
+                ))}
+              </div>
+            ) : null}
+            <div className="rounded-[8px] border border-slate-200 p-1">
+              <div className="max-h-36 overflow-y-auto px-2 space-y-1">
+                {isLabelsLoading ? (
+                  <p className="px-1 py-2 text-[13px] text-slate-400">Ładowanie etykiet...</p>
+                ) : isLabelsError ? (
+                  <p className="px-1 py-2 text-[13px] text-red-600">Nie udało się pobrać etykiet projektu.</p>
+                ) : projectLabels.length === 0 ? (
+                  <p className="px-1 py-2 text-[13px] text-slate-400">Brak etykiet w projekcie. Możesz je dodać na stronie zadania.</p>
+                ) : (
+                  projectLabels.map((label) => (
+                    <label key={label.id} className="flex cursor-pointer items-center gap-3 rounded-md py-1.5 hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-slate-300 text-scrumdone-blue-main focus:ring-scrumdone-blue-main"
+                        checked={formData.labelIds.includes(label.id)}
+                        onChange={() => toggleLabel(label.id)}
+                      />
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: label.hexColor }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-[14px] text-slate-700">{label.name}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+            {labelError ? <p className="mt-1 text-xs text-red-600">{labelError}</p> : null}
+          </div>
+
           {/* Deadline z walidacją i kalendarzem jak na obraz_2.png */}
           <div>
             <label className="mb-2 block text-[14px] font-medium text-slate-900">Deadline (opcjonalnie)</label>
@@ -234,6 +338,23 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
               />
               {/* Notka: input[type="date"] sam wstawia ikonkę kalendarza z prawej strony i obsługuje dd.mm.rrrr */}
             </div>
+          </div>
+
+          {/* Estymata */}
+          <div>
+            <label className="mb-2 block text-[14px] font-medium text-slate-900">Czas estimacji (opcjonalnie)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="np. 4h"
+              value={formData.timeEstimate}
+              onChange={(e) => {
+                setFormData({ ...formData, timeEstimate: sanitizeTimeEstimateInput(e.target.value) });
+                setTimeEstimateError(null);
+              }}
+              className="w-full rounded-[8px] border-none bg-[#F5F6F8] px-4 py-2.5 text-[14px] placeholder:text-slate-400 focus:ring-2 focus:ring-scrumdone-blue-main outline-none"
+            />
+            {timeEstimateError ? <p className="mt-1 text-xs text-red-600">{timeEstimateError}</p> : null}
           </div>
 
           {/* Załączniki */}
