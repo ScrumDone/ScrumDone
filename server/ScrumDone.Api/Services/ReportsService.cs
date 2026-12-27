@@ -252,7 +252,7 @@ namespace ScrumDone.Api.Services
             };
         }
 
-        public async Task<CompletedReportDto> CompletedReport(CompletedReportQuery query)
+        public async Task<CompletedReportDto> CreateCompletedReport(CompletedReportQuery query)
         {
             var assignments = _context.Assignments
                 .Where(a => a.Status.Name == DoneStatus)
@@ -302,7 +302,7 @@ namespace ScrumDone.Api.Services
                     ProjectId = g.Key.ProjectId,
                     Name = g.Key.ProjectName,
                     CompletedCount = g.Count(),
-                    EstimateHours = g.Sum(x => x.EstimateHours ?? 0),
+                    EstimateHours = g.Sum(x => x.TimeEstimate ?? 0),
                     Assignments = g.Select(x => x).ToList()
                 })
                 .ToList();
@@ -332,7 +332,7 @@ namespace ScrumDone.Api.Services
             };
         }
 
-        public async Task<SprintReportDto> GetSprintReportAsync(Guid sprintId)
+        public async Task<SprintBurnupReportDto> CreateSprintBurnupReportAsync(Guid sprintId)
         {
             var now = DateTimeOffset.UtcNow;
 
@@ -363,8 +363,7 @@ namespace ScrumDone.Api.Services
                     EstimateHours = a.TimeEstimate ?? 0,
                     a.DueDate,
                     a.CompletedAt,
-                    // Do obliczenia burnup / scopeChanges potrzebujemy daty dodania zadania do sprintu
-                    AddedAt = a.CreatedAt // zmień na np. a.AddedToSprintAt, jeśli masz takie pole
+                    AddedAt = a.AddedToSprintAt
                 })
                 .ToListAsync();
 
@@ -424,7 +423,7 @@ namespace ScrumDone.Api.Services
                 var dayNumber = i + 1;
 
                 var scopeHours = assignments
-                    .Where(a => a.AddedAt.Date <= currentDay)
+                    .Where(a => a.AddedAt.Value.Date <= currentDay)
                     .Sum(a => a.EstimateHours);
 
                 var doneHoursUpToDay = doneAssignments
@@ -451,7 +450,7 @@ namespace ScrumDone.Api.Services
                 previousScopeHours = scopeHours;
             }
 
-            return new SprintReportDto
+            return new SprintBurnupReportDto
             {
                 Sprint = new SprintInfoDto
                 {
@@ -486,7 +485,7 @@ namespace ScrumDone.Api.Services
             };
         }
 
-        public async Task<ProjectsAtRiskReportDto> GetProjectsAtRiskReportAsync(Guid? companyId, bool onlyActive = true)
+        public async Task<ProjectsAtRiskReportDto> CreateProjectsAtRiskReportAsync(Guid? companyId, bool onlyActive = true)
         {
             var today = DateTime.UtcNow.Date;
 

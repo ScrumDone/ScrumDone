@@ -212,6 +212,11 @@ namespace ScrumDone.Api.Services
                 }).ToList() ?? []
             };
 
+            if (assignment.Status.Name == "Done")
+            {
+                assignment.CompletedAt = DateTimeOffset.UtcNow;
+            }
+
             _context.Assignments.Add(assignment);
             await _context.SaveChangesAsync();
 
@@ -231,9 +236,37 @@ namespace ScrumDone.Api.Services
             if (dto.SetProperties.Contains(nameof(dto.Description))) assignment.Description = dto.Description;
             if (dto.SetProperties.Contains(nameof(dto.DueDate))) assignment.DueDate = dto.DueDate;
             if (dto.SetProperties.Contains(nameof(dto.TimeEstimate))) assignment.TimeEstimate = dto.TimeEstimate;
-            if (dto.SetProperties.Contains(nameof(dto.StatusId))) assignment.StatusId = dto.StatusId!.Value;
             if (dto.SetProperties.Contains(nameof(dto.PriorityId))) assignment.PriorityId = dto.PriorityId;
-            if (dto.SetProperties.Contains(nameof(dto.SprintId))) assignment.SprintId = dto.SprintId;
+            if (dto.SetProperties.Contains(nameof(dto.SprintId)))
+            {
+                assignment.SprintId = dto.SprintId;
+                
+                if(dto.SprintId != null)
+                {
+                    assignment.AddedToSprintAt = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    assignment.AddedToSprintAt = null;
+                }
+
+            } 
+
+            if (dto.SetProperties.Contains(nameof(dto.StatusId)))
+            {
+                assignment.StatusId = dto.StatusId!.Value;
+
+                var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == dto.StatusId.Value);
+                if (status == null)
+                {
+                    throw new NotFoundException(nameof(AssignmentStatus), dto.StatusId.Value);
+                }
+                
+                if (status.Name == "Done")
+                {
+                    assignment.CompletedAt = DateTimeOffset.UtcNow;
+                }
+            } 
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
 
             await _context.SaveChangesAsync();

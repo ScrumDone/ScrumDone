@@ -30,7 +30,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateWorkloadReport(projectId));
         }
 
-        [HttpGet("sprints/{projectId}")]
+        [HttpGet("sprints/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsReport(
@@ -43,7 +43,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateSprintReport(projectId, query.nPastSprints));
         }
 
-        [HttpGet("sprints-velocity/{projectId}")]
+        [HttpGet("sprints-velocity/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsVelocityReport(
@@ -54,6 +54,35 @@ namespace ScrumDone.Api.Controllers
             await validator.ValidateAndThrowAsync(query);
 
             return Ok(await _reportsService.CreateVelocityReport(projectId, query.nPastSprints));
+        }
+
+        [HttpGet("completed-report")]
+        [ProducesResponseType(typeof(CompletedReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetCompletedReport(
+            [FromQuery] CompletedReportQuery query,
+            [FromServices] IValidator<CompletedReportQuery> validator)
+        {
+            await validator.ValidateAndThrowAsync(query);
+
+            return Ok(await _reportsService.CreateCompletedReport(query));
+        }
+
+        [HttpGet("burnup-report")]
+        [ProducesResponseType(typeof(SprintBurnupReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetBurnupReport([FromRoute] Guid sprintId)
+        {
+            return Ok(await _reportsService.CreateSprintBurnupReportAsync(sprintId));
+        }
+
+        [HttpGet("risks-report/{companyId:guid}")]
+        [ProducesResponseType(typeof(ProjectsAtRiskReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSprintsVelocityReport(
+            [FromRoute] Guid? companyId)
+        {
+            return Ok(await _reportsService.CreateProjectsAtRiskReportAsync(companyId));
         }
     }
 }

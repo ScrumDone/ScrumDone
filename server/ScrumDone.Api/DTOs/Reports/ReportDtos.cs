@@ -39,7 +39,7 @@ namespace ScrumDone.Api.DTOs.Reports
     #endregion
 
     #region Sprint burnup
-    public class SprintReportDto
+    public class SprintBurnupReportDto
     {
         public SprintInfoDto Sprint { get; set; } = new();
         public ProjectInfoDto Project { get; set; } = new();
