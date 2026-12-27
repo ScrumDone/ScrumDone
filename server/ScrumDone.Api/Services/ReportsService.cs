@@ -358,12 +358,12 @@ namespace ScrumDone.Api.Services
                     StatusId = a.Status.Id,
                     StatusName = a.Status.Name,
                     StatusHexColor = a.Status.HexColor,
-                    PriorityName = a.Priority.Name,
-                    PriorityHexColor = a.Priority.HexColor,
+                    PriorityName = a.Priority.Name ?? null,
+                    PriorityHexColor = a.Priority.HexColor ?? null,
                     EstimateHours = a.TimeEstimate ?? 0,
                     a.DueDate,
                     a.CompletedAt,
-                    AddedAt = a.AddedToSprintAt
+                    AddedAt = a.AddedToSprintAt ?? a.CreatedAt
                 })
                 .ToListAsync();
 
@@ -423,7 +423,7 @@ namespace ScrumDone.Api.Services
                 var dayNumber = i + 1;
 
                 var scopeHours = assignments
-                    .Where(a => a.AddedAt.Value.Date <= currentDay)
+                    .Where(a => a.AddedAt.Date <= currentDay)
                     .Sum(a => a.EstimateHours);
 
                 var doneHoursUpToDay = doneAssignments
@@ -521,6 +521,30 @@ namespace ScrumDone.Api.Services
 
             foreach (var p in rawProjects)
             {
+                if (!p.StartDate.HasValue || !p.PlannedEndDate.HasValue)
+                {
+                    var remaining = Math.Max(0, p.TotalHours - p.DoneHours);
+                    var donePct = p.TotalHours > 0
+                        ? (int)Math.Round((double)p.DoneHours / (double)p.TotalHours * 100)
+                        : 0;
+
+                    projectItems.Add(new ProjectAtRiskItemDto
+                    {
+                        ProjectId = p.Id,
+                        Name = p.Name,
+                        HexColor = p.HexColor,
+                        StartDate = p.StartDate.HasValue ? DateOnly.FromDateTime(p.StartDate.Value.UtcDateTime.Date) : default,
+                        PlannedEndDate = p.PlannedEndDate.HasValue ? DateOnly.FromDateTime(p.PlannedEndDate.Value.UtcDateTime.Date) : default,
+                        WorkDonePct = donePct,
+                        DoneHours = p.DoneHours,
+                        TotalHours = p.TotalHours,
+                        RemainingHours = remaining,
+                        Status = "No Schedule",
+                        UnestimatedCount = p.UnestimatedCount
+                    });
+                    continue;
+                }
+
                 var startDate = p.StartDate.Value.UtcDateTime.Date;
                 var plannedEndDate = p.PlannedEndDate.Value.UtcDateTime.Date;
                 var totalDurationDays = Math.Max(1, (plannedEndDate - startDate).TotalDays);

@@ -31,7 +31,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         [HttpGet("sprints/{projectId:guid}")]
-        [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportSprintsDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsReport(
             [FromRoute] Guid projectId, 
@@ -44,7 +44,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         [HttpGet("sprints-velocity/{projectId:guid}")]
-        [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportVelocityDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsVelocityReport(
             [FromRoute] Guid projectId, 
@@ -68,7 +68,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateCompletedReport(query));
         }
 
-        [HttpGet("burnup-report")]
+        [HttpGet("burnup-report/{sprintId:guid}")]
         [ProducesResponseType(typeof(SprintBurnupReportDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetBurnupReport([FromRoute] Guid sprintId)
@@ -76,10 +76,10 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateSprintBurnupReportAsync(sprintId));
         }
 
-        [HttpGet("risks-report/{companyId:guid}")]
+        [HttpGet("risks-report")]
         [ProducesResponseType(typeof(ProjectsAtRiskReportDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetSprintsVelocityReport(
+        public async Task<IActionResult> GetProjectsAtRiskReport(
             [FromRoute] Guid? companyId)
         {
             return Ok(await _reportsService.CreateProjectsAtRiskReportAsync(companyId));

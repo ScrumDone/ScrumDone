@@ -181,13 +181,22 @@ namespace ScrumDone.Api.Services
 
         public async Task<AssignmentDetailDto> CreateAssignmentAsync(AssignmentCreateDto dto)
         {
-            var defaultStatusId = await _context.AssignmentStatuses
-                .Where(s => s.Order == 0)
-                .Select(s => s.Id)
-                .FirstOrDefaultAsync();
+            AssignmentStatus status;
 
-            if (defaultStatusId == Guid.Empty)
-                throw new InvalidOperationException("Default assignment status is not configured.");
+            if (dto.StatusId.HasValue)
+            {
+                status = await _context.AssignmentStatuses
+                    .FirstOrDefaultAsync(s => s.Id == dto.StatusId.Value)
+                    ?? throw new NotFoundException(nameof(AssignmentStatus), dto.StatusId.Value);
+            }
+            else
+            {
+                status = await _context.AssignmentStatuses
+                    .FirstOrDefaultAsync(s => s.Order == 0)
+                    ?? throw new InvalidOperationException("Default assignment status is not configured.");
+            }
+
+            var now = DateTimeOffset.UtcNow;
 
             var assignment = new Assignment
             {
@@ -198,8 +207,10 @@ namespace ScrumDone.Api.Services
                 TimeEstimate = dto.TimeEstimate,
                 ProjectId = dto.ProjectId,
                 SprintId = dto.SprintId,
-                StatusId = dto.StatusId ?? defaultStatusId,
+                StatusId = status.Id,
                 PriorityId = dto.PriorityId,
+                CompletedAt = status.Name == "Done" ? now : null,
+                AddedToSprintAt = dto.SprintId.HasValue ? now : null,
                 Assignees = dto.AssigneeIds?.Select(aId => new AssignmentUserMTMRelation
                 {
                     UserId = aId
@@ -212,11 +223,6 @@ namespace ScrumDone.Api.Services
                 }).ToList() ?? []
             };
 
-            if (assignment.Status.Name == "Done")
-            {
-                assignment.CompletedAt = DateTimeOffset.UtcNow;
-            }
-
             _context.Assignments.Add(assignment);
             await _context.SaveChangesAsync();
 
@@ -228,6 +234,8 @@ namespace ScrumDone.Api.Services
 
         public async Task<AssignmentDetailDto> UpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto)
         {
+            var now = DateTimeOffset.UtcNow;
+            
             var assignment = await _context.Assignments
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
@@ -243,7 +251,7 @@ namespace ScrumDone.Api.Services
                 
                 if(dto.SprintId != null)
                 {
-                    assignment.AddedToSprintAt = DateTimeOffset.UtcNow;
+                    assignment.AddedToSprintAt = now;
                 }
                 else
                 {
@@ -264,7 +272,11 @@ namespace ScrumDone.Api.Services
                 
                 if (status.Name == "Done")
                 {
-                    assignment.CompletedAt = DateTimeOffset.UtcNow;
+                    assignment.CompletedAt = now;
+                }
+                else
+                {
+                    assignment.CompletedAt = null;
                 }
             } 
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
