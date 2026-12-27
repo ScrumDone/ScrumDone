@@ -80,9 +80,10 @@ namespace ScrumDone.Api.Controllers
         [ProducesResponseType(typeof(ProjectsAtRiskReportDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProjectsAtRiskReport(
-            [FromRoute] Guid? companyId)
+            [FromQuery] Guid? companyId,
+            [FromQuery] bool onlyActive = true)
         {
-            return Ok(await _reportsService.CreateProjectsAtRiskReportAsync(companyId));
+            return Ok(await _reportsService.CreateProjectsAtRiskReportAsync(companyId, onlyActive));
         }
     }
 }

@@ -290,8 +290,18 @@ namespace ScrumDone.Api.Services
             }
 
             var rawAssignments = await assignments
+                .AsNoTracking()
+                .Include(a => a.Project)
+                .Include(a => a.Status)
+                .Include(a => a.Priority)
+                .Include(a => a.Sprint)
+                .Include(a => a.Assignees)
+                    .ThenInclude(au => au.User)
+                .Include(a => a.Labels)
+                .ThenInclude(al => al.AssignmentLabel)
                 .OrderBy(a => a.Project.Name)
                 .ThenByDescending(a => a.CompletedAt)
+                
                 .Select(a => a.ToListItemDto())
                 .ToListAsync();
 
@@ -358,8 +368,8 @@ namespace ScrumDone.Api.Services
                     StatusId = a.Status.Id,
                     StatusName = a.Status.Name,
                     StatusHexColor = a.Status.HexColor,
-                    PriorityName = a.Priority.Name ?? null,
-                    PriorityHexColor = a.Priority.HexColor ?? null,
+                    PriorityName = a.Priority != null ? a.Priority.Name : null,
+                    PriorityHexColor = a.Priority != null ? a.Priority.HexColor : null,
                     EstimateHours = a.TimeEstimate ?? 0,
                     a.DueDate,
                     a.CompletedAt,
