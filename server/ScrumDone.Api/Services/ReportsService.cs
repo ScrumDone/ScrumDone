@@ -289,8 +289,9 @@ namespace ScrumDone.Api.Services
                 assignments = assignments.Where(a => a.CompletedAt <= query.To.Value);
             }
 
-            var rawAssignments = await assignments
+            var assignmentEntities = await assignments
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(a => a.Project)
                 .Include(a => a.Status)
                 .Include(a => a.Priority)
@@ -298,12 +299,14 @@ namespace ScrumDone.Api.Services
                 .Include(a => a.Assignees)
                     .ThenInclude(au => au.User)
                 .Include(a => a.Labels)
-                .ThenInclude(al => al.AssignmentLabel)
+                    .ThenInclude(al => al.AssignmentLabel)
                 .OrderBy(a => a.Project.Name)
                 .ThenByDescending(a => a.CompletedAt)
-                
-                .Select(a => a.ToListItemDto())
                 .ToListAsync();
+
+            var rawAssignments = assignmentEntities
+                .Select(a => a.ToListItemDto())
+                .ToList();
 
             var projectGroups = rawAssignments
                 .GroupBy(x => new { x.ProjectId, x.ProjectName })
@@ -408,7 +411,13 @@ namespace ScrumDone.Api.Services
                     Id = a.Id,
                     Name = a.Name,
                     Status = new BadgeDto { Name = a.StatusName, HexColor = a.StatusHexColor },
-                    Priority = new BadgeDto { Name = a.PriorityName, HexColor = a.PriorityHexColor },
+                    Priority = a.PriorityName is null
+                        ? null
+                        : new BadgeDto
+                        {
+                            Name = a.PriorityName,
+                            HexColor = a.PriorityHexColor ?? string.Empty
+                        },
                     DueDate = a.DueDate,
                     IsOverdue = a.DueDate.HasValue && a.DueDate.Value < now
                 })

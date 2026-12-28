@@ -245,7 +245,7 @@ namespace ScrumDone.Api.Services
             if (dto.SetProperties.Contains(nameof(dto.DueDate))) assignment.DueDate = dto.DueDate;
             if (dto.SetProperties.Contains(nameof(dto.TimeEstimate))) assignment.TimeEstimate = dto.TimeEstimate;
             if (dto.SetProperties.Contains(nameof(dto.PriorityId))) assignment.PriorityId = dto.PriorityId;
-            if (dto.SetProperties.Contains(nameof(dto.SprintId)))
+            if (dto.SetProperties.Contains(nameof(dto.SprintId)) && assignment.SprintId != dto.SprintId)
             {
                 assignment.SprintId = dto.SprintId;
                 
@@ -260,7 +260,7 @@ namespace ScrumDone.Api.Services
 
             } 
 
-            if (dto.SetProperties.Contains(nameof(dto.StatusId)))
+            if (dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId)
             {
                 assignment.StatusId = dto.StatusId!.Value;
 

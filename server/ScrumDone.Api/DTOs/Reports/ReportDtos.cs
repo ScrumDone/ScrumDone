@@ -102,7 +102,7 @@ namespace ScrumDone.Api.DTOs.Reports
         public Guid Id { get; set; } // lub int
         public string Name { get; set; } = string.Empty;
         public BadgeDto Status { get; set; } = new();
-        public BadgeDto Priority { get; set; } = new();
+        public BadgeDto? Priority { get; set; } = new();
         public DateTimeOffset? DueDate { get; set; }
         public bool IsOverdue { get; set; }
     }

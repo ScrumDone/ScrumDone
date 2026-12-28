@@ -32,6 +32,7 @@ namespace ScrumDone.Api.Controllers
 
         [HttpGet("sprints/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportSprintsDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsReport(
             [FromRoute] Guid projectId, 
@@ -45,6 +46,7 @@ namespace ScrumDone.Api.Controllers
 
         [HttpGet("sprints-velocity/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportVelocityDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsVelocityReport(
             [FromRoute] Guid projectId, 
@@ -58,6 +60,7 @@ namespace ScrumDone.Api.Controllers
 
         [HttpGet("completed-report")]
         [ProducesResponseType(typeof(CompletedReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetCompletedReport(
             [FromQuery] CompletedReportQuery query,
