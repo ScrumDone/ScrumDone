@@ -29,7 +29,7 @@ namespace ScrumDone.Api.Services
 
         public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto)
         {
-            var q = _context.Assignment
+            var q = _context.Assignments
                 .AsNoTracking()
                 .AsQueryable();
 
@@ -148,7 +148,7 @@ namespace ScrumDone.Api.Services
 
         public async Task<AssignmentDetailDto> GetAssignmentByIdAsync(Guid id)
         {
-            var assignment = await _context.Assignment
+            var assignment = await _context.Assignments
                 .Where(t => t.Id == id)
                 .Select(t => new AssignmentDetailDto
                 (
@@ -212,7 +212,7 @@ namespace ScrumDone.Api.Services
                 }).ToList() ?? []
             };
 
-            _context.Assignment.Add(assignment);
+            _context.Assignments.Add(assignment);
             await _context.SaveChangesAsync();
 
             // I think extra roundtrip justified here bacause of many relationships created
@@ -223,7 +223,7 @@ namespace ScrumDone.Api.Services
 
         public async Task<AssignmentDetailDto> UpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto)
         {
-            var assignment = await _context.Assignment
+            var assignment = await _context.Assignments
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
 
@@ -242,11 +242,11 @@ namespace ScrumDone.Api.Services
         }
         public async Task DeleteAssignmentAsync(Guid id)
         {
-            var assignment = await _context.Assignment
+            var assignment = await _context.Assignments
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
 
-            _context.Assignment.Remove(assignment);
+            _context.Assignments.Remove(assignment);
             await _context.SaveChangesAsync();
 
             return;
@@ -254,7 +254,7 @@ namespace ScrumDone.Api.Services
 
         public async Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto)
         {
-            var assignment = await _context.Assignment
+            var assignment = await _context.Assignments
                 .Include(t => t.Assignees)
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
@@ -288,7 +288,7 @@ namespace ScrumDone.Api.Services
 
         public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto)
         {
-            var assignment = await _context.Assignment
+            var assignment = await _context.Assignments
                 .Include(t => t.Labels)
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
@@ -324,14 +324,15 @@ namespace ScrumDone.Api.Services
 
         // messages
 
-        public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query)
+        public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId)
         {
             var messagesFromDb = await _context.Messages
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(n => n.AssignmentId == id)
-                .OrderBy(n => n.CreatedAt)
-                .Include(n => n.Author)
+                .Where(m => m.AssignmentId == id)
+                .OrderBy(m => m.CreatedAt)
+                .Include(m => m.Author)
+                .Include(m => m.Reactions)
                 .ToListAsync();
 
             var childrenLookup = messagesFromDb
@@ -343,7 +344,7 @@ namespace ScrumDone.Api.Services
                 .Where(m => m.ParentMessageId == null)
                 .Reverse();
 
-            Flatten(rootMessages, childrenLookup, flatSorted);
+            Flatten(rootMessages, childrenLookup, flatSorted, userId);
 
             var total = flatSorted.Count;
             var messages = flatSorted
@@ -355,11 +356,11 @@ namespace ScrumDone.Api.Services
             return messagesPaginated;
         }
 
-        private void Flatten(IEnumerable<Message> messages, ILookup<Guid, Message> lookup, List<MessageDto> flatSorted)
+        private void Flatten(IEnumerable<Message> messages, ILookup<Guid, Message> lookup, List<MessageDto> flatSorted, Guid userId)
         {
             foreach (var message in messages)
             {
-                var dto = message.ToDto();
+                var dto = message.ToDto(userId);
                 if (message.IsDeleted) 
                 {
                     dto.Text = string.Empty;
@@ -370,14 +371,14 @@ namespace ScrumDone.Api.Services
                 var responses = lookup[message.Id];
                 if (responses.Any())
                 {
-                    Flatten(responses, lookup, flatSorted);
+                    Flatten(responses, lookup, flatSorted, userId);
                 }
             }
         }
 
         public async Task<MessageDto> CreateMessageForAssignmentAsync(Guid id, MessageCreateDto dto, Guid authorId)
         {
-            var assignmentExist = await _context.Assignment.AnyAsync(a => a.Id == id);
+            var assignmentExist = await _context.Assignments.AnyAsync(a => a.Id == id);
 
             if (!assignmentExist)
             {
@@ -409,7 +410,7 @@ namespace ScrumDone.Api.Services
             _context.Messages.Add(message);
             await _context.SaveChangesAsync();
 
-            return message.ToDto();
+            return message.ToDto(authorId);
         }
 
         // priorities

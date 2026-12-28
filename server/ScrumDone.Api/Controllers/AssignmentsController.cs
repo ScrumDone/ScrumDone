@@ -8,6 +8,7 @@ using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Services;
+using ScrumDone.Api.Utilities;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace ScrumDone.Api.Controllers
@@ -16,11 +17,11 @@ namespace ScrumDone.Api.Controllers
     [ApiController]
     public class AssignmentsController : ControllerBase
     {
-        // assignments are created via POST /projects/{id}/assignments
+        // assignments are created via POST /projects/{id:guid}/assignments
         // GET /assignments is for cross-project views only: home page and calendar
         //   requires onlyMine=true OR (dueFrom + dueTo) to prevent unbounded queries
-        // GET /projects/{id}/assignments and GET /sprints/{id}/assignments are the scoped versions
-        // subtasks are created via POST /projects/{id}/assignments with parentAssignmentId in body
+        // GET /projects/{id:guid}/assignments and GET /sprints/{id:guid}/assignments are the scoped versions
+        // subtasks are created via POST /projects/{id:guid}/assignments with parentAssignmentId in body
         // assignees and labels managed via dedicated sub-routes (MTM attach/detach)
 
         private readonly UserManager<User> _userManager;
@@ -49,7 +50,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _assignmentsService.GetAssignmentsAsync(query));
         }
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(AssignmentDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -77,7 +78,7 @@ namespace ScrumDone.Api.Controllers
 
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(AssignmentDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -90,7 +91,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _assignmentsService.UpdateAssignmentAsync(id, dto));
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteAssignment([FromRoute] Guid id)
@@ -99,8 +100,8 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /assignments/{id}/subtasks
-        // read-only convenience view — subtasks created via POST /projects/{id}/assignments with parentAssignmentId
+        // /assignments/{id:guid}/subtasks
+        // read-only convenience view — subtasks created via POST /projects/{id:guid}/assignments with parentAssignmentId
         // returns AssignmentListItemDto[] which includes SubtaskIds for hover-highlight chaining
 
         //[HttpGet("{id:guid}/subtasks")]
@@ -112,11 +113,11 @@ namespace ScrumDone.Api.Controllers
         //    return StatusCode(StatusCodes.Status501NotImplemented);
         //}
 
-        // /assignments/{id}/assignees
+        // /assignments/{id:guid}/assignees
         // attach/detach users — TaskUserMTMTable
         // no GET: current assignees are embedded in AssignmentListItemDto and AssignmentDetailDto
 
-        [HttpPut("{id}/assignees")]
+        [HttpPut("{id:guid}/assignees")]
         [ProducesResponseType(typeof(IEnumerable<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -130,11 +131,11 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _assignmentsService.UpdateAssigneesAsync(id, dto));
         }
 
-        // /assignments/{id}/labels
+        // /assignments/{id:guid}/labels
         // attach/detach project-scoped labels — TaskTaskLabelMTMTable
         // no GET: current labels embedded in AssignmentListItemDto and AssignmentDetailDto
 
-        [HttpPut("{id}/labels")]
+        [HttpPut("{id:guid}/labels")]
         [ProducesResponseType(typeof(IEnumerable<AssignmentLabelDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -160,7 +161,7 @@ namespace ScrumDone.Api.Controllers
 
         // /assignment-messages
 
-        [HttpGet("{id}/messages")]
+        [HttpGet("{id:guid}/messages")]
         [ProducesResponseType(typeof(PagedResultDto<MessageDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetMessages(
@@ -169,10 +170,16 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<MessagesQueryDto> validator)
         {
             await validator.ValidateAndThrowAsync(query);
-            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query));
+
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query, userId));
         }
 
-        [HttpPost("{id}/messages")]
+        [HttpPost("{id:guid}/messages")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

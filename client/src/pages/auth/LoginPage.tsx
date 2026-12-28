@@ -13,7 +13,15 @@ import { setAuthSession } from '../../lib/authSession';
 
 type LoginLocationState = {
     passwordReset?: boolean;
+    from?: string;
 };
+
+function redirectAfterLogin(from: string | undefined) {
+    if (!from || from === '/login' || !from.startsWith('/') || from.startsWith('//')) {
+        return '/';
+    }
+    return from;
+}
 
 const LoginPage: React.FC = () => {
     const navigate = useNavigate();
@@ -63,7 +71,8 @@ const LoginPage: React.FC = () => {
                             rememberMe,
                         });
                         setAuthSession({ userName: trimmedUserName });
-                        navigate('/');
+                        const state = location.state as LoginLocationState | null;
+                        navigate(redirectAfterLogin(state?.from), { replace: true });
                     } catch (error) {
                         const message =
                             error instanceof ApiError ? error.message : 'Nie udało się zalogować.';

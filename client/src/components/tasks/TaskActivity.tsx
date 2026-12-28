@@ -1,6 +1,16 @@
-import { useState } from 'react';
-import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, FaceSmileIcon, HandThumbUpIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
+import { MessageEditForm } from './MessageEditForm';
+import { MessageMenu } from './MessageMenu';
+import { ReactionCounts } from './ReactionCounts';
+import { ReactionPicker } from './ReactionPicker';
+import { getMessageTextError } from '../../api/messages';
+import { LIKE_EMOJI } from '../../constants/reactions';
+import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
+import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
+import type { MessageDto } from '../../types/message';
+import { buildMessageThreads } from '../../utils/messageThreads';
 
 const activityTabs = ['Rozmowy', 'Komentarze', 'Historia', 'Wymagania'];
 
@@ -11,101 +21,24 @@ const quickReplies = [
   'Rozumiem, dziękuję',
 ];
 
-type ActivityReply = {
-  author: string;
-  initials: string;
-  date: string;
-  time: string;
-  message: string;
-  bgClassName?: string;
+const messageDateFormat = new Intl.DateTimeFormat('pl-PL', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+const HIGHLIGHT_DURATION_MS = 2000;
+
+const getMessageElementId = (messageId: string) => `message-${messageId}`;
+
+type TaskActivityProps = {
+  assignmentId: string;
 };
 
-type ActivityThread = {
-  author: string;
-  initials: string;
-  date: string;
-  time: string;
-  message: string;
-  bgClassName?: string;
-  reply?: ActivityReply;
-};
-
-const activityThreads: ActivityThread[] = [
-  {
-    author: 'Artur Nowak',
-    initials: 'AN',
-    date: '21.03.2026',
-    time: '10:30:00',
-    message: 'Czy mógłbyś dodać więcej szczegółów na temat interakcji z use case diagram?',
-    bgClassName: 'bg-slate-100 text-slate-700',
-    reply: {
-      author: 'Eryk Baczyński',
-      initials: 'EB',
-      date: '21.03.2026',
-      time: '11:15:00',
-      message: 'Oczywiście, dodam to dzisiaj po południu.',
-      bgClassName: 'bg-slate-100 text-slate-700',
-    },
-  },
-  {
-    author: 'Maria Kowalska',
-    initials: 'MK',
-    date: '22.03.2026',
-    time: '09:45:00',
-    message: 'Świetna robota! Mockupy wyglądają bardzo profesjonalnie. Mam tylko jedną uwagę - czy możemy zmienić paletę kolorów w sekcji dashboardu na bardziej stonowaną?',
-    bgClassName: 'bg-slate-100 text-slate-700',
-    reply: {
-      author: 'Eryk Baczyński',
-      initials: 'EB',
-      date: '22.03.2026',
-      time: '10:20:00',
-      message: 'Dziękuję! Tak, mogę to zmienić. Myślałem o użyciu odcieni szarości z akcentem niebieskiego. Co o tym sądzisz?',
-      bgClassName: 'bg-slate-100 text-slate-700',
-    },
-  },
-];
-
-const formatActivityDateTime = () => {
-  const now = new Date();
-  const date = new Intl.DateTimeFormat('pl-PL').format(now);
-  const time = new Intl.DateTimeFormat('pl-PL', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(now);
-
-  return { date, time };
-};
-
-export const TaskActivity = () => {
-  const [threads, setThreads] = useState<ActivityThread[]>(activityThreads);
-  const [comment, setComment] = useState('');
-
-  const submitComment = () => {
-    const trimmedComment = comment.trim();
-
-    if (!trimmedComment) {
-      return;
-    }
-
-    const { date, time } = formatActivityDateTime();
-
-    setThreads((currentThreads) => [
-      {
-        author: 'AN',
-        initials: 'AN',
-        date,
-        time,
-        message: trimmedComment,
-        bgClassName: 'bg-sky-500 text-white',
-      },
-      ...currentThreads,
-    ]);
-    setComment('');
-  };
-
-  return (
+export const TaskActivity = ({ assignmentId }: TaskActivityProps) => (
     <section className="rounded-xl border border-slate-200 bg-white p-5">
     <div className="mb-5 flex items-center justify-between">
       <div className="flex items-baseline gap-2">
@@ -135,125 +68,419 @@ export const TaskActivity = () => {
       ))}
     </div>
 
-    <div className="mb-5 flex flex-wrap gap-2">
-      {quickReplies.map((reply) => (
-        <button
-          key={reply}
-          type="button"
-          onClick={() => setComment(reply)}
-          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] leading-4 font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
-        >
-          {reply}
-        </button>
-      ))}
+    {/* key: po przejściu do innego zadania formularz zaczyna od pustego pola */}
+    <div className="mb-6">
+      <MessageForm key={assignmentId} assignmentId={assignmentId} />
     </div>
-
-    <div className="mb-6 flex items-start gap-3">
-      <Avatar initials="AN" size="md" className="shrink-0" bgClassName="bg-sky-500" />
-
-      <form
-        className="flex min-h-16.5 flex-1 items-start justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submitComment();
-        }}
-      >
-        <textarea
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          placeholder="Dodaj komentarz..."
-          rows={2}
-          className="min-h-10 flex-1 resize-none border-0 bg-transparent pt-0.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
-        />
-
-        <div className="flex items-center gap-1">
-          <button type="button" className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
-            <PaperClipIcon className="h-5 w-5" />
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <div className="space-y-6">
-      {threads.map((thread) => (
-        <article key={`${thread.author}-${thread.time}`} className="group">
-          <MessageBlock
-            author={thread.author}
-            initials={thread.initials}
-            date={thread.date}
-            time={thread.time}
-            message={thread.message}
-            bgClassName={thread.bgClassName}
-          />
-
-          {thread.reply ? (
-            <div className="mt-5 ml-10">
-              <MessageBlock
-                author={thread.reply.author}
-                initials={thread.reply.initials}
-                date={thread.reply.date}
-                time={thread.reply.time}
-                message={thread.reply.message}
-                bgClassName={thread.reply.bgClassName}
-              />
-            </div>
-          ) : null}
-        </article>
-      ))}
-    </div>
+    <MessageList assignmentId={assignmentId} />
     </section>
+);
+
+type MessageFormProps = {
+  assignmentId: string;
+  /** Wiadomość, na którą odpowiadamy. Brak = nowy wątek. */
+  replyTo?: MessageDto;
+  /** Tylko dla odpowiedzi: zamyka formularz po wysłaniu albo po kliknięciu „Anuluj”. */
+  onClose?: () => void;
+};
+
+const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
+  const [comment, setComment] = useState('');
+  const { displayName } = useCurrentUser();
+  const { addMessage } = useAssignmentMessages(assignmentId);
+
+  const text = comment.trim();
+  const isSending = addMessage.isPending;
+  const errorMessage = addMessage.error
+    ? (getMessageTextError(addMessage.error) ?? 'Nie udało się wysłać wiadomości. Spróbuj ponownie.')
+    : null;
+
+  const changeComment = (value: string) => {
+    setComment(value);
+    // Błąd dotyczył poprzedniej treści
+    if (addMessage.isError) addMessage.reset();
+  };
+
+  const submitComment = (event: FormEvent) => {
+    event.preventDefault();
+    if (!text || isSending) return;
+
+    // Pole czyścimy dopiero po sukcesie, żeby przy błędzie nie stracić wpisanej treści
+    addMessage.mutate(
+      { text, parentMessageId: replyTo?.id ?? null },
+      {
+        onSuccess: () => {
+          setComment('');
+          onClose?.();
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">
+        {quickReplies.map((reply) => (
+          <button
+            key={reply}
+            type="button"
+            onClick={() => changeComment(reply)}
+            disabled={isSending}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] leading-4 font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {reply}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-start gap-3">
+        <Avatar initials={getInitialsFromName(displayName ?? '')} size="md" className="shrink-0" bgClassName="bg-sky-500" />
+
+        <div className="min-w-0 flex-1">
+          <form
+            className="flex min-h-16.5 items-start justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3"
+            onSubmit={submitComment}
+          >
+            <textarea
+              value={comment}
+              onChange={(event) => changeComment(event.target.value)}
+              readOnly={isSending}
+              autoFocus={replyTo !== undefined}
+              placeholder={replyTo ? `Odpowiedź do: ${replyTo.authorProfile.name}` : 'Dodaj komentarz...'}
+              aria-label={replyTo ? 'Treść odpowiedzi' : 'Treść wiadomości'}
+              aria-invalid={errorMessage !== null}
+              rows={2}
+              className="min-h-10 flex-1 resize-none border-0 bg-transparent pt-0.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+            />
+
+            <div className="flex items-center gap-1">
+              <button type="button" className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
+                <PaperClipIcon className="h-5 w-5" />
+              </button>
+
+              <button
+                type="submit"
+                disabled={!text || isSending}
+                aria-label="Wyślij wiadomość"
+                title="Wyślij wiadomość"
+                className="rounded p-1 text-scrumdone-blue-main transition-colors hover:bg-white disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+              >
+                <PaperAirplaneIcon className="h-5 w-5" />
+              </button>
+            </div>
+          </form>
+
+          {errorMessage ? (
+            <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage}</p>
+          ) : null}
+
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSending}
+              className="mt-2 text-[12px] font-semibold text-slate-600 transition-colors hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Anuluj
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const MessageList = ({ assignmentId }: TaskActivityProps) => {
+  const {
+    messages,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+    hasOlder,
+    isLoadingOlder,
+    loadOlder,
+    removeMessage,
+    toggleReaction,
+  } = useAssignmentMessages(assignmentId);
+  const { currentUserId } = useCurrentUser();
+  // Otwarty formularz odpowiedzi; naraz może być tylko jeden
+  const [replyTarget, setReplyTarget] = useState<{ threadId: string; message: MessageDto } | null>(null);
+  const [expandedThreadIds, setExpandedThreadIds] = useState<string[]>([]);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = setTimeout(() => setHighlightedId(null), HIGHLIGHT_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [highlightedId]);
+
+  const toggleThread = (threadId: string) =>
+    setExpandedThreadIds((ids) =>
+      ids.includes(threadId) ? ids.filter((id) => id !== threadId) : [...ids, threadId],
+    );
+
+  const openReply = (threadId: string, message: MessageDto) => {
+    setReplyTarget({ threadId, message });
+    // Rozwijamy wątek, żeby po wysłaniu było widać nową odpowiedź
+    setExpandedThreadIds((ids) => (ids.includes(threadId) ? ids : [...ids, threadId]));
+  };
+
+  const showMessage = (id: string) => {
+    document.getElementById(getMessageElementId(id))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedId(id);
+  };
+
+  const deleteMessage = (id: string) => {
+    if (!window.confirm('Czy na pewno chcesz usunąć tę wiadomość?')) return;
+
+    removeMessage.mutate(id, {
+      // Backend nie przyjmuje odpowiedzi na usuniętą wiadomość
+      onSuccess: () => setReplyTarget((target) => (target?.message.id === id ? null : target)),
+    });
+  };
+
+  const getBlockProps = (threadId: string, message: MessageDto) => ({
+    assignmentId,
+    message,
+    isOwn: message.authorProfile.id === currentUserId,
+    isHighlighted: highlightedId === message.id,
+    isDeleting: removeMessage.isPending && removeMessage.variables === message.id,
+    hasDeleteError: removeMessage.isError && removeMessage.variables === message.id,
+    isReacting: toggleReaction.isPending && toggleReaction.variables.message.id === message.id,
+    hasReactionError: toggleReaction.isError && toggleReaction.variables.message.id === message.id,
+    onToggleReaction: (emoji: string) => toggleReaction.mutate({ message, emoji }),
+    onReply: () => openReply(threadId, message),
+    onDelete: () => deleteMessage(message.id),
+  });
+
+  if (isLoading) {
+    return <p className="animate-pulse text-sm text-slate-500">Ładowanie wiadomości...</p>;
+  }
+
+  if (error && messages.length === 0) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+        <p className="text-red-600">Nie udało się załadować wiadomości.</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="font-medium text-scrumdone-blue-main hover:underline"
+        >
+          Spróbuj ponownie
+        </button>
+      </div>
+    );
+  }
+
+  if (messages.length === 0) {
+    return <p className="text-sm text-slate-500">Brak wiadomości w tym zadaniu.</p>;
+  }
+
+  const threads = buildMessageThreads(messages);
+  const messagesById = new Map(messages.map((message) => [message.id, message]));
+
+  return (
+    <div className="space-y-6">
+      {threads.map(({ root, replies }, index) => {
+        const isExpanded = expandedThreadIds.includes(root.id);
+        // Dalszy ciąg ostatniego wątku może być na niepobranej jeszcze stronie
+        const mayHaveMoreReplies = hasOlder && index === threads.length - 1;
+        const replyCount = `${replies.length}${mayHaveMoreReplies ? '+' : ''}`;
+
+        return (
+          <article key={root.id} className="space-y-5">
+            <MessageBlock {...getBlockProps(root.id, root)} />
+
+            {replies.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => toggleThread(root.id)}
+                aria-expanded={isExpanded}
+                className="ml-11 flex items-center gap-1.5 text-[13px] font-semibold text-scrumdone-blue-main hover:underline"
+              >
+                <ChevronDownIcon className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                {isExpanded ? 'Ukryj odpowiedzi' : 'Pokaż odpowiedzi'} ({replyCount})
+              </button>
+            ) : null}
+
+            {isExpanded
+              ? replies.map((reply) => (
+                  <div key={reply.id} className="ml-10">
+                    <MessageBlock
+                      {...getBlockProps(root.id, reply)}
+                      parent={messagesById.get(reply.parentMessageId ?? '')}
+                      onShowParent={showMessage}
+                    />
+                  </div>
+                ))
+              : null}
+
+            {replyTarget?.threadId === root.id ? (
+              <div className="ml-10">
+                {/* key: odpowiedź na inną wiadomość to nowy formularz, z kursorem w polu */}
+                <MessageForm
+                  key={replyTarget.message.id}
+                  assignmentId={assignmentId}
+                  replyTo={replyTarget.message}
+                  onClose={() => setReplyTarget(null)}
+                />
+              </div>
+            ) : null}
+          </article>
+        );
+      })}
+
+      {error ? (
+        <p role="alert" className="text-sm text-red-600">
+          Nie udało się pobrać wiadomości. Lista może być nieaktualna.
+        </p>
+      ) : null}
+
+      {hasOlder ? (
+        <button
+          type="button"
+          onClick={loadOlder}
+          disabled={isFetching}
+          className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoadingOlder ? 'Ładowanie...' : 'Załaduj starsze'}
+        </button>
+      ) : null}
+    </div>
   );
 };
 
 type MessageBlockProps = {
-  author: string;
-  initials: string;
-  date: string;
-  time: string;
-  message: string;
-  bgClassName: string | undefined;
+  assignmentId: string;
+  message: MessageDto;
+  /** Wiadomość, na którą to jest odpowiedź. */
+  parent?: MessageDto | undefined;
+  /** Czy autorem jest zalogowany użytkownik. */
+  isOwn: boolean;
+  isHighlighted: boolean;
+  isDeleting: boolean;
+  hasDeleteError: boolean;
+  isReacting: boolean;
+  hasReactionError: boolean;
+  onToggleReaction: (emoji: string) => void;
+  onReply: () => void;
+  onDelete: () => void;
+  onShowParent?: (id: string) => void;
 };
 
-const MessageBlock = ({ author, initials, date, time, message, bgClassName }: MessageBlockProps) => (
-  <div className="flex items-start gap-3">
-    <Avatar
-      initials={initials}
-      size="sm"
-      className="shrink-0"
-      bgClassName={bgClassName ?? 'bg-slate-200'}
-      textClassName="text-slate-700"
-    />
+const MessageBlock = ({
+  assignmentId,
+  message,
+  parent,
+  isOwn,
+  isHighlighted,
+  isDeleting,
+  hasDeleteError,
+  isReacting,
+  hasReactionError,
+  onToggleReaction,
+  onReply,
+  onDelete,
+  onShowParent,
+}: MessageBlockProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const showEditForm = isEditing && !message.isDeleted;
+  const { reactionCounts } = message.reactions;
+  const myEmojis = reactionCounts.filter((reaction) => reaction.reactedByMe).map((reaction) => reaction.emoji);
+  const isLiked = myEmojis.includes(LIKE_EMOJI);
 
-    <div className="group/message min-w-0 flex-1">
-      <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-[15px] font-medium text-slate-900">{author}</span>
-        <span className="text-[13px] text-slate-500">{date}, {time}</span>
-      </div>
+  return (
+    <div id={getMessageElementId(message.id)} className="flex items-start gap-3">
+      <Avatar
+        initials={getInitialsFromName(message.authorProfile.name)}
+        size="sm"
+        className="shrink-0"
+        bgClassName="bg-slate-100"
+        textClassName="text-slate-700"
+      />
 
-      <div className="rounded-xl bg-slate-50 px-4 py-3 text-[15px] leading-6 text-slate-700 transition-colors hover:bg-slate-100/80">
-        <p>{message}</p>
-      </div>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="text-[15px] font-medium text-slate-900">{message.authorProfile.name}</span>
+          <time dateTime={message.createdAt} className="text-[13px] text-slate-500">
+            {messageDateFormat.format(new Date(message.createdAt))}
+          </time>
+          {message.isEdited && !message.isDeleted ? (
+            <span className="text-[13px] text-slate-400">(edytowano)</span>
+          ) : null}
+          {parent ? (
+            <button
+              type="button"
+              onClick={() => onShowParent?.(parent.id)}
+              title="Pokaż komentarz, którego dotyczy odpowiedź"
+              className="max-w-80 truncate text-[13px] text-scrumdone-blue-main hover:underline"
+            >
+              Odpowiedź do: {parent.authorProfile.name} – {parent.isDeleted ? 'Wiadomość usunięta' : `„${parent.text}”`}
+            </button>
+          ) : null}
+        </div>
 
-      <div className="mt-3 flex items-center gap-4 text-slate-600 opacity-0 transition-opacity group-hover/message:opacity-100">
-        <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-          <HandThumbUpIcon className="h-5 w-5" />
-          <span className="text-[12px] font-semibold">Polub</span>
-        </button>
+        {showEditForm ? (
+          <MessageEditForm
+            assignmentId={assignmentId}
+            message={message}
+            onClose={() => setIsEditing(false)}
+          />
+        ) : (
+          <div
+            className={`rounded-xl px-4 py-3 text-[15px] leading-6 text-slate-700 transition-colors duration-500 ${isHighlighted ? 'bg-sky-100' : 'bg-slate-50 hover:bg-slate-100/80'}`}
+          >
+            {message.isDeleted ? (
+              <p className="italic text-slate-400">Wiadomość usunięta</p>
+            ) : (
+              <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+            )}
+          </div>
+        )}
 
-        <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-          <ArrowUturnLeftIcon className="h-5 w-5" />
-          <span className="text-[12px] font-semibold">Odpowiedz</span>
-        </button>
+        {message.isDeleted || showEditForm ? null : (
+          <>
+            <ReactionCounts counts={reactionCounts} disabled={isReacting} onToggle={onToggleReaction} />
 
-        <button type="button" className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
-          <FaceSmileIcon className="h-5 w-5" />
-          <span className="text-[12px] font-semibold">Reakcja</span>
-        </button>
+            <div className="mt-3 flex items-center gap-4 text-slate-600">
+              <button
+                type="button"
+                onClick={() => onToggleReaction(LIKE_EMOJI)}
+                disabled={isReacting}
+                aria-pressed={isLiked}
+                className={`inline-flex items-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${isLiked ? 'text-scrumdone-blue-main' : 'hover:text-slate-900'}`}
+              >
+                <HandThumbUpIcon className="h-5 w-5" />
+                <span className="text-[12px] font-semibold">Polub</span>
+              </button>
 
-        <button type="button" className="rounded p-1 transition-colors hover:bg-white hover:text-slate-900">
-          <EllipsisVerticalIcon className="h-5 w-5" />
-        </button>
+              <button type="button" onClick={onReply} className="inline-flex items-center gap-1.5 transition-colors hover:text-slate-900">
+                <ArrowUturnLeftIcon className="h-5 w-5" />
+                <span className="text-[12px] font-semibold">Odpowiedz</span>
+              </button>
+
+              <ReactionPicker myEmojis={myEmojis} disabled={isReacting} onToggle={onToggleReaction} />
+
+              {isOwn ? (
+                <MessageMenu isDeleting={isDeleting} onEdit={() => setIsEditing(true)} onDelete={onDelete} />
+              ) : null}
+            </div>
+          </>
+        )}
+
+        {hasReactionError ? (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            Nie udało się zapisać reakcji. Spróbuj ponownie.
+          </p>
+        ) : null}
+
+        {hasDeleteError ? (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            Nie udało się usunąć wiadomości. Spróbuj ponownie.
+          </p>
+        ) : null}
       </div>
     </div>
-  </div>
-);
+  );
+};

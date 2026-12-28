@@ -84,7 +84,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "First", ProjectId = seed.ProjectId, StatusId = seed.StatusId },
                 new Assignment { Name = "Second", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
             );
@@ -113,7 +113,7 @@ public class AssignmentsEndpointTests
             var otherProjectId = Guid.NewGuid();
             db.Projects.Add(new Project { Id = otherProjectId, Name = "Other Project", Description = "Other", HexColor = "#AAAAAA" });
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "Target Project Task", ProjectId = seed.ProjectId, StatusId = seed.StatusId },
                 new Assignment { Name = "Other Project Task", ProjectId = otherProjectId, StatusId = seed.StatusId }
             );
@@ -145,7 +145,7 @@ public class AssignmentsEndpointTests
             var otherProject = Guid.NewGuid();
             db.Projects.Add(new Project { Id = otherProject, Name = "Project C", Description = "C", HexColor = "#AAAAAA" });
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "A Task", ProjectId = projectA, StatusId = seed.StatusId },
                 new Assignment { Name = "B Task", ProjectId = projectB, StatusId = seed.StatusId },
                 new Assignment { Name = "C Task", ProjectId = otherProject, StatusId = seed.StatusId }
@@ -173,7 +173,7 @@ public class AssignmentsEndpointTests
             targetSprintId = Guid.NewGuid();
             db.Sprints.Add(new Sprint { Id = targetSprintId, ProjectId = seed.ProjectId });
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "In Sprint", ProjectId = seed.ProjectId, StatusId = seed.StatusId, SprintId = targetSprintId },
                 new Assignment { Name = "Not In Sprint", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
             );
@@ -199,7 +199,7 @@ public class AssignmentsEndpointTests
             var sprintId = Guid.NewGuid();
             db.Sprints.Add(new Sprint { Id = sprintId, ProjectId = seed.ProjectId });
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "In Sprint", ProjectId = seed.ProjectId, StatusId = seed.StatusId, SprintId = sprintId },
                 new Assignment { Name = "Backlog Item", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
             );
@@ -229,7 +229,7 @@ public class AssignmentsEndpointTests
             sprintId = Guid.NewGuid();
             db.Sprints.Add(new Sprint { Id = sprintId, ProjectId = seed.ProjectId });
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "In Sprint", ProjectId = seed.ProjectId, StatusId = seed.StatusId, SprintId = sprintId },
                 new Assignment { Name = "Backlog Item", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
             );
@@ -263,7 +263,7 @@ public class AssignmentsEndpointTests
                 Order = 0,
             });
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "To Do Task", ProjectId = seed.ProjectId, StatusId = seed.StatusId },
                 new Assignment { Name = "Done Task", ProjectId = seed.ProjectId, StatusId = doneStatusId }
             );
@@ -296,7 +296,7 @@ public class AssignmentsEndpointTests
                 new AssignmentStatus { Id = doneId, Name = "Done", HexColor = "#00FF00", Order = 3 }
             );
 
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "Todo", ProjectId = seed.ProjectId, StatusId = seed.StatusId },
                 new Assignment { Name = "In Progress", ProjectId = seed.ProjectId, StatusId = inProgressId },
                 new Assignment { Name = "Done", ProjectId = seed.ProjectId, StatusId = doneId }
@@ -321,7 +321,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "Due Tomorrow", ProjectId = seed.ProjectId, StatusId = seed.StatusId, DueDate = now.AddDays(1) },
                 new Assignment { Name = "Due Next Month", ProjectId = seed.ProjectId, StatusId = seed.StatusId, DueDate = now.AddDays(30) },
                 new Assignment { Name = "No Deadline", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
@@ -349,7 +349,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "Has Deadline", ProjectId = seed.ProjectId, StatusId = seed.StatusId, DueDate = DateTimeOffset.UtcNow.AddDays(1) },
                 new Assignment { Name = "No Deadline", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
             );
@@ -373,7 +373,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "In Range", ProjectId = seed.ProjectId, StatusId = seed.StatusId, DueDate = now.AddDays(2) },
                 new Assignment { Name = "Out of Range", ProjectId = seed.ProjectId, StatusId = seed.StatusId, DueDate = now.AddDays(30) },
                 new Assignment { Name = "No Deadline", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
@@ -400,7 +400,7 @@ public class AssignmentsEndpointTests
         {
             var seed = SeedBase(db);
             for (var i = 0; i < 5; i++)
-                db.Assignment.Add(new Assignment { Name = $"Assignment {i}", ProjectId = seed.ProjectId, StatusId = seed.StatusId });
+                db.Assignments.Add(new Assignment { Name = $"Assignment {i}", ProjectId = seed.ProjectId, StatusId = seed.StatusId });
             return Task.CompletedTask;
         });
 
@@ -425,7 +425,7 @@ public class AssignmentsEndpointTests
         {
             var seed = SeedBase(db);
             for (var i = 0; i < 3; i++)
-                db.Assignment.Add(new Assignment { Name = $"Assignment {i}", ProjectId = seed.ProjectId, StatusId = seed.StatusId });
+                db.Assignments.Add(new Assignment { Name = $"Assignment {i}", ProjectId = seed.ProjectId, StatusId = seed.StatusId });
             return Task.CompletedTask;
         });
 
@@ -487,7 +487,7 @@ public class AssignmentsEndpointTests
                 ProjectId = seed.ProjectId,
                 StatusId = seed.StatusId
             };
-            db.Assignment.Add(deleted);
+            db.Assignments.Add(deleted);
             await db.SaveChangesAsync();          // commit as active
 
             deleted.IsDeleted = true;
@@ -499,7 +499,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(async db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Name = "Active",
                 ProjectId = seed.ProjectId,
@@ -529,7 +529,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Test Assignment",
@@ -567,7 +567,7 @@ public class AssignmentsEndpointTests
         {
             var seed = SeedBase(db);
             db.Sprints.Add(new Sprint { Id = sprintId, Name = "Sprint 1", ProjectId = seed.ProjectId });
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Sprinted Task",
@@ -618,7 +618,7 @@ public class AssignmentsEndpointTests
                 ProjectId = seed.ProjectId,
                 StatusId = seed.StatusId
             };
-            db.Assignment.Add(assignment);
+            db.Assignments.Add(assignment);
             await db.SaveChangesAsync();
 
             assignment.IsDeleted = true;
@@ -852,7 +852,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Original Name",
@@ -888,7 +888,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Stable Name",
@@ -921,7 +921,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Assignment With Due Date",
@@ -970,7 +970,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Valid Name",
@@ -1000,7 +1000,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Valid Name",
@@ -1040,7 +1040,7 @@ public class AssignmentsEndpointTests
                 ProjectId = seed.ProjectId,
                 StatusId = seed.StatusId
             };
-            db.Assignment.Add(assignment);
+            db.Assignments.Add(assignment);
             await db.SaveChangesAsync();
 
             assignment.IsDeleted = true;
@@ -1068,7 +1068,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "To Delete",
@@ -1097,7 +1097,7 @@ public class AssignmentsEndpointTests
         await app.SeedDatabaseAsync(async db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Id = assignmentId, Name = "To Delete", ProjectId = seed.ProjectId, StatusId = seed.StatusId },
                 new Assignment { Name = "Stays", ProjectId = seed.ProjectId, StatusId = seed.StatusId }
             );
@@ -1145,7 +1145,7 @@ public class AssignmentsEndpointTests
                 ProjectId = seed.ProjectId,
                 StatusId = seed.StatusId
             };
-            db.Assignment.Add(assignment);
+            db.Assignments.Add(assignment);
             await db.SaveChangesAsync();
 
             assignment.IsDeleted = true;

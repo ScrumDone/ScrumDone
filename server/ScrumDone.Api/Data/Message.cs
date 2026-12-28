@@ -1,4 +1,5 @@
 ﻿using ScrumDone.Api.Data.Common;
+using ScrumDone.Api.DTOs.Messages;
 
 namespace ScrumDone.Api.Data
 {
@@ -19,6 +20,7 @@ namespace ScrumDone.Api.Data
         public User Author { get; set; }
         public Assignment Assignment { get; set; }
         public Message? ParentMessage { get; set; }
+        public List<Reaction> Reactions { get; set; } = new();
         public List<Message> Responses { get; set; } = new();
         public List<File> Attachments { get; set; } = new();
 

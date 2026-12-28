@@ -43,7 +43,7 @@ const ReportPreviewFrame: React.FC<ReportPreviewFrameProps> = ({ children, bare 
     }, [designWidth])
 
     return (
-        <div ref={outerRef} className="w-full overflow-hidden" style={{ height }} aria-label="Podgląd raportu z przykładowymi danymi">
+        <div ref={outerRef} className="w-full overflow-hidden" style={{ height }} aria-label="Podgląd raportu">
             <div ref={innerRef} style={{ width: designWidth, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
                 <ReportBareContext.Provider value={bare}>{children}</ReportBareContext.Provider>
             </div>

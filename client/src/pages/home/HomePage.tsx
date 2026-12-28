@@ -5,6 +5,7 @@ import WelcomePageTask from '../../components/homepage/WelcomePageTask'
 import NewsFeed from '../../components/homepage/NewsFeed'
 import ProjectsOverview from '../../components/projects/ProjectsOverview'
 import { useAssignments } from '../../hooks/assignments/useAssignments'
+import { useCurrentUser } from '../../hooks/users/useCurrentUser'
 import type { Assignment } from '../../types/assignment'; 
 import { useState} from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react'; 
@@ -12,29 +13,27 @@ import { useNavigate } from 'react-router-dom'
 
 const HomePage: React.FC = () => {
     const navigate = useNavigate()
-    // // Pobieramy zadania
-    // const { data: assignments, isLoading } = useAssignments();
-
-    // // Filtrujemy zadania na dzisiaj
-    // const today = new Date().toISOString().split('T')[0];
-    // const tasksArray = assignments?.items || [];
-    // const todaysTasks = tasksArray.filter((task: Assignment) => task.dueDate === today);
-
+    const { currentUserId, isLoading: isCurrentUserLoading } = useCurrentUser()
     // 1. Obliczamy datę
     const today = new Date().toISOString().split('T')[0];
 
     const [currentPage, setCurrentPage] = useState(1)
+    // Bez currentUserId nie pobieramy zadań — inaczej na chwilę wróciłyby zadania wszystkich.
+    const canFetchAssignments = Boolean(currentUserId)
 
-    // 2. Pobieramy zadania przefiltrowane przez API
-    const { data: assignments, isLoading } = useAssignments({
+    // 2. Pobieramy zadania na dziś tylko dla zalogowanej osoby
+    const { data: assignments, isLoading: isAssignmentsLoading } = useAssignments({
         DueFrom: `${today}T00:00:00Z`, 
         DueTo: `${today}T23:59:59Z`,
         ExcludeNoDeadline: true,
         Page: currentPage,
-        Limit: 3 // Ustawiamy limit na 3
-    });
+        Limit: 3, // Ustawiamy limit na 3
+        ...(currentUserId ? { AssigneeIds: [currentUserId] } : {}),
+    }, canFetchAssignments);
 
-    // 3. Przypisujemy wyniki (teraz `assignments.items` zawiera już tylko zadania na dziś)
+    const isLoading = isCurrentUserLoading || !canFetchAssignments || isAssignmentsLoading
+
+    // 3. Przypisujemy wyniki (API zwraca już tylko zadania tej osoby na dziś)
     const todaysTasks = assignments?.items || [];
 
     const hasNextPage = assignments?.hasNextPage ?? false;

@@ -3,6 +3,7 @@ using Riok.Mapperly.Abstractions;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Companies;
 using ScrumDone.Api.DTOs.Projects;
+using ScrumDone.Api.DTOs.Reports;
 using ScrumDone.Api.DTOs.Sprints;
 using ScrumDone.Api.DTOs.Users;
 
@@ -31,7 +32,7 @@ namespace ScrumDone.Api.Mappers
         private static int CountAssignments(ICollection<Assignment>? assignments) => assignments?.Count ?? 0;
         private static IEnumerable<SprintSummaryDto> MapSprints(Project project) => project.Sprints?.Where(s => s.IsKanban == !project.IsSetToScrum).Select(s => s.ToSummaryDto()).ToArray() ?? Array.Empty<SprintSummaryDto>();
 
-        private static IEnumerable<UserSummaryDto> MapTeam(ICollection<ProjectUserMTMRelation>? teamMembers)
+        public static IEnumerable<UserSummaryDto> MapTeam(ICollection<ProjectUserMTMRelation>? teamMembers)
         {
             if (teamMembers == null) return Array.Empty<UserSummaryDto>();
 
@@ -55,5 +56,7 @@ namespace ScrumDone.Api.Mappers
                     Count: g.Count()
                 )).ToArray();
         }
+
+        public static partial ShortProjectSummary ToShortSummary(this Project project);
     }
 }

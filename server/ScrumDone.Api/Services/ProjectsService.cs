@@ -326,7 +326,7 @@ namespace ScrumDone.Api.Services
             var member = project.TeamMembers.FirstOrDefault(m => m.UserId == userId)
                 ?? throw new NotFoundException(nameof(User), userId);
 
-            var assignments = await _context.Assignment
+            var assignments = await _context.Assignments
                 .Include(a => a.Assignees)
                 .Where(a => a.ProjectId == id && a.Assignees.Any(au => au.UserId == userId))
                 .ToListAsync();

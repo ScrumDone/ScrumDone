@@ -1,0 +1,27 @@
+import React from 'react'
+import { useSprintPlanningReport } from '../../../hooks/reports/useSprintPlanningReport'
+import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
+import SprintPlanningView from './SprintPlanningView'
+
+const HEADER = { title: 'Planowanie sprintu', subtitle: 'Ile pracy realnie wziąć do następnego sprintu?' }
+
+interface SprintPlanningReportProps {
+    sprintId: string
+    /** Z ilu poprzednich sprintów policzyć zalecany zakres. */
+    sprintCount: number
+}
+
+/** Raport „Planowanie sprintu” na danych z GET /api/reports/sprints/{id}. Endpoint przyjmuje id sprintu, nie projektu. */
+const SprintPlanningReport: React.FC<SprintPlanningReportProps> = ({ sprintId, sprintCount }) => {
+    const { data: report, isLoading, isError, refetch } = useSprintPlanningReport(sprintId, sprintCount)
+
+    if (isLoading) return <ReportLoadingCard {...HEADER} />
+    if (isError) return <ReportErrorCard {...HEADER} onRetry={() => void refetch()} />
+    if (!report) {
+        return <ReportMessageCard {...HEADER}>W linku brakuje sprintu. Wygeneruj raport ponownie.</ReportMessageCard>
+    }
+
+    return <SprintPlanningView report={report} />
+}
+
+export default SprintPlanningReport

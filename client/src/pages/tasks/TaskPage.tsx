@@ -3,13 +3,12 @@ import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getAssignment } from '../../api/assignments';
 import { ApiError } from '../../api/client';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 import { TaskMainContent } from '../../components/tasks/TaskMainContent';
-import { TaskAttachments } from '../../components/tasks/TaskAttachments';
 import { TaskSubtasks } from '../../components/tasks/TaskSubtasks';
 import { TaskRelatedIssues } from '../../components/tasks/TaskRelatedIssues';
 import { TaskActivity } from '../../components/tasks/TaskActivity';
@@ -170,6 +169,7 @@ const TaskPage: React.FC = () => {
         queryKey: ['assignment', assignmentId],
         queryFn: () => getAssignment(assignmentId!),
         enabled: !!assignmentId,
+        placeholderData: keepPreviousData,
         retry: (failureCount, queryError) => {
             if (isMissingAssignmentError(queryError)) {
                 return false;
@@ -212,10 +212,9 @@ const TaskPage: React.FC = () => {
                             <div className="flex gap-10">
                                 <div className="flex-1 space-y-6">
                                     <TaskMainContent assignment={assignment} />
-                                    <TaskAttachments />
                                     <TaskSubtasks assignment={assignment} />
                                     <TaskRelatedIssues />
-                                    <TaskActivity />
+                                    <TaskActivity assignmentId={assignment.id} />
                                 </div>
 
                                 <aside className="w-96 shrink-0 space-y-6 pt-21">

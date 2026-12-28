@@ -40,6 +40,9 @@ export interface CalendarNoDeadlineTasksProps {
 
 const sectionClassName = 'mt-6 w-full rounded-xl border border-slate-200 bg-white p-4'
 
+// Szerokość karty - także na wrapperach, żeby ramka, ghost i overlay miały rozmiar karty, a nie komórki siatki
+const cardWidthClassName = 'w-full md:max-w-75'
+
 const accentClassMap: Record<TaskAccentColor, string> = {
     blue: 'border-scrumdone-blue-main border-l-scrumdone-blue-main',
     orange: 'border-scrumdone-orange border-l-scrumdone-orange',
@@ -81,7 +84,7 @@ export const CalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardProp
                     navigate(`/task/${task.id}`)
                 }
             }}
-            className={`group flex-none w-full md:max-w-75 cursor-pointer rounded-xl border border-l-4 p-3 transition-colors hover:opacity-90 ${accentClassMap[task.accentColor]} ${backgroundClass}`}
+            className={`group flex-none ${cardWidthClassName} cursor-pointer rounded-xl border border-l-4 p-3 transition-colors hover:opacity-90 ${accentClassMap[task.accentColor]} ${backgroundClass}`}
             style={accentStyles}
         >
             <div className="mb-3 flex min-w-0 items-start gap-3">
@@ -121,14 +124,14 @@ const DraggableCalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardPr
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} className={`rounded-xl opacity-30 ${DRAG_FRAME_RING}`}>
+            <div ref={setNodeRef} className={`${cardWidthClassName} rounded-xl opacity-30 ${DRAG_FRAME_RING}`}>
                 <CalendarNoDeadlineTaskCard task={task} />
             </div>
         )
     }
 
     return (
-        <div ref={setNodeRef} style={style} {...listeners} {...attributes} className="touch-manipulation">
+        <div ref={setNodeRef} style={style} {...listeners} {...attributes} className={`${cardWidthClassName} touch-manipulation`}>
             <CalendarNoDeadlineTaskCard task={task} />
         </div>
     )
@@ -136,7 +139,7 @@ const DraggableCalendarNoDeadlineTaskCard: React.FC<CalendarNoDeadlineTaskCardPr
 
 // Ghost karty "bez terminu" - bez useDraggable (to samo id nadpisałoby przeciągany węzeł), inert = nieklikalny
 const CalendarNoDeadlineTaskGhost: React.FC<CalendarNoDeadlineTaskCardProps> = ({ task }) => (
-    <div inert className={`rounded-xl ${DRAG_GHOST}`}>
+    <div inert className={`${cardWidthClassName} rounded-xl ${DRAG_GHOST}`}>
         <CalendarNoDeadlineTaskCard task={task} />
     </div>
 )

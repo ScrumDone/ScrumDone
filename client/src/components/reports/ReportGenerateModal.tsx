@@ -1,13 +1,20 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
+import ReportPeopleMultiSelect from './ReportPeopleMultiSelect'
+import ReportProjectSelect from './ReportProjectSelect'
+import ReportSprintSelect from './ReportSprintSelect'
 import ReportPreviewFrame from './previews/ReportPreviewFrame'
-import { REPORT_TYPES, getReportType, type ReportTypeId } from './previews/reportTypes'
 import {
-    ALL_PROJECTS_OPTION,
-    reportGenerateDefaults,
-    reportProjectOptions,
-    reportSprintOptions,
-} from '../../data/reports'
+    DEFAULT_SPRINT_COUNT,
+    LIVE_REPORT_TYPES,
+    SPRINT_COUNTS,
+    getReportType,
+    type ReportTypeId,
+} from './previews/reportTypes'
+import { useReportProject } from '../../hooks/reports/useReportProject'
+import { useReportSprint } from '../../hooks/reports/useReportSprint'
+import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
 interface ReportGenerateModalProps {
     onClose: () => void
@@ -17,30 +24,42 @@ const LABEL_CLASS = 'mb-[6px] block font-segoe-ui text-sm leading-5 text-slate-7
 const FIELD_CLASS =
     'h-9 w-full rounded-[10px] border border-slate-200 bg-gray-100 px-3 font-segoe-ui text-sm leading-5 text-slate-800 outline-none transition-colors placeholder:text-slate-500 focus:border-scrumdone-blue-main'
 const SELECT_CLASS = `${FIELD_CLASS} cursor-pointer appearance-none`
-// Projekt nie ma ikony kalendarza: niewidoczny wskaźnik rozciągnięty na całe pole nadal otwiera wybór daty po kliknięciu.
-const DATE_CLASS = `${FIELD_CLASS} relative [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`
 
 const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) => {
     const [name, setName] = useState('')
-    const [type, setType] = useState<ReportTypeId>('SprintSummary')
-    const [project, setProject] = useState(reportGenerateDefaults.project)
-    const [sprint, setSprint] = useState(reportGenerateDefaults.sprint)
-    const [onlyMine, setOnlyMine] = useState(reportGenerateDefaults.onlyMine)
-    const [dateFrom, setDateFrom] = useState(reportGenerateDefaults.dateFrom)
-    const [dateTo, setDateTo] = useState(reportGenerateDefaults.dateTo)
+    const [type, setType] = useState<ReportTypeId>('TeamWorkload')
+    const [sprintCount, setSprintCount] = useState(DEFAULT_SPRINT_COUNT)
+    const navigate = useNavigate()
 
     const selected = getReportType(type)
-    const showProject = selected.params.includes('project')
-    const showPeriod = selected.params.includes('period')
-    const showSprint = selected.params.includes('sprint')
-    const showOnlyMine = selected.params.includes('onlyMine')
-    // „Wszystkie” ma sens tylko dla raportów z samym projektem (Zaangażowanie zespołu, Terminy);
-    // Status projektu i Podsumowanie sprintu dotyczą jednego projektu.
-    const allowAllProjects = showProject && !showPeriod && !showSprint
-    const projectOptions = allowAllProjects
-        ? reportProjectOptions
-        : reportProjectOptions.filter((option) => option !== ALL_PROJECTS_OPTION)
-    const projectValue = projectOptions.includes(project) ? project : (projectOptions[0] ?? '')
+    const projectSelection = useReportProject()
+    const sprintSelection = useReportSprint(selected.selectsSprint ? projectSelection.projectId : '')
+    const workload = useWorkloadReport({ enabled: Boolean(selected.selectsPeople) })
+    const people = (workload.data?.usersWorkloads ?? [])
+        .map((person) => person.userSummary)
+        .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+
+    // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
+    const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
+    const selectedIds = checkedIds ?? people.map((person) => person.id)
+    const canGenerate = selected.selectsPeople
+        ? selectedIds.length > 0
+        : Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
+
+    const openReport = () => {
+        const params = new URLSearchParams()
+        if (selected.selectsSprint) {
+            params.set('sprintId', sprintSelection.sprintId)
+        } else if (!selected.selectsPeople) {
+            params.set('projectId', projectSelection.projectId)
+        } else if (selectedIds.length < people.length) {
+            // Brak userId w adresie = wszystkie osoby.
+            selectedIds.forEach((userId) => params.append('userId', userId))
+        }
+        if (selected.selectsSprintCount) params.set('sprints', String(sprintCount))
+        if (name.trim()) params.set('name', name.trim())
+        navigate({ pathname: `/reports/${type}`, search: params.toString() })
+    }
 
     return (
         <div
@@ -86,7 +105,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 id="report-name"
                                 type="text"
                                 value={name}
-                                placeholder={reportGenerateDefaults.namePlaceholder}
+                                placeholder={selected.name}
                                 onChange={(event) => setName(event.target.value)}
                                 className={FIELD_CLASS}
                             />
@@ -102,7 +121,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 onChange={(event) => setType(event.target.value as ReportTypeId)}
                                 className={SELECT_CLASS}
                             >
-                                {REPORT_TYPES.map((option) => (
+                                {LIVE_REPORT_TYPES.map((option) => (
                                     <option key={option.id} value={option.id}>
                                         {option.name}
                                     </option>
@@ -111,96 +130,57 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                             <p className="mt-1.5 font-segoe-ui text-xs leading-4 text-slate-500">{selected.question}</p>
                         </div>
 
-                        {showProject && (
-                            <div>
-                                <label className={LABEL_CLASS} htmlFor="report-project">
-                                    Projekt
-                                </label>
-                                <select
-                                    id="report-project"
-                                    value={projectValue}
-                                    onChange={(event) => setProject(event.target.value)}
+                        <div>
+                            <label className={LABEL_CLASS} htmlFor="report-scope">
+                                {selected.selectsPeople ? 'Osoby' : 'Projekt'}
+                            </label>
+                            {selected.selectsPeople ? (
+                                <ReportPeopleMultiSelect
+                                    id="report-scope"
+                                    people={people}
+                                    selectedIds={selectedIds}
+                                    onChange={setCheckedIds}
+                                    isLoading={workload.isLoading}
+                                    isError={workload.isError}
                                     className={SELECT_CLASS}
-                                >
-                                    {projectOptions.map((option) => (
-                                        <option key={option} value={option}>
-                                            {option}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
+                                />
+                            ) : (
+                                <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
+                            )}
+                        </div>
 
-                        {showSprint && (
+                        {selected.selectsSprint && (
                             <div>
                                 <label className={LABEL_CLASS} htmlFor="report-sprint">
                                     Sprint
                                 </label>
+                                <ReportSprintSelect id="report-sprint" selection={sprintSelection} className={SELECT_CLASS} />
+                            </div>
+                        )}
+
+                        {selected.selectsSprintCount && (
+                            <div>
+                                <label className={LABEL_CLASS} htmlFor="report-sprint-count">
+                                    Liczba ostatnich sprintów
+                                </label>
                                 <select
-                                    id="report-sprint"
-                                    value={sprint}
-                                    onChange={(event) => setSprint(event.target.value)}
+                                    id="report-sprint-count"
+                                    value={sprintCount}
+                                    onChange={(event) => setSprintCount(Number(event.target.value))}
                                     className={SELECT_CLASS}
                                 >
-                                    {reportSprintOptions.map((option) => (
-                                        <option key={option} value={option}>
-                                            {option}
+                                    {SPRINT_COUNTS.map((count) => (
+                                        <option key={count} value={count}>
+                                            {count}
                                         </option>
                                     ))}
                                 </select>
                             </div>
                         )}
-
-                        {showOnlyMine && (
-                            <label className="flex cursor-pointer items-center gap-2 font-segoe-ui text-sm leading-5 text-slate-700 antialiased">
-                                <input
-                                    type="checkbox"
-                                    checked={onlyMine}
-                                    onChange={(event) => setOnlyMine(event.target.checked)}
-                                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-scrumdone-blue-main"
-                                />
-                                Tylko moje zadania
-                            </label>
-                        )}
-
-                        {showPeriod && (
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className={LABEL_CLASS} htmlFor="report-date-from">
-                                        Okres od
-                                    </label>
-                                    <input
-                                        id="report-date-from"
-                                        type="date"
-                                        value={dateFrom}
-                                        onChange={(event) => setDateFrom(event.target.value)}
-                                        className={DATE_CLASS}
-                                    />
-                                </div>
-                                <div>
-                                    <label className={LABEL_CLASS} htmlFor="report-date-to">
-                                        Okres do
-                                    </label>
-                                    <input
-                                        id="report-date-to"
-                                        type="date"
-                                        value={dateTo}
-                                        onChange={(event) => setDateTo(event.target.value)}
-                                        className={DATE_CLASS}
-                                    />
-                                </div>
-                            </div>
-                        )}
-
-                        {selected.params.length === 0 && (
-                            <p className="font-segoe-ui text-xs leading-4 text-slate-500">
-                                Ten raport obejmuje wszystkie projekty i nie wymaga dodatkowych parametrów.
-                            </p>
-                        )}
                     </div>
 
                     <div className="flex h-full min-w-0 flex-col rounded-[14px] border border-slate-200 bg-slate-50 px-[15px] py-[14px]">
-                        <h3 className="mb-[9px] font-segoe-ui text-[13px] leading-5 font-normal text-slate-700 antialiased">Podgląd</h3>
+                        <h3 className="mb-[9px] font-segoe-ui text-[13px] leading-5 font-normal text-slate-700 antialiased">Podgląd (przykładowe dane)</h3>
                         <ReportPreviewFrame key={selected.id}>
                             <selected.Preview />
                         </ReportPreviewFrame>
@@ -218,8 +198,9 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                     </button>
                     <button
                         type="button"
-                        onClick={onClose}
-                        className="h-[42px] w-[116px] cursor-pointer rounded-[10px] bg-scrumdone-blue-main font-segoe-ui text-sm text-white hover:bg-[#00A0DD]"
+                        onClick={openReport}
+                        disabled={!canGenerate}
+                        className="h-[42px] w-[116px] cursor-pointer rounded-[10px] bg-scrumdone-blue-main font-segoe-ui text-sm text-white hover:bg-[#00A0DD] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Wygeneruj
                     </button>

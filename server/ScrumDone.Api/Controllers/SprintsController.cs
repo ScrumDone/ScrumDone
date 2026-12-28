@@ -12,11 +12,11 @@ namespace ScrumDone.Api.Controllers
     [ApiController]
     public class SprintsController : ControllerBase
     {
-                 // sprints are created via POST /projects/{id}/sprints
+                 // sprints are created via POST /projects/{id:guid}/sprints
                  // this controller owns detail, update, delete, and assignment listing
-                 // GET /sprints/{id}/assignments loads the full sprint dataset — no pagination
+                 // GET /sprints/{id:guid}/assignments loads the full sprint dataset — no pagination
                  // client filters (priority, status, assignee, label) applied locally after load
-                 // includeAssignments=true on /projects/{id}/sprints for expand-all
+                 // includeAssignments=true on /projects/{id:guid}/sprints for expand-all
 
         private readonly ISprintsService _sprintsService;
 
@@ -25,9 +25,9 @@ namespace ScrumDone.Api.Controllers
             _sprintsService = sprintsService;
         }
 
-        // /sprints/{id}
+        // /sprints/{id:guid}
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(SprintDetailDto), StatusCodes.Status200OK)]  // ← Detail
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -36,7 +36,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _sprintsService.GetSprintByIdAsync(id));
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(SprintDetailDto), StatusCodes.Status200OK)]  // ← Detail
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -50,7 +50,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteSprint([FromRoute] Guid id)
@@ -59,11 +59,11 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /sprints/{id}/assignments
+        // /sprints/{id:guid}/assignments
         // returns all assignments for this sprint — no pagination, sprint is the natural bound
-        // backlog handled via GET /projects/{id}/assignments?backlog=true instead
+        // backlog handled via GET /projects/{id:guid}/assignments?backlog=true instead
 
-        //[HttpGet("{id}/assignments")]
+        //[HttpGet("{id:guid}/assignments")]
         //[ProducesResponseType(typeof(IEnumerable<AssignmentListItemDto>), StatusCodes.Status200OK)]
         //[ProducesResponseType(StatusCodes.Status404NotFound)]
         //[ProducesResponseType(StatusCodes.Status501NotImplemented)]

@@ -3,13 +3,34 @@ import ProjectStatusPreview from './ProjectStatusPreview'
 import ProjectPortfolioPreview from './ProjectPortfolioPreview'
 import SprintSummaryPreview from './SprintSummaryPreview'
 import TeamWorkloadPreview from './TeamWorkloadPreview'
+import TeamWorkloadReport from './TeamWorkloadReport'
+import TeamVelocityPreview from './TeamVelocityPreview'
+import TeamVelocityReport from './TeamVelocityReport'
+import SprintPlanningPreview from './SprintPlanningPreview'
+import SprintPlanningReport from './SprintPlanningReport'
 import DeadlinesPreview from './DeadlinesPreview'
 
-/** Identyfikatory typów raportów. Wartości odpowiadają enumowi ReportType na backendzie. */
-export type ReportTypeId = 'ProjectStatus' | 'ProjectPortfolio' | 'SprintSummary' | 'TeamWorkload' | 'Deadlines'
+/** Identyfikatory typów raportów, używane też w adresie strony raportu. */
+export type ReportTypeId =
+    | 'ProjectStatus'
+    | 'ProjectPortfolio'
+    | 'SprintSummary'
+    | 'TeamWorkload'
+    | 'TeamVelocity'
+    | 'SprintPlanning'
+    | 'Deadlines'
 
-/** Pola, które popup „Wygeneruj raport” pokazuje dla danego typu. */
-type ReportParam = 'project' | 'period' | 'sprint' | 'onlyMine'
+/** Parametry z adresu raportu. Każdy raport bierze te, których potrzebuje. */
+interface ReportParams {
+    userIds: string[]
+    projectId: string
+    sprintId: string
+    sprintCount: number
+}
+
+/** Z ilu ostatnich sprintów można policzyć raport. */
+export const SPRINT_COUNTS = [3, 6, 12]
+export const DEFAULT_SPRINT_COUNT = 6
 
 interface ReportTypeDefinition {
     id: ReportTypeId
@@ -19,10 +40,16 @@ interface ReportTypeDefinition {
     question: string
     /** Krótki opis pokazywany obok podglądu. */
     description: string
-    /** Parametry wymagane / dostępne w popupie. */
-    params: ReportParam[]
     /** Statyczny podgląd z przykładowymi danymi. Owijać w <ReportPreviewFrame>. */
     Preview: ComponentType
+    /** Ten sam raport na danych z API. Brak = raport jest na razie tylko makietą. */
+    Report?: ComponentType<ReportParams>
+    /** Raport obejmuje wszystkie projekty, a wybiera się osoby. Brak = wybiera się jeden projekt. */
+    selectsPeople?: boolean
+    /** Raport dotyczy jednego sprintu z wybranego projektu. */
+    selectsSprint?: boolean
+    /** Raport liczy się z ostatnich N sprintów projektu, a N wybiera się w popupie. */
+    selectsSprintCount?: boolean
 }
 
 export const REPORT_TYPES: ReportTypeDefinition[] = [
@@ -32,7 +59,6 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         question: 'Jak idzie projekt i kiedy się skończy?',
         description:
             'Postęp projektu, otwarte zadania i ile z nich jest po terminie, planowany koniec i prognoza zakończenia z tempa zespołu i estymat. Do tego otwarte zadania, terminy na 30 dni i notatki o kliencie z okresu.',
-        params: ['project', 'period'],
         Preview: ProjectStatusPreview,
     },
     {
@@ -41,7 +67,6 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         question: 'Które projekty są zagrożone opóźnieniem?',
         description:
             'Wszystkie projekty z kondycją (dobrze / uwaga / zagrożony) i jej powodem, postępem, zadaniami po terminie, porównaniem czasu z wykonaną pracą i prognozą. Najbardziej zagrożone na górze.',
-        params: [],
         Preview: ProjectPortfolioPreview,
     },
     {
@@ -50,17 +75,38 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         question: 'Czy postępy zgadzają się z deklaracjami zespołu?',
         description:
             'Co zrobiono w sprincie, co jest w toku, co czeka na kogoś i co jest po terminie. Najbliższe terminy i zalecany zakres pracy na następny sprint z sygnałem przeładowania.',
-        params: ['project', 'sprint', 'onlyMine'],
         Preview: SprintSummaryPreview,
     },
     {
         id: 'TeamWorkload',
-        name: 'Zaangażowanie zespołu',
+        name: 'Obciążenie zespołu',
         question: 'Kto ile ma pracy?',
         description:
-            'Obciążenie każdej osoby w bieżącym miesiącu i 5 kolejnych, w podziale na projekty. Godziny z estymat otwartych zadań względem pełnego etatu (168 h). Przeciążeni i osoby z wolnymi mocami wyróżnieni.',
-        params: ['project'],
+            'Obciążenie wybranych osób ze wszystkich projektów, w podziale na projekty. Godziny z estymat zadań w trwających sprintach względem 40 h. Przeciążeni i osoby z wolnymi mocami wyróżnieni.',
         Preview: TeamWorkloadPreview,
+        Report: TeamWorkloadReport,
+        selectsPeople: true,
+    },
+    {
+        id: 'TeamVelocity',
+        name: 'Tempo zespołu i prognoza',
+        question: 'Jak szybko pracujemy i kiedy skończymy?',
+        description:
+            'Godziny zaplanowane i zrobione w ostatnich zakończonych sprintach projektu oraz średnie, najniższe i najwyższe tempo. Do tego pozostały backlog, liczba sprintów do końca i prognoza zakończenia wobec planu.',
+        Preview: TeamVelocityPreview,
+        Report: TeamVelocityReport,
+        selectsSprintCount: true,
+    },
+    {
+        id: 'SprintPlanning',
+        name: 'Planowanie sprintu',
+        question: 'Ile pracy realnie wziąć do następnego sprintu?',
+        description:
+            'Zalecany zakres godzin i średnia z poprzednich sprintów projektu, a obok godziny i liczba zadań w wybranym sprincie. Status pokazuje, czy sprint jest przeładowany, w normie, czy ma za mało pracy.',
+        Preview: SprintPlanningPreview,
+        Report: SprintPlanningReport,
+        selectsSprint: true,
+        selectsSprintCount: true,
     },
     {
         id: 'Deadlines',
@@ -68,10 +114,12 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         question: 'Co i kiedy trzeba oddać?',
         description:
             'Terminy zadań i końce sprintów w najbliższych 12 tygodniach, tydzień po tygodniu. Lista zadań po terminie i terminów na najbliższe 30 dni.',
-        params: ['project'],
         Preview: DeadlinesPreview,
     },
 ]
+
+/** Typy do wyboru w popupie „Wygeneruj raport”. Makiety są pominięte, zostają jako wzór wyglądu kolejnych raportów. */
+export const LIVE_REPORT_TYPES = REPORT_TYPES.filter((type) => type.Report)
 
 export const getReportType = (id: ReportTypeId): ReportTypeDefinition =>
     REPORT_TYPES.find((t) => t.id === id) ?? (REPORT_TYPES[0] as ReportTypeDefinition)

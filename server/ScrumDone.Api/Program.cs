@@ -1,3 +1,5 @@
+using Amazon.Runtime;
+using Amazon.S3;
 using FluentValidation;
 using MicroElements.AspNetCore.OpenApi.FluentValidation;
 using MicroElements.OpenApi.FluentValidation;
@@ -5,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Scrumdone.Api.Services;
 using ScrumDone.Api.Data;
@@ -87,6 +90,7 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
 builder.Services.AddAuthorization();
 
 builder.Services.AddValidatorsFromAssemblyContaining<ValidatorAssemblyMarker>();
+ValidatorOptions.Global.DefaultRuleLevelCascadeMode = CascadeMode.Stop;
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 
 builder.Services.AddScoped<IValidatorRegistry, ServiceProviderValidatorRegistry>();
@@ -103,6 +107,26 @@ builder.Services.AddRouting(options =>
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
 builder.Services.AddTransient<IEmailService, EmailService>();
 
+builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
+
+builder.Services.AddSingleton<IAmazonS3>(sp =>
+{
+    var o = sp.GetRequiredService<IOptions<StorageOptions>>().Value;
+    if (string.IsNullOrWhiteSpace(o.AccessKey) || string.IsNullOrWhiteSpace(o.SecretKey))
+        throw new InvalidOperationException("Storage credentials are not configured.");
+
+    return new AmazonS3Client(new BasicAWSCredentials(o.AccessKey, o.SecretKey), new AmazonS3Config
+    {
+        ServiceURL = o.ServiceUrl,
+        AuthenticationRegion = o.Region,
+        // newer SDK versions add checksums that some S3-compatible stores reject
+        RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+        ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
+    });
+});
+
+builder.Services.AddTransient<IFilesService, FilesService>();
+
 builder.Services.AddTransient<ICompaniesService, CompaniesService>();
 builder.Services.AddTransient<IProjectsService, ProjectsService>();
 builder.Services.AddTransient<IAssignmentsService, AssignmentsService>();
@@ -110,6 +134,7 @@ builder.Services.AddTransient<ISprintsService, SprintsService>();
 builder.Services.AddTransient<IUsersService, UsersService>();
 builder.Services.AddTransient<IAuthService, AuthService>();
 builder.Services.AddTransient<IMessagesService, MessagesService>();
+builder.Services.AddTransient<IReportsService, ReportsService>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

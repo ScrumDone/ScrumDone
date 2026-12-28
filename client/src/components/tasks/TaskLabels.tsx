@@ -450,9 +450,9 @@ export const TaskLabels: React.FC<TaskLabelsProps> = ({ assignmentId, projectId,
         </div>
       </div>
 
-      {labels.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {labels.map((label) => (
+      <div className="flex min-h-7 flex-wrap items-center gap-1.5">
+        {labels.length > 0 ? (
+          labels.map((label) => (
             <LabelChip
               key={label.id}
               name={label.name}
@@ -460,11 +460,11 @@ export const TaskLabels: React.FC<TaskLabelsProps> = ({ assignmentId, projectId,
               disabled={isAssigning}
               onRemove={() => replaceAssignmentLabels(assignedIds.filter((id) => id !== label.id))}
             />
-          ))}
-        </div>
-      ) : (
-        <span className="text-[14px] text-slate-400">Brak</span>
-      )}
+          ))
+        ) : (
+          <span className="text-[14px] text-slate-400">Brak</span>
+        )}
+      </div>
 
       {assignError && !isMenuOpen ? <p className="mt-2 text-xs text-red-600">{assignError}</p> : null}
     </section>

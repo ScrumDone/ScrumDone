@@ -1,12 +1,13 @@
 import React from 'react'
 
-type AvatarSize = 'sm' | 'md' | 'lg' | 'xs'
+type AvatarSize = 'sm' | 'md' | 'lg' | 'xl' | 'xs'
 
 const sizeClassMap: Record<AvatarSize, string> = {
     xs: 'h-6 w-6 text-[10px]',
     sm: 'h-8 w-8 text-sm',
     md: 'h-9 w-9 text-base',
     lg: 'h-11 w-11 text-lg',
+    xl: 'h-20 w-20 text-xl',
 }
 
 interface AvatarProps {
@@ -15,6 +16,7 @@ interface AvatarProps {
     className?: string
     bgClassName?: string
     textClassName?: string
+    imageSrc?: string | null
 }
 
 const Avatar: React.FC<AvatarProps> = ({
@@ -23,8 +25,20 @@ const Avatar: React.FC<AvatarProps> = ({
     className = '',
     bgClassName = 'bg-scrumdone-blue-main',
     textClassName = 'text-white',
+    imageSrc = null,
 }) => {
     const normalizedInitials = initials.trim().slice(0, 3).toUpperCase()
+
+    if (imageSrc) {
+        return (
+            <img
+                src={imageSrc}
+                alt=""
+                className={`rounded-full object-cover ${sizeClassMap[size]} ${className}`}
+                aria-label={`Avatar ${normalizedInitials}`}
+            />
+        )
+    }
 
     return (
         <div

@@ -18,7 +18,7 @@ namespace ScrumDone.Api.Data
         public DbSet<Company> Companies { get; set; }
         public DbSet<CooperationLog> CooperationLogs { get; set; }
         public DbSet<Project> Projects { get; set; }
-        public DbSet<Assignment> Assignment { get; set; }
+        public DbSet<Assignment> Assignments { get; set; }
         public DbSet<Raport> Raports { get; set; }
         public DbSet<ContactPerson> ContactPeople { get; set; }
         public DbSet<CompanyNote> CompanyNotes { get; set; }

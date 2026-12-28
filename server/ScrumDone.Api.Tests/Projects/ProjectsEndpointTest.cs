@@ -751,7 +751,7 @@ public class ProjectsEndpointTests
                 Order = 0
             });
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Shared Task",
@@ -1800,7 +1800,7 @@ public class ProjectsEndpointTests
             );
             db.Projects.Add(new Project { Id = projectId, Name = "Project", Description = "", HexColor = "#0072B2", IsSetToScrum = true });
             db.Sprints.Add(new Sprint { Id = sprintId, ProjectId = projectId, Name = "Sprint 1", IsKanban = false });
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "Done 1", ProjectId = projectId, SprintId = sprintId, StatusId = completedStatusId },
                 new Assignment { Name = "Done 2", ProjectId = projectId, SprintId = sprintId, StatusId = completedStatusId },
                 new Assignment { Name = "In prog", ProjectId = projectId, SprintId = sprintId, StatusId = otherStatusId }
@@ -1833,7 +1833,7 @@ public class ProjectsEndpointTests
             );
             db.Projects.Add(new Project { Id = projectId, Name = "Project", Description = "", HexColor = "#0072B2", IsSetToScrum = true });
             db.Sprints.Add(new Sprint { Id = sprintId, ProjectId = projectId, Name = "Sprint 1", IsKanban = false });
-            db.Assignment.Add(new Assignment { Name = "Task", ProjectId = projectId, SprintId = sprintId, StatusId = statusId });
+            db.Assignments.Add(new Assignment { Name = "Task", ProjectId = projectId, SprintId = sprintId, StatusId = statusId });
             await db.SaveChangesAsync();
         });
 
@@ -1860,7 +1860,7 @@ public class ProjectsEndpointTests
             );
             db.Projects.Add(new Project { Id = projectId, Name = "Project", Description = "", HexColor = "#0072B2", IsSetToScrum = true });
             db.Sprints.Add(new Sprint { Id = sprintId, ProjectId = projectId, Name = "Sprint 1", IsKanban = false });
-            db.Assignment.AddRange(
+            db.Assignments.AddRange(
                 new Assignment { Name = "Task A", ProjectId = projectId, SprintId = sprintId, StatusId = completedStatusId },
                 new Assignment { Name = "Task B", ProjectId = projectId, SprintId = sprintId, StatusId = completedStatusId }
             );
