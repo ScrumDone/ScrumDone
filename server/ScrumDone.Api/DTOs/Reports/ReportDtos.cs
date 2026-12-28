@@ -102,7 +102,7 @@ namespace ScrumDone.Api.DTOs.Reports
         public Guid Id { get; set; } // lub int
         public string Name { get; set; } = string.Empty;
         public BadgeDto Status { get; set; } = new();
-        public BadgeDto? Priority { get; set; } = new();
+        public BadgeDto? Priority { get; set; }
         public DateTimeOffset? DueDate { get; set; }
         public bool IsOverdue { get; set; }
     }
@@ -264,18 +264,6 @@ namespace ScrumDone.Api.DTOs.Reports
         public int CompletedCount { get; set; }
         public decimal EstimateHours { get; set; }
         public List<AssignmentListItemDto> Assignments { get; set; } = new();
-    }
-
-    public class CompletedReportDtov1
-    {
-        public DateTimeOffset CreatedAt { get; set; }
-        public Guid? CompanyId { get; set; }
-        public Guid? ProjectId { get; set; }
-        public string? CompanyName { get; set; }
-        public string? ProjectName { get; set; }
-        public DateTimeOffset? From { get; set; }
-        public DateTimeOffset? To { get; set; }
-        public List<AssignmentListItemDto> CompletedAssingments { get; set; } = new List<AssignmentListItemDto>();
     }
     #endregion
 }
