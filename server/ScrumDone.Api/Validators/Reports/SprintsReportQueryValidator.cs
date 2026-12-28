@@ -1,7 +1,7 @@
 using FluentValidation;
 using ScrumDone.Api.DTOs.Reports;
 
-namespace ScrumDone.Api.Validators.Projects
+namespace ScrumDone.Api.Validators.Reports
 {
     public sealed class SprintsReportQueryValidator : AbstractValidator<SprintsReportQuery>
     {

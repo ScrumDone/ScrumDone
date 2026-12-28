@@ -721,4 +721,352 @@ public class ReportsEndpointTests
         Assert.Null(report.ForecastFinishDate);
         Assert.Null(report.DelayDays);
     }
+    
+    // ─────────────────────────────────────────────────────────
+    // GET /api/reports/completed-report
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetCompletedReport_WithInvalidDateRange_ReturnsBadRequestProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var from = DateTimeOffset.UtcNow.ToString("O");
+        var to = DateTimeOffset.UtcNow.AddDays(-5).ToString("O");
+
+        var response = await client.GetAsync(
+            $"/api/reports/completed-report?from={Uri.EscapeDataString(from)}&to={Uri.EscapeDataString(to)}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await TestResponse.ReadJsonAsync<ValidationProblemDetails>(response);
+        Assert.Equal(400, problem.Status);
+        Assert.True(TestResponse.HasValidationError(problem, "From"));
+    }
+
+    [Fact]
+    public async Task GetCompletedReport_NonExistentCompany_ReturnsNotFoundProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var response = await client.GetAsync($"/api/reports/completed-report?companyId={Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCompletedReport_NonExistentProject_ReturnsNotFoundProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var response = await client.GetAsync($"/api/reports/completed-report?projectId={Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCompletedReport_FiltersByCompanyAndDateRangeAndGroupsByProject()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var now = DateTimeOffset.UtcNow;
+        var companyId = Guid.NewGuid();
+        var otherCompanyId = Guid.NewGuid();
+        var projectAId = Guid.NewGuid();
+        var projectBId = Guid.NewGuid();
+        var otherCompanyProjectId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var statuses = SeedStatuses(db);
+
+            db.Companies.AddRange(
+                new Company { Id = companyId, Name = "Acme Corp" },
+                new Company { Id = otherCompanyId, Name = "Other Corp" }
+            );
+
+            db.Projects.AddRange(
+                new Project { Id = projectAId, Name = "Alpha", Description = "A", HexColor = "#111111", CompanyId = companyId },
+                new Project { Id = projectBId, Name = "Beta", Description = "B", HexColor = "#222222", CompanyId = companyId },
+                new Project { Id = otherCompanyProjectId, Name = "Gamma", Description = "C", HexColor = "#333333", CompanyId = otherCompanyId }
+            );
+
+            db.Assignments.AddRange(
+                new Assignment { Name = "A Done 1", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-2) },
+                new Assignment { Name = "A Done 2", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 3m, CompletedAt = now.AddDays(-1) },
+                new Assignment { Name = "B Done 1", ProjectId = projectBId, StatusId = statuses.DoneStatusId, TimeEstimate = 8m, CompletedAt = now.AddDays(-3) },
+                // Poza zakresem dat -> ignorowane
+                new Assignment { Name = "A Done Too Old", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 10m, CompletedAt = now.AddDays(-30) },
+                // Nieukończone -> ignorowane
+                new Assignment { Name = "A Todo", ProjectId = projectAId, StatusId = statuses.TodoStatusId, TimeEstimate = 4m, CompletedAt = now.AddDays(-1) },
+                // Inna firma -> ignorowane
+                new Assignment { Name = "Other Company Done", ProjectId = otherCompanyProjectId, StatusId = statuses.DoneStatusId, TimeEstimate = 12m, CompletedAt = now.AddDays(-1) }
+            );
+
+            return Task.CompletedTask;
+        });
+
+        var from = Uri.EscapeDataString(now.AddDays(-7).ToString("O"));
+        var to = Uri.EscapeDataString(now.ToString("O"));
+
+        using var client = app.CreateClient();
+        var response = await client.GetAsync($"/api/reports/completed-report?companyId={companyId}&from={from}&to={to}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var report = await TestResponse.ReadJsonAsync<CompletedReportDto>(response);
+        Assert.Equal(companyId, report.Scope.CompanyId);
+        Assert.Equal("Acme Corp", report.Scope.CompanyName);
+        Assert.Equal(3, report.Totals.CompletedCount);
+        Assert.Equal(16m, report.Totals.EstimateHours);
+        Assert.Equal(2, report.Totals.ProjectCount);
+
+        var alpha = report.Projects.Single(p => p.ProjectId == projectAId);
+        Assert.Equal(2, alpha.CompletedCount);
+        Assert.Equal(8m, alpha.EstimateHours);
+
+        var beta = report.Projects.Single(p => p.ProjectId == projectBId);
+        Assert.Equal(1, beta.CompletedCount);
+        Assert.Equal(8m, beta.EstimateHours);
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // GET /api/reports/burnup-report/{sprintId}
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetBurnupReport_NonExistentSprint_ReturnsNotFoundProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var response = await client.GetAsync($"/api/reports/burnup-report/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetBurnupReport_CalculatesSummaryStatusBreakdownBurnupAndOverdue()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var now = DateTimeOffset.UtcNow;
+        var startDate = now.Date.AddDays(-2);
+        var endDate = now.Date;
+
+        var projectId = Guid.NewGuid();
+        var sprintId = Guid.NewGuid();
+        var priorityId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var statuses = SeedStatuses(db);
+            db.AssignmentPriorities.Add(new AssignmentPriority
+            {
+                Id = priorityId,
+                Name = "High",
+                HexColor = "#FF0000",
+                Order = 0
+            });
+
+            db.Projects.Add(CreateProject("Burnup Project", projectId));
+            db.Sprints.Add(new Sprint
+            {
+                Id = sprintId,
+                Name = "Sprint 7",
+                ProjectId = projectId,
+                StartDate = startDate,
+                EndDate = endDate
+            });
+
+            db.Assignments.AddRange(
+                // Dzień 1: 10h dodane, ukończone w dniu 2
+                new Assignment
+                {
+                    Name = "Done Task",
+                    ProjectId = projectId,
+                    SprintId = sprintId,
+                    StatusId = statuses.DoneStatusId,
+                    PriorityId = priorityId,
+                    TimeEstimate = 10m,
+                    AddedToSprintAt = startDate,
+                    CompletedAt = startDate.AddDays(1)
+                },
+                // Dzień 2 (scope change +5h): nieukończone i po terminie (Overdue), bez priorytetu
+                new Assignment
+                {
+                    Name = "Overdue Task",
+                    ProjectId = projectId,
+                    SprintId = sprintId,
+                    StatusId = statuses.TodoStatusId,
+                    PriorityId = null,
+                    TimeEstimate = 5m,
+                    AddedToSprintAt = startDate.AddDays(1),
+                    DueDate = now.AddDays(-1)
+                }
+            );
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+        var response = await client.GetAsync($"/api/reports/burnup-report/{sprintId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var report = await TestResponse.ReadJsonAsync<SprintBurnupReportDto>(response);
+        Assert.Equal(sprintId, report.Sprint.Id);
+        Assert.Equal("Sprint 7", report.Sprint.Name);
+        Assert.Equal("Burnup Project", report.Project.Name);
+
+        Assert.Equal(2, report.Planned.Count);
+        Assert.Equal(15m, report.Planned.Hours);
+        Assert.Equal(1, report.Done.Count);
+        Assert.Equal(10m, report.Done.Hours);
+        Assert.Equal(67, report.CompletionPct);
+        Assert.Equal(1, report.OverdueCount);
+        Assert.Equal(1, report.UnfinishedTotal);
+        Assert.True(report.Unfinished.Single().IsOverdue);
+
+        Assert.Equal(2, report.StatusBreakdown.Count);
+        Assert.Equal(3, report.Burnup.Count);
+        Assert.Equal(10m, report.Burnup[0].ScopeHours);
+        Assert.Equal(0m, report.Burnup[0].DoneHours);
+        Assert.Equal(15m, report.Burnup[1].ScopeHours);
+        Assert.Equal(10m, report.Burnup[1].DoneHours);
+
+        var scopeChange = Assert.Single(report.ScopeChanges);
+        Assert.Equal(2, scopeChange.Day);
+        Assert.Equal(5m, scopeChange.DeltaHours);
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // GET /api/reports/risks-report
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetProjectsAtRiskReport_ClassifiesStatusesHandlesNoScheduleAndFilters()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var now = DateTimeOffset.UtcNow.UtcDateTime.Date;
+        var companyId = Guid.NewGuid();
+        var otherCompanyId = Guid.NewGuid();
+
+        var atRiskId = Guid.NewGuid();
+        var onTrackId = Guid.NewGuid();
+        var noScheduleId = Guid.NewGuid();
+        var inactiveId = Guid.NewGuid();
+        var otherCompanyProjectId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var statuses = SeedStatuses(db);
+
+            db.Companies.AddRange(
+                new Company { Id = companyId, Name = "Target Co" },
+                new Company { Id = otherCompanyId, Name = "Other Co" }
+            );
+
+            db.Projects.AddRange(
+                // 70% czasu minęło, 20% pracy zrobione -> AtRisk
+                new Project
+                {
+                    Id = atRiskId,
+                    Name = "At Risk Project",
+                    Description = "",
+                    HexColor = "#FF0000",
+                    CompanyId = companyId,
+                    IsActive = true,
+                    StartDate = now.AddDays(-70),
+                    ExpectedFinishDate = now.AddDays(30)
+                },
+                // 50% czasu minęło, 50% pracy zrobione -> OnTrack
+                new Project
+                {
+                    Id = onTrackId,
+                    Name = "On Track Project",
+                    Description = "",
+                    HexColor = "#00FF00",
+                    CompanyId = companyId,
+                    IsActive = true,
+                    StartDate = now.AddDays(-50),
+                    ExpectedFinishDate = now.AddDays(50)
+                },
+                // Brak dat -> No Schedule
+                new Project
+                {
+                    Id = noScheduleId,
+                    Name = "No Schedule Project",
+                    Description = "",
+                    HexColor = "#CCCCCC",
+                    CompanyId = companyId,
+                    IsActive = true,
+                    StartDate = null,
+                    ExpectedFinishDate = null
+                },
+                // Nieaktywny -> pominięty przy onlyActive=true
+                new Project
+                {
+                    Id = inactiveId,
+                    Name = "Archived Project",
+                    Description = "",
+                    HexColor = "#888888",
+                    CompanyId = companyId,
+                    IsActive = false,
+                    StartDate = now.AddDays(-100),
+                    ExpectedFinishDate = now.AddDays(-10)
+                },
+                // Inna firma -> pominięty
+                new Project
+                {
+                    Id = otherCompanyProjectId,
+                    Name = "Other Co Project",
+                    Description = "",
+                    HexColor = "#0000FF",
+                    CompanyId = otherCompanyId,
+                    IsActive = true,
+                    StartDate = now.AddDays(-50),
+                    ExpectedFinishDate = now.AddDays(50)
+                }
+            );
+
+            db.Assignments.AddRange(
+                new Assignment { Name = "AR Done", ProjectId = atRiskId, StatusId = statuses.DoneStatusId, TimeEstimate = 20m },
+                new Assignment { Name = "AR Open", ProjectId = atRiskId, StatusId = statuses.TodoStatusId, TimeEstimate = 80m },
+                new Assignment { Name = "AR Unestimated", ProjectId = atRiskId, StatusId = statuses.TodoStatusId, TimeEstimate = null },
+
+                new Assignment { Name = "OT Done", ProjectId = onTrackId, StatusId = statuses.DoneStatusId, TimeEstimate = 50m },
+                new Assignment { Name = "OT Open", ProjectId = onTrackId, StatusId = statuses.TodoStatusId, TimeEstimate = 50m },
+
+                new Assignment { Name = "NS Open", ProjectId = noScheduleId, StatusId = statuses.TodoStatusId, TimeEstimate = 10m }
+            );
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+        var response = await client.GetAsync($"/api/reports/risks-report?companyId={companyId}&onlyActive=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var report = await TestResponse.ReadJsonAsync<ProjectsAtRiskReportDto>(response);
+        Assert.Equal(3, report.Projects.Count);
+        Assert.Equal(1, report.Summary.AtRisk);
+        Assert.Equal(1, report.Summary.OnTrack);
+        Assert.Equal(0, report.Summary.Watch);
+
+        var atRisk = report.Projects.Single(p => p.ProjectId == atRiskId);
+        Assert.Equal("AtRisk", atRisk.Status);
+        Assert.Equal(1, atRisk.UnestimatedCount);
+        Assert.Equal(80m, atRisk.RemainingHours);
+
+        var onTrack = report.Projects.Single(p => p.ProjectId == onTrackId);
+        Assert.Equal("OnTrack", onTrack.Status);
+        Assert.Equal(0, onTrack.DelayDays);
+
+        var noSchedule = report.Projects.Single(p => p.ProjectId == noScheduleId);
+        Assert.Equal("No Schedule", noSchedule.Status);
+        Assert.Equal(10m, noSchedule.RemainingHours);
+    }
 }

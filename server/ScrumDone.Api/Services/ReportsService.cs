@@ -252,6 +252,395 @@ namespace ScrumDone.Api.Services
             };
         }
 
-    }
+        public async Task<CompletedReportDto> CreateCompletedReport(CompletedReportQuery query)
+        {
+            var assignments = _context.Assignments
+                .Where(a => a.Status.Name == DoneStatus)
+                .AsQueryable();
 
+            string? companyName = null;
+            string? projectName = null;
+
+            if (query.CompanyId.HasValue)
+            {
+                assignments = assignments.Where(a => a.Project.CompanyId == query.CompanyId.Value);
+                companyName = await _context.Companies
+                    .Where(c => c.Id == query.CompanyId.Value)
+                    .Select(c => c.Name)
+                    .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Company), query.CompanyId.Value);
+            }
+
+            if (query.ProjectId.HasValue)
+            {
+                assignments = assignments.Where(a => a.ProjectId == query.ProjectId.Value);
+                projectName = await _context.Projects
+                    .Where(p => p.Id == query.ProjectId.Value)
+                    .Select(p => p.Name)
+                    .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Project), query.ProjectId.Value);
+            }
+
+            if (query.From.HasValue)
+            {
+                assignments = assignments.Where(a => a.CompletedAt >= query.From.Value);
+            }
+
+            if (query.To.HasValue)
+            {
+                assignments = assignments.Where(a => a.CompletedAt <= query.To.Value);
+            }
+
+            var assignmentEntities = await assignments
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(a => a.Project)
+                .Include(a => a.Status)
+                .Include(a => a.Priority)
+                .Include(a => a.Sprint)
+                .Include(a => a.Assignees)
+                    .ThenInclude(au => au.User)
+                .Include(a => a.Labels)
+                    .ThenInclude(al => al.AssignmentLabel)
+                .OrderBy(a => a.Project.Name)
+                .ThenByDescending(a => a.CompletedAt)
+                .ToListAsync();
+
+            var rawAssignments = assignmentEntities
+                .Select(a => a.ToListItemDto())
+                .ToList();
+
+            var projectGroups = rawAssignments
+                .GroupBy(x => new { x.ProjectId, x.ProjectName })
+                .Select(g => new ProjectReportDto
+                {
+                    ProjectId = g.Key.ProjectId,
+                    Name = g.Key.ProjectName,
+                    CompletedCount = g.Count(),
+                    EstimateHours = g.Sum(x => x.TimeEstimate ?? 0),
+                    Assignments = g.Select(x => x).ToList()
+                })
+                .ToList();
+
+            return new CompletedReportDto
+            {
+                CreatedAt = DateTimeOffset.UtcNow,
+                Period = new ReportPeriodDto
+                {
+                    From = query.From,
+                    To = query.To
+                },
+                Scope = new ReportScopeDto
+                {
+                    CompanyId = query.CompanyId,
+                    CompanyName = companyName,
+                    ProjectId = query.ProjectId,
+                    ProjectName = projectName
+                },
+                Totals = new ReportTotalsDto
+                {
+                    CompletedCount = projectGroups.Sum(p => p.CompletedCount),
+                    EstimateHours = projectGroups.Sum(p => p.EstimateHours),
+                    ProjectCount = projectGroups.Count
+                },
+                Projects = projectGroups
+            };
+        }
+
+        public async Task<SprintBurnupReportDto> CreateSprintBurnupReportAsync(Guid sprintId)
+        {
+            var now = DateTimeOffset.UtcNow;
+
+            var sprint = await _context.Sprints
+                .Where(s => s.Id == sprintId)
+                .Select(s => new
+                {
+                    s.Id,
+                    s.Name,
+                    s.StartDate,
+                    s.EndDate,
+                    ProjectId = s.Project.Id,
+                    ProjectName = s.Project.Name
+                })
+                .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Sprint), sprintId);
+
+            var assignments = await _context.Assignments
+                .Where(a => a.SprintId == sprintId)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.Name,
+                    StatusId = a.Status.Id,
+                    StatusName = a.Status.Name,
+                    StatusHexColor = a.Status.HexColor,
+                    PriorityName = a.Priority != null ? a.Priority.Name : null,
+                    PriorityHexColor = a.Priority != null ? a.Priority.HexColor : null,
+                    EstimateHours = a.TimeEstimate ?? 0,
+                    a.DueDate,
+                    a.CompletedAt,
+                    AddedAt = a.AddedToSprintAt ?? a.CreatedAt
+                })
+                .ToListAsync();
+
+            var doneAssignments = assignments
+                .Where(a => a.StatusName == DoneStatus)
+                .ToList();
+
+            var plannedCount = assignments.Count;
+            var plannedHours = assignments.Sum(a => a.EstimateHours);
+            var doneCount = doneAssignments.Count;
+            var doneHours = doneAssignments.Sum(a => a.EstimateHours);
+
+            var completionPct = plannedHours > 0
+                ? (int)Math.Round((double)doneHours / (double)plannedHours * 100)
+                : (plannedCount > 0 ? (int)Math.Round((double)doneCount / plannedCount * 100) : 0);
+
+            var statusBreakdown = assignments
+                .GroupBy(a => new { a.StatusId, a.StatusName, a.StatusHexColor })
+                .Select(g => new StatusBreakdownDto
+                {
+                    StatusId = g.Key.StatusId,
+                    Name = g.Key.StatusName,
+                    HexColor = g.Key.StatusHexColor,
+                    Count = g.Count()
+                })
+                .ToList();
+
+            var unfinished = assignments
+                .Where(a => a.StatusName != DoneStatus)
+                .Select(a => new UnfinishedAssignmentDto
+                {
+                    Id = a.Id,
+                    Name = a.Name,
+                    Status = new BadgeDto { Name = a.StatusName, HexColor = a.StatusHexColor },
+                    Priority = a.PriorityName is null
+                        ? null
+                        : new BadgeDto
+                        {
+                            Name = a.PriorityName,
+                            HexColor = a.PriorityHexColor ?? string.Empty
+                        },
+                    DueDate = a.DueDate,
+                    IsOverdue = a.DueDate.HasValue && a.DueDate.Value < now
+                })
+                .OrderByDescending(a => a.IsOverdue)
+                .ThenBy(a => a.DueDate)
+                .ToList();
+
+            var overdueCount = unfinished.Count(a => a.IsOverdue);
+
+            var burnup = new List<BurnupPointDto>();
+            var scopeChanges = new List<ScopeChangeDto>();
+
+            var startDay = sprint.StartDate.Date;
+            var endDay = sprint.EndDate.Date;
+            var totalDays = (endDay - startDay).Days + 1;
+
+            decimal previousScopeHours = 0;
+
+            for (int i = 0; i < totalDays; i++)
+            {
+                var currentDay = startDay.AddDays(i);
+                var dayNumber = i + 1;
+
+                var scopeHours = assignments
+                    .Where(a => a.AddedAt.Date <= currentDay)
+                    .Sum(a => a.EstimateHours);
+
+                var doneHoursUpToDay = doneAssignments
+                    .Where(a => a.CompletedAt.HasValue && a.CompletedAt.Value.Date <= currentDay)
+                    .Sum(a => a.EstimateHours);
+
+                burnup.Add(new BurnupPointDto
+                {
+                    Day = dayNumber,
+                    Date = currentDay,
+                    ScopeHours = scopeHours,
+                    DoneHours = doneHoursUpToDay
+                });
+
+                if (i > 0 && scopeHours != previousScopeHours)
+                {
+                    scopeChanges.Add(new ScopeChangeDto
+                    {
+                        Day = dayNumber,
+                        DeltaHours = scopeHours - previousScopeHours
+                    });
+                }
+
+                previousScopeHours = scopeHours;
+            }
+
+            return new SprintBurnupReportDto
+            {
+                Sprint = new SprintInfoDto
+                {
+                    Id = sprint.Id,
+                    Name = sprint.Name,
+                    StartDate = sprint.StartDate,
+                    EndDate = sprint.EndDate
+                },
+                Project = new ProjectInfoDto
+                {
+                    Id = sprint.ProjectId,
+                    Name = sprint.ProjectName
+                },
+                GeneratedAt = now,
+                Planned = new MetricSummaryDto
+                {
+                    Count = plannedCount,
+                    Hours = plannedHours
+                },
+                Done = new MetricSummaryDto
+                {
+                    Count = doneCount,
+                    Hours = doneHours
+                },
+                CompletionPct = completionPct,
+                OverdueCount = overdueCount,
+                StatusBreakdown = statusBreakdown,
+                Burnup = burnup,
+                ScopeChanges = scopeChanges,
+                Unfinished = unfinished,
+                UnfinishedTotal = unfinished.Count
+            };
+        }
+
+        public async Task<ProjectsAtRiskReportDto> CreateProjectsAtRiskReportAsync(Guid? companyId, bool onlyActive = true)
+        {
+            var today = DateTime.UtcNow.Date;
+
+            var projectsQuery = _context.Projects.AsQueryable();
+
+            if (companyId.HasValue)
+            {
+                projectsQuery = projectsQuery.Where(p => p.CompanyId == companyId.Value);
+            }
+
+            if (onlyActive)
+            {
+                projectsQuery = projectsQuery.Where(p => p.IsActive);
+            }
+
+            var rawProjects = await projectsQuery
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Name,
+                    p.HexColor,
+                    p.StartDate,
+                    PlannedEndDate = p.ExpectedFinishDate,
+                    TotalHours = p.Assignments.Sum(a => a.TimeEstimate ?? 0),
+                    DoneHours = p.Assignments
+                        .Where(a => a.Status.Name == DoneStatus)
+                        .Sum(a => a.TimeEstimate ?? 0),
+                    UnestimatedCount = p.Assignments.Count(a => a.TimeEstimate == null || a.TimeEstimate == 0)
+                })
+                .ToListAsync();
+
+            var projectItems = new List<ProjectAtRiskItemDto>();
+
+            foreach (var p in rawProjects)
+            {
+                if (!p.StartDate.HasValue || !p.PlannedEndDate.HasValue)
+                {
+                    var remaining = Math.Max(0, p.TotalHours - p.DoneHours);
+                    var donePct = p.TotalHours > 0
+                        ? (int)Math.Round((double)p.DoneHours / (double)p.TotalHours * 100)
+                        : 0;
+
+                    projectItems.Add(new ProjectAtRiskItemDto
+                    {
+                        ProjectId = p.Id,
+                        Name = p.Name,
+                        HexColor = p.HexColor,
+                        StartDate = p.StartDate.HasValue ? DateOnly.FromDateTime(p.StartDate.Value.UtcDateTime.Date) : default,
+                        PlannedEndDate = p.PlannedEndDate.HasValue ? DateOnly.FromDateTime(p.PlannedEndDate.Value.UtcDateTime.Date) : default,
+                        WorkDonePct = donePct,
+                        DoneHours = p.DoneHours,
+                        TotalHours = p.TotalHours,
+                        RemainingHours = remaining,
+                        Status = "No Schedule",
+                        UnestimatedCount = p.UnestimatedCount
+                    });
+                    continue;
+                }
+
+                var startDate = p.StartDate.Value.UtcDateTime.Date;
+                var plannedEndDate = p.PlannedEndDate.Value.UtcDateTime.Date;
+                var totalDurationDays = Math.Max(1, (plannedEndDate - startDate).TotalDays);
+                var elapsedDays = Math.Max(0, (today - startDate).TotalDays);
+
+                var timeElapsedPct = (int)Math.Round(Math.Clamp(elapsedDays / totalDurationDays * 100, 0, 100));
+
+                var remainingHours = Math.Max(0, p.TotalHours - p.DoneHours);
+                var workDonePct = p.TotalHours > 0
+                    ? (int)Math.Round((double)p.DoneHours / (double)p.TotalHours * 100)
+                    : 0;
+
+                DateTime? forecastEndDate = null;
+                int delayDays = 0;
+
+                if (p.TotalHours > 0 && remainingHours == 0)
+                {
+                    forecastEndDate = today;
+                    delayDays = Math.Max(0, (today - plannedEndDate).Days);
+                }
+                else if (p.DoneHours > 0 && elapsedDays > 0)
+                {
+                    var velocityHoursPerDay = (double)p.DoneHours / elapsedDays;
+                    var estimatedDaysLeft = (double)remainingHours / velocityHoursPerDay;
+                    forecastEndDate = today.AddDays(Math.Ceiling(estimatedDaysLeft));
+                    delayDays = Math.Max(0, (forecastEndDate.Value - plannedEndDate).Days);
+                }
+
+                string status;
+                var pctGap = timeElapsedPct - workDonePct;
+
+                if (delayDays > 14 || pctGap >= 20)
+                {
+                    status = "AtRisk";
+                }
+                else if (delayDays > 0 || pctGap >= 10)
+                {
+                    status = "Watch";
+                }
+                else
+                {
+                    status = "OnTrack";
+                }
+
+                projectItems.Add(new ProjectAtRiskItemDto
+                {
+                    ProjectId = p.Id,
+                    Name = p.Name,
+                    HexColor = p.HexColor,
+                    StartDate = DateOnly.FromDateTime(startDate),
+                    PlannedEndDate = DateOnly.FromDateTime(plannedEndDate),
+                    TimeElapsedPct = timeElapsedPct,
+                    WorkDonePct = workDonePct,
+                    DoneHours = p.DoneHours,
+                    TotalHours = p.TotalHours,
+                    RemainingHours = remainingHours,
+                    ForecastEndDate = forecastEndDate.HasValue ? DateOnly.FromDateTime(forecastEndDate.Value) : null,
+                    DelayDays = delayDays,
+                    Status = status,
+                    UnestimatedCount = p.UnestimatedCount
+                });
+            }
+
+            return new ProjectsAtRiskReportDto
+            {
+                GeneratedAt = DateOnly.FromDateTime(today),
+                Summary = new ProjectsAtRiskSummaryDto
+                {
+                    AtRisk = projectItems.Count(p => p.Status == "AtRisk"),
+                    Watch = projectItems.Count(p => p.Status == "Watch"),
+                    OnTrack = projectItems.Count(p => p.Status == "OnTrack")
+                },
+                Projects = projectItems
+                    .OrderByDescending(p => p.DelayDays)
+                    .ThenByDescending(p => p.TimeElapsedPct - p.WorkDonePct)
+                    .ToList()
+            };
+        }
+    }
 }
