@@ -1,4 +1,5 @@
-﻿using ScrumDone.Api.Data.Common;
+﻿using System.Text.Json.Serialization;
+using ScrumDone.Api.Data.Common;
 
 namespace ScrumDone.Api.Data
 {
@@ -36,5 +37,16 @@ namespace ScrumDone.Api.Data
         Assignment,
         Project,
         Message
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public enum ReportType
+    {
+        Workload,
+        Sprints,
+        SprintsVelocity,
+        Completed,
+        SprintBurnup,
+        ProjectsAtRisk
     }
 }

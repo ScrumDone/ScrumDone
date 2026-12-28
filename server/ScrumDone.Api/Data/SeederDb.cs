@@ -624,13 +624,6 @@ public class DatabaseSeeder
             .RuleFor(r => r.Name, f => f.PickRandom("Raport: ", "Podsumowanie: ", "Analiza: ") + f.Commerce.ProductName())
             .RuleFor(r => r.AuthorId, f => f.PickRandom(users).Id)
             .RuleFor(r => r.CreatedAt, f => now)
-            .RuleFor(l => l.UpdatedAt, f =>
-            {
-                if (f.Random.Bool())
-                    return now;
-                else    
-                    return DateTimeOffset.Now;
-            })
             .RuleFor(r => r.IsDeleted, f => false);
 
         var raports = raportFaker.Generate(10);

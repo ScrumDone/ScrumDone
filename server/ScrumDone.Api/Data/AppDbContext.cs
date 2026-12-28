@@ -116,6 +116,25 @@ namespace ScrumDone.Api.Data
                     modelBuilder.Entity(entityType.ClrType).HasQueryFilter(lambda);
                 }
             }
+
+            modelBuilder.Entity<Raport>(entity =>
+            {
+                entity.HasOne(r => r.Author)
+                    .WithMany(u => u.CreatedRaports) // upewnij się, że używasz kolekcji raportów z encji User
+                    .HasForeignKey(r => r.AuthorId)
+                    .IsRequired(false)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.Property(r => r.Type)
+                    .HasConversion<string>()
+                    .HasMaxLength(50);
+
+                entity.Property(r => r.ParametersJson).HasColumnType("jsonb");
+                
+                entity.Property(r => r.DataJson).HasColumnType("jsonb");
+
+                entity.HasIndex(r => new { r.IsSaved, r.ExpiresAt });
+            });
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
