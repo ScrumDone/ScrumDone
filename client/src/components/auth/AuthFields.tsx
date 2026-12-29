@@ -10,7 +10,8 @@ const fieldClassName = (invalid: boolean) =>
 
 type AuthTextFieldProps = {
     label: string;
-    error?: string;
+    /** Brak albo undefined = pole bez błędu (formularze przekazują np. fieldErrors.name, które bywa undefined). */
+    error?: string | undefined;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'className'>;
 
 export const AuthTextField: React.FC<AuthTextFieldProps> = ({ label, id, error, ...inputProps }) => {
@@ -42,7 +43,8 @@ export const AuthTextField: React.FC<AuthTextFieldProps> = ({ label, id, error, 
 
 type AuthPasswordFieldProps = {
     label: string;
-    error?: string;
+    /** Brak albo undefined = pole bez błędu. */
+    error?: string | undefined;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'className' | 'type'>;
 
 export const AuthPasswordField: React.FC<AuthPasswordFieldProps> = ({

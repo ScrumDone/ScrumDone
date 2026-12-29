@@ -97,7 +97,7 @@ const SettingsPage: React.FC = () => {
                 onError: (error) => {
                     if (error instanceof ApiError) {
                         const fieldError = nameErrorFromApi(error)
-                        if (error.errors && (error.errors.Name || error.errors.name)) {
+                        if (error.errors && (error.errors['Name'] || error.errors['name'])) {
                             setNameError(fieldError)
                         } else {
                             setFormError(fieldError)

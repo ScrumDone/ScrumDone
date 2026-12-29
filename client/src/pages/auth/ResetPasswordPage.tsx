@@ -9,9 +9,10 @@ import PasswordRequirements, {
 import { ApiError, type ApiValidationErrors } from '../../api/client';
 import { resetPassword } from '../../api/auth';
 
+// `| undefined`: błąd pola czyścimy, wpisując undefined (wymóg exactOptionalPropertyTypes).
 type FieldErrors = {
-    password?: string;
-    passwordRepeat?: string;
+    password?: string | undefined;
+    passwordRepeat?: string | undefined;
 };
 
 function messagesFor(errors: ApiValidationErrors | undefined, names: string[]) {
