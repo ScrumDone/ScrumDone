@@ -17,6 +17,8 @@ namespace ScrumDone.Api.Services
 {
     public class UsersService : IUsersService
     {
+        public const string AdminRole = "Admin";
+
         private readonly AppDbContext _context;
         private RoleManager<IdentityRole<Guid>> _roleManager;
         private UserManager<User> _userManager;
@@ -139,7 +141,15 @@ namespace ScrumDone.Api.Services
             await transaction.CommitAsync();
         } 
 
-        public async Task<IEnumerable<RoleDto>> ModifyRolesAsync(Guid id, UserAddRolesDto dto)
+        public async Task<IEnumerable<RoleDto>> GetRolesOfUserAsync(Guid userId)
+        {
+            var user = await _userManager.FindByIdAsync(userId.ToString())
+                ?? throw new NotFoundException(nameof(User), userId);
+
+            return await GetRoleDtosAsync(user);
+        }
+
+        public async Task<IEnumerable<RoleDto>> ModifyRolesAsync(Guid id, UserAddRolesDto dto, Guid? currentUserId)
         {
             if (dto.RolesIds.Count == 0)
                 throw new BadRequestException("At least one role is required.");
@@ -169,6 +179,15 @@ namespace ScrumDone.Api.Services
                 throw new BadRequestException("No valid role provided");
             }
 
+            // Admin nie może odebrać roli Admin samemu sobie (np. przez pomyłkę – nie miałby jak jej odzyskać).
+            // Sprawdzane przed transakcją, więc role zostają nietknięte.
+            if (currentUserId == id
+                && rolesRemoveNames.Contains(AdminRole)
+                && await _userManager.IsInRoleAsync(user, AdminRole))
+            {
+                throw new BadRequestException("You cannot remove your own Admin role.");
+            }
+
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
             foreach (var role in rolesAddNames)
@@ -193,14 +212,17 @@ namespace ScrumDone.Api.Services
 
             await transaction.CommitAsync();
 
+            return await GetRoleDtosAsync(user);
+        }
+
+        private async Task<List<RoleDto>> GetRoleDtosAsync(User user)
+        {
             var roleNames = await _userManager.GetRolesAsync(user);
 
-            var roles = await _roleManager.Roles
+            return await _roleManager.Roles
                 .Where(r => r.Name != null && roleNames.Contains(r.Name))
                 .Select(r => new RoleDto(r.Id, r.Name!))
                 .ToListAsync();
-
-            return roles;
         }
     }
 }

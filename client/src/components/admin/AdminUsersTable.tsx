@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { getRoles, type AuthRole } from '../../api/auth'
 import { useUsers } from '../../hooks/users/useUsers'
+import { useUserRoles } from '../../hooks/users/useUserRoles'
+import { useCurrentUser } from '../../hooks/users/useCurrentUser'
 import {
     useAdminUpdateUser,
     useBlockUser,
@@ -25,6 +27,9 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 const ROLE_ORDER = ['Admin', 'ProjectManager', 'StandardUser']
+
+const ADMIN_ROLE_NAME = 'Admin'
+const SELF_ADMIN_MESSAGE = 'Nie możesz odebrać sobie roli Admin.'
 
 const fieldClassName = (invalid: boolean) =>
     `h-11 w-full rounded-[10px] border bg-white px-3 font-segoe-ui text-[14px] text-[#0A0A0A] outline-none placeholder:text-[#94A3B8] ${
@@ -77,6 +82,14 @@ function isValidEmail(value: string) {
 function apiMessage(error: unknown): string {
     if (error instanceof ApiError) return error.message
     return 'Nie udało się zapisać zmian.'
+}
+
+/** Błąd zapisu ról. Blokadę „nie odbieraj sobie Admina” backend zwraca po angielsku – tłumaczymy ją. */
+function rolesSaveMessage(error: unknown): string {
+    if (error instanceof ApiError && error.status === 400 && /own Admin role/i.test(error.message)) {
+        return SELF_ADMIN_MESSAGE
+    }
+    return apiMessage(error)
 }
 
 type OverlayProps = {
@@ -132,8 +145,19 @@ const AdminUsersTable: React.FC = () => {
     const [blockError, setBlockError] = useState<string | null>(null)
 
     const [rolesUser, setRolesUser] = useState<UserSummary | null>(null)
-    const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([])
+    /** null = użytkownik jeszcze nic nie zmienił, więc zaznaczone są obecne role z API. */
+    const [selectedRoleIds, setSelectedRoleIds] = useState<string[] | null>(null)
     const [rolesError, setRolesError] = useState<string | null>(null)
+    /** Drugi krok modalu: „Odebrać rolę …?”. */
+    const [confirmingRemoval, setConfirmingRemoval] = useState(false)
+
+    const { currentUserId } = useCurrentUser()
+    const {
+        data: currentRoles,
+        isLoading: isLoadingCurrentRoles,
+        isError: isCurrentRolesError,
+        refetch: refetchCurrentRoles,
+    } = useUserRoles(rolesUser?.id ?? null)
 
     const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
@@ -155,11 +179,23 @@ const AdminUsersTable: React.FC = () => {
         setEditFormError(null)
     }, [editingUser])
 
-    useEffect(() => {
-        if (!rolesUser) return
-        setSelectedRoleIds([])
+    const currentRoleIds = currentRoles?.map((role) => role.id) ?? []
+    const effectiveRoleIds = selectedRoleIds ?? currentRoleIds
+    const adminRoleId = roles.find((role) => role.name === ADMIN_ROLE_NAME)?.id
+    // Własne konto z rolą Admin: tej roli nie da się odznaczyć.
+    const isOwnAdminLocked =
+        !!rolesUser && rolesUser.id === currentUserId && !!adminRoleId && currentRoleIds.includes(adminRoleId)
+    /** Role, które zapis odbierze (są teraz, a nie są zaznaczone). */
+    const rolesToRemove = (currentRoles ?? []).filter((role) => !effectiveRoleIds.includes(role.id))
+    const canSaveRoles = !!currentRoles && !isSavingRoles
+
+    const openRoles = (user: UserSummary) => {
+        setStatusMessage(null)
+        setSelectedRoleIds(null)
         setRolesError(null)
-    }, [rolesUser])
+        setConfirmingRemoval(false)
+        setRolesUser(user)
+    }
 
     const openEdit = (user: UserSummary) => {
         setStatusMessage(null)
@@ -244,31 +280,49 @@ const AdminUsersTable: React.FC = () => {
     }
 
     const toggleRole = (roleId: string) => {
-        setSelectedRoleIds((current) =>
-            current.includes(roleId) ? current.filter((id) => id !== roleId) : [...current, roleId],
+        if (isOwnAdminLocked && roleId === adminRoleId) return
+        setSelectedRoleIds(
+            effectiveRoleIds.includes(roleId)
+                ? effectiveRoleIds.filter((id) => id !== roleId)
+                : [...effectiveRoleIds, roleId],
         )
         setRolesError(null)
     }
 
-    const handleSaveRoles = () => {
+    const saveSelectedRoles = () => {
         if (!rolesUser) return
-        if (selectedRoleIds.length === 0) {
-            setRolesError('Wybierz co najmniej jedną rolę.')
-            return
-        }
-
         saveRoles(
-            { id: rolesUser.id, dto: { rolesIds: selectedRoleIds } },
+            { id: rolesUser.id, dto: { rolesIds: effectiveRoleIds } },
             {
                 onSuccess: () => {
                     setRolesUser(null)
                     setStatusMessage(`Zapisano role użytkownika ${rolesUser.name}.`)
                 },
                 onError: (error) => {
-                    setRolesError(apiMessage(error))
+                    setRolesError(rolesSaveMessage(error))
                 },
             },
         )
+    }
+
+    const handleSaveRoles = () => {
+        if (!rolesUser || !canSaveRoles) return
+        if (effectiveRoleIds.length === 0) {
+            setRolesError('Wybierz co najmniej jedną rolę.')
+            return
+        }
+        // Druga linia obrony (UI i tak nie pozwala odznaczyć). Ostateczną blokadę robi backend.
+        if (isOwnAdminLocked && adminRoleId && !effectiveRoleIds.includes(adminRoleId)) {
+            setRolesError(SELF_ADMIN_MESSAGE)
+            return
+        }
+        // Odbieranie ról wymaga potwierdzenia; samo dodawanie zapisuje się od razu.
+        if (rolesToRemove.length > 0) {
+            setRolesError(null)
+            setConfirmingRemoval(true)
+            return
+        }
+        saveSelectedRoles()
     }
 
     return (
@@ -333,10 +387,7 @@ const AdminUsersTable: React.FC = () => {
                                             <button
                                                 type="button"
                                                 className={actionButtonClassName}
-                                                onClick={() => {
-                                                    setStatusMessage(null)
-                                                    setRolesUser(user)
-                                                }}
+                                                onClick={() => openRoles(user)}
                                             >
                                                 Role
                                             </button>
@@ -507,45 +558,130 @@ const AdminUsersTable: React.FC = () => {
                 <Overlay
                     title={`Role: ${rolesUser.name}`}
                     onClose={() => setRolesUser(null)}
-                    enterToSubmit={getEnterToSubmitProps(handleSaveRoles, !isSavingRoles)}
+                    // Krok potwierdzenia odebrania ról: bez Entera, jak przy blokadzie (akcja odbierająca uprawnienia).
+                    {...(confirmingRemoval
+                        ? {}
+                        : { enterToSubmit: getEnterToSubmitProps(handleSaveRoles, canSaveRoles) })}
                 >
-                    <p className="mb-4 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
-                        Zapis zastępuje cały zestaw ról. Lista nie pokazuje aktualnych ról użytkownika.
-                    </p>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Role">
-                        {orderedRoles.map((role) => {
-                            const selected = selectedRoleIds.includes(role.id)
-
-                            return (
+                    {confirmingRemoval ? (
+                        <>
+                            <p className="font-segoe-ui text-[14px] leading-6 text-[#334155]">
+                                Odebrać użytkownikowi <span className="font-semibold text-[#0A0A0A]">{rolesUser.name}</span>{' '}
+                                {rolesToRemove.length === 1 ? 'rolę' : 'role'}:{' '}
+                                <span className="font-semibold text-[#0A0A0A]">
+                                    {rolesToRemove.map((role) => roleLabel(role.name)).join(', ')}
+                                </span>
+                                ?
+                            </p>
+                            <p className="mt-2 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
+                                Użytkownik od razu straci uprawnienia {rolesToRemove.length === 1 ? 'tej roli' : 'tych ról'}.
+                            </p>
+                            {rolesError && (
+                                <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                                    {rolesError}
+                                </p>
+                            )}
+                            <div className="mt-5 flex justify-end gap-3">
                                 <button
-                                    key={role.id}
                                     type="button"
-                                    aria-pressed={selected}
-                                    onClick={() => toggleRole(role.id)}
-                                    className={`inline-flex h-8 items-center rounded-full border bg-white px-4 font-segoe-ui text-[14px] leading-none transition-colors ${
-                                        selected
-                                            ? 'border-[#00BFFF] text-[#00BFFF]'
-                                            : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'
-                                    }`}
+                                    className={secondaryButtonClassName}
+                                    disabled={isSavingRoles}
+                                    onClick={() => {
+                                        setRolesError(null)
+                                        setConfirmingRemoval(false)
+                                    }}
                                 >
-                                    {roleLabel(role.name)}
+                                    Wróć
                                 </button>
-                            )
-                        })}
-                    </div>
-                    {rolesError && (
-                        <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
-                            {rolesError}
-                        </p>
+                                <button
+                                    type="button"
+                                    className={dangerButtonClassName}
+                                    disabled={isSavingRoles}
+                                    onClick={saveSelectedRoles}
+                                >
+                                    {isSavingRoles
+                                        ? 'Zapisywanie...'
+                                        : rolesToRemove.length === 1
+                                          ? 'Odbierz rolę'
+                                          : 'Odbierz role'}
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <p className="mb-4 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
+                                Zaznaczone są obecne role użytkownika. Zapis zastępuje cały zestaw ról.
+                            </p>
+                            {isLoadingCurrentRoles ? (
+                                <p className="font-segoe-ui text-[14px] leading-5 text-[#64748B]" role="status">
+                                    Ładowanie ról...
+                                </p>
+                            ) : isCurrentRolesError || !currentRoles ? (
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <p className="font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                                        Nie udało się pobrać obecnych ról użytkownika.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className={actionButtonClassName}
+                                        onClick={() => void refetchCurrentRoles()}
+                                    >
+                                        Spróbuj ponownie
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="flex flex-wrap gap-2" role="group" aria-label="Role">
+                                        {orderedRoles.map((role) => {
+                                            const selected = effectiveRoleIds.includes(role.id)
+                                            const locked = isOwnAdminLocked && role.id === adminRoleId
+
+                                            return (
+                                                <button
+                                                    key={role.id}
+                                                    type="button"
+                                                    aria-pressed={selected}
+                                                    disabled={locked}
+                                                    title={locked ? SELF_ADMIN_MESSAGE : undefined}
+                                                    onClick={() => toggleRole(role.id)}
+                                                    className={`inline-flex h-8 items-center rounded-full border bg-white px-4 font-segoe-ui text-[14px] leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                                                        selected
+                                                            ? 'border-[#00BFFF] text-[#00BFFF]'
+                                                            : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'
+                                                    }`}
+                                                >
+                                                    {roleLabel(role.name)}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                    {isOwnAdminLocked && (
+                                        <p className="mt-3 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
+                                            To twoje konto – {SELF_ADMIN_MESSAGE.charAt(0).toLowerCase() + SELF_ADMIN_MESSAGE.slice(1)}
+                                        </p>
+                                    )}
+                                </>
+                            )}
+                            {rolesError && (
+                                <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">
+                                    {rolesError}
+                                </p>
+                            )}
+                            <div className="mt-5 flex justify-end gap-3">
+                                <button type="button" className={secondaryButtonClassName} onClick={() => setRolesUser(null)}>
+                                    Anuluj
+                                </button>
+                                <button
+                                    type="button"
+                                    className={primaryButtonClassName}
+                                    disabled={!canSaveRoles}
+                                    onClick={handleSaveRoles}
+                                >
+                                    {isSavingRoles ? 'Zapisywanie...' : 'Zapisz role'}
+                                </button>
+                            </div>
+                        </>
                     )}
-                    <div className="mt-5 flex justify-end gap-3">
-                        <button type="button" className={secondaryButtonClassName} onClick={() => setRolesUser(null)}>
-                            Anuluj
-                        </button>
-                        <button type="button" className={primaryButtonClassName} disabled={isSavingRoles} onClick={handleSaveRoles}>
-                            {isSavingRoles ? 'Zapisywanie...' : 'Zapisz role'}
-                        </button>
-                    </div>
                 </Overlay>
             )}
         </section>

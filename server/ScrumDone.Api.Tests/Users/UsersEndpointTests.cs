@@ -712,4 +712,130 @@ public class UsersEndpointTests
             response.StatusCode == HttpStatusCode.NotFound || response.StatusCode == HttpStatusCode.BadRequest,
             $"Expected 404 or 400, but got {response.StatusCode}");
     }
+
+    // ─────────────────────────────────────────────────────────
+    // GET /api/users/{id}/roles + blokada odebrania sobie roli Admin
+    // ─────────────────────────────────────────────────────────
+
+    private static async Task<Guid> SeedNamedRole(ScrumDoneApiFactory app, string name)
+    {
+        var id = Guid.NewGuid();
+        await app.SeedDatabaseAsync(async db =>
+        {
+            db.Roles.Add(new IdentityRole<Guid> { Id = id, Name = name, NormalizedName = name.ToUpperInvariant() });
+            await db.SaveChangesAsync();
+        });
+        return id;
+    }
+
+    private static async Task AddUserToRoles(ScrumDoneApiFactory app, User user, params string[] roles)
+    {
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(user.Id.ToString());
+        var result = await userManager.AddToRolesAsync(dbUser!, roles);
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+
+    private static async Task<IList<string>> GetDbRoles(ScrumDoneApiFactory app, Guid userId)
+    {
+        using var scope = app.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var dbUser = await userManager.FindByIdAsync(userId.ToString());
+        return await userManager.GetRolesAsync(dbUser!);
+    }
+
+    [Fact]
+    public async Task GetRolesOfUser_ExistingUser_ReturnsCurrentRoles()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var adminRoleId = await SeedNamedRole(app, "Admin");
+        var pmRoleId = await SeedNamedRole(app, "ProjectManager");
+        await SeedNamedRole(app, "StandardUser");
+        var user = await SeedUser(app, userName: "rolesreader", email: "rolesreader@example.com");
+        await AddUserToRoles(app, user, "Admin", "ProjectManager");
+
+        using var client = app.CreateClient();
+        var response = await client.GetAsync($"/api/users/{user.Id}/roles");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var roles = await TestResponse.ReadJsonAsync<List<RoleDto>>(response);
+        Assert.Equal(2, roles.Count);
+        Assert.Contains(roles, r => r.Id == adminRoleId && r.Name == "Admin");
+        Assert.Contains(roles, r => r.Id == pmRoleId && r.Name == "ProjectManager");
+    }
+
+    [Fact]
+    public async Task GetRolesOfUser_NonExistentUser_ReturnsNotFoundProblem()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var response = await client.GetAsync($"/api/users/{Guid.NewGuid()}/roles");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
+        Assert.Equal(404, problem.Status);
+    }
+
+    [Fact]
+    public async Task PutRoles_RemovingOwnAdminRole_ReturnsBadRequestAndKeepsRoles()
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedNamedRole(app, "Admin");
+        var standardRoleId = await SeedNamedRole(app, "StandardUser");
+        var me = await SeedUser(app, userName: "selfadmin", email: "selfadmin@example.com");
+        await AddUserToRoles(app, me, "Admin");
+        using var client = await CreateAuthenticatedClient(app, "selfadmin");
+
+        var dto = new UserAddRolesDto { RolesIds = new List<Guid> { standardRoleId } };
+        var response = await client.PutAsJsonAsync($"/api/users/{me.Id}/roles", dto);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
+        Assert.Equal("You cannot remove your own Admin role.", problem.Detail);
+
+        // Nic się nie zmieniło: dalej tylko Admin, StandardUser nie został dodany.
+        var roles = await GetDbRoles(app, me.Id);
+        Assert.Equal(new[] { "Admin" }, roles);
+    }
+
+    [Fact]
+    public async Task PutRoles_OwnRolesKeepingAdmin_ReturnsOk()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var adminRoleId = await SeedNamedRole(app, "Admin");
+        var pmRoleId = await SeedNamedRole(app, "ProjectManager");
+        var me = await SeedUser(app, userName: "selfadmin2", email: "selfadmin2@example.com");
+        await AddUserToRoles(app, me, "Admin");
+        using var client = await CreateAuthenticatedClient(app, "selfadmin2");
+
+        var dto = new UserAddRolesDto { RolesIds = new List<Guid> { adminRoleId, pmRoleId } };
+        var response = await client.PutAsJsonAsync($"/api/users/{me.Id}/roles", dto);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var roles = await GetDbRoles(app, me.Id);
+        Assert.Contains("Admin", roles);
+        Assert.Contains("ProjectManager", roles);
+    }
+
+    [Fact]
+    public async Task PutRoles_RemovingAdminFromOtherUser_ReturnsOk()
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedNamedRole(app, "Admin");
+        var standardRoleId = await SeedNamedRole(app, "StandardUser");
+        var me = await SeedUser(app, userName: "adminme", email: "adminme@example.com");
+        var other = await SeedUser(app, userName: "adminother", email: "adminother@example.com");
+        await AddUserToRoles(app, me, "Admin");
+        await AddUserToRoles(app, other, "Admin");
+        using var client = await CreateAuthenticatedClient(app, "adminme");
+
+        var dto = new UserAddRolesDto { RolesIds = new List<Guid> { standardRoleId } };
+        var response = await client.PutAsJsonAsync($"/api/users/{other.Id}/roles", dto);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var roles = await GetDbRoles(app, other.Id);
+        Assert.Equal(new[] { "StandardUser" }, roles);
+    }
 }

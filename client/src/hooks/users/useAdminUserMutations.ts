@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminUpdateUser, blockUser, setUserRoles } from '../../api/users';
 import type { UserAddRolesDto, UserUpdateAsAdminDto } from '../../types/user';
+import { userRolesQueryKey } from './useUserRoles';
 
 export function useAdminUpdateUser() {
     const queryClient = useQueryClient();
@@ -29,7 +30,9 @@ export function useSetUserRoles() {
 
     return useMutation({
         mutationFn: ({ id, dto }: { id: string; dto: UserAddRolesDto }) => setUserRoles(id, dto),
-        onSuccess: () => {
+        onSuccess: (roles, { id }) => {
+            // Serwer zwraca nowy zestaw ról – od razu w cache, żeby kolejne otwarcie modalu pokazało aktualny stan.
+            queryClient.setQueryData(userRolesQueryKey(id), roles);
             void queryClient.invalidateQueries({ queryKey: ['users'] });
         },
     });
