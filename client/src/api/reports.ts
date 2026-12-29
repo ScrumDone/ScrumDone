@@ -1,9 +1,14 @@
 import { apiGet } from './client';
-import type { ReportProjectsAtRiskDto, ReportSprintsDto, ReportVelocityDto, ReportWorkloadDto } from '../types/report';
+import type { ReportProjectsAtRiskDto, ReportSprintBurnupDto, ReportSprintsDto, ReportVelocityDto, ReportWorkloadDto } from '../types/report';
 
 /** Raport 1: projekty zagrożone opóźnieniem. Bez parametrów backend bierze aktywne projekty wszystkich klientów. */
 export function getProjectsAtRiskReport() {
   return apiGet<ReportProjectsAtRiskDto>('/api/reports/risks-report');
+}
+
+/** Raport 2: podsumowanie sprintu z burnupem. */
+export function getSprintBurnupReport(sprintId: string) {
+  return apiGet<ReportSprintBurnupDto>(`/api/reports/burnup-report/${sprintId}`);
 }
 
 /** Raport 3: tempo zespołu i prognoza. nPastSprints musi być większe od 0. */
