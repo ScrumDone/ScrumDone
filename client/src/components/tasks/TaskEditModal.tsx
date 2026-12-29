@@ -7,6 +7,7 @@ import { useUpdateAssignment } from '../../hooks/assignments/useUpdateAssignment
 import { useUpdateAssignees } from '../../hooks/assignments/useUpdateAssignees';
 import type { UpdateAssignmentDto } from '../../types/assignment';
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
+import { toastApiError } from '../../lib/apiErrorMessage';
 
 export type TaskEditDraft = {
   id: string;
@@ -102,10 +103,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, teamMembers
           { id: formData.id, data: { userIds: formData.assigneeIds } },
           {
             onSuccess: () => onClose(),
-            onError: (error) => {
-              console.error('Błąd zmiany osoby przypisanej:', error);
-              alert('Zadanie zapisane, ale nie udało się zmienić osoby przypisanej.');
-            },
+            onError: (error) => toastApiError(error, 'Zadanie zapisane, ale nie udało się zmienić osoby przypisanej.'),
           },
         );
         return;
@@ -118,10 +116,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, teamMembers
       { id: formData.id, data: payload },
       {
         onSuccess: finishSave,
-        onError: (error) => {
-          console.error('Błąd edycji zadania:', error);
-          alert('Wystąpił błąd podczas zapisywania zadania.');
-        },
+        onError: (error) => toastApiError(error, 'Nie udało się zapisać zadania.'),
       },
     );
   };

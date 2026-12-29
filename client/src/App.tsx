@@ -22,6 +22,8 @@ import RegisterInvitationPage from './pages/auth/RegisterInvitationPage'
 import AdminPanelPage from './pages/admin/AdminPanelPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import RequireAuth from './components/auth/RequireAuth'
+import NotFoundPage from './pages/errors/NotFoundPage'
+import ForbiddenPage from './pages/errors/ForbiddenPage'
 
 const App: React.FC = () => {
   return (
@@ -57,6 +59,9 @@ const App: React.FC = () => {
         <Route path="/files" element={<FilesPage />} />
         <Route path="/panel-administratora" element={<AdminPanelPage />} />
         <Route path="/ustawienia" element={<SettingsPage />} />
+        <Route path="/403" element={<ForbiddenPage />} />
+        {/* Każdy inny adres. Wewnątrz RequireAuth: niezalogowany trafi najpierw na logowanie. */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
     {/* <ReactQueryDevtools initialIsOpen={true} /> */}

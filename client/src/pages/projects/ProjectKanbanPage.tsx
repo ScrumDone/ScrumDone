@@ -41,6 +41,7 @@ import { useAssignmentMoveNotice } from '../../hooks/assignments/useOptimisticAs
 import { useDeleteAssignment } from '../../hooks/assignments/useDeleteAssignment';
 import { assignmentToKanbanCard } from '../../lib/assignmentMappers';
 import { taskDropAnimation } from '../../lib/dndDropAnimation';
+import { toastApiError } from '../../lib/apiErrorMessage';
 import { findKanbanAssignment, findKanbanStatusIdForTask } from '../../utils/kanbanAssignmentCache';
 import type { Assignment, AssignmentPriority } from '../../types/assignment';
 import type { ProjectAssignmentLabel } from '../../types/project';
@@ -418,10 +419,7 @@ const ProjectKanbanPage: React.FC = () => {
           console.log('[Kanban] Usuwanie zakończone sukcesem:', task.id);
         }
       },
-      onError: (error) => {
-        console.error('Błąd usuwania zadania:', error);
-        alert('Wystąpił błąd podczas usuwania zadania.');
-      },
+      onError: (error) => toastApiError(error, 'Nie udało się usunąć zadania.'),
     });
   };
 

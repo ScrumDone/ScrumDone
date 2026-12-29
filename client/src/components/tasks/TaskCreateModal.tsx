@@ -15,7 +15,8 @@ import {
 } from '../../utils/labelDisplay';
 import { parseTimeEstimate, sanitizeTimeEstimateInput, TIME_ESTIMATE_MAX } from '../../utils/timeEstimate';
 import { uploadFile } from '../../api/files';
-import { ApiError } from '../../api/client';
+import { toastApiError } from '../../lib/apiErrorMessage';
+import { showToast } from '../../lib/toast';
 import {
   ALLOWED_FILE_EXTENSIONS,
   formatFileSize,
@@ -133,7 +134,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     if (isSubmitting) return;
 
     if (!formData.name.trim()) {
-      alert('Nazwa zadania jest wymagana');
+      showToast('Nazwa zadania jest wymagana.', 'error');
       return;
     }
 
@@ -210,17 +211,13 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       onClose();
 
       if (failedNames.length > 0) {
-        alert(
+        showToast(
           `Zadanie zostało utworzone, ale nie udało się dodać plików: ${failedNames.join(', ')}. Możesz dodać je na stronie zadania.`,
+          'error',
         );
       }
     } catch (error) {
-      console.error('Błąd tworzenia zadania:', error);
-      alert(
-        error instanceof ApiError
-          ? error.message || 'Wystąpił błąd podczas tworzenia zadania.'
-          : 'Wystąpił błąd podczas tworzenia zadania.',
-      );
+      toastApiError(error, 'Nie udało się utworzyć zadania.');
     } finally {
       setIsSubmitting(false);
     }
