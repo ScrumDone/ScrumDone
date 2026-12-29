@@ -1069,4 +1069,74 @@ public class ReportsEndpointTests
         Assert.Equal("No Schedule", noSchedule.Status);
         Assert.Equal(10m, noSchedule.RemainingHours);
     }
+
+    [Fact]
+    public async Task GetProjectsAtRiskReport_FinishedProject_ForecastIsLastCompletionNotToday()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var now = DateTimeOffset.UtcNow.UtcDateTime.Date;
+        var companyId = Guid.NewGuid();
+        var onTimeId = Guid.NewGuid();
+        var lateId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var statuses = SeedStatuses(db);
+
+            db.Companies.Add(new Company { Id = companyId, Name = "Finished Co" });
+
+            db.Projects.AddRange(
+                // Skończony 2 dni przed terminem, termin minął 10 dni temu
+                new Project
+                {
+                    Id = onTimeId,
+                    Name = "Finished On Time",
+                    Description = "",
+                    HexColor = "#00FF00",
+                    CompanyId = companyId,
+                    IsActive = true,
+                    StartDate = now.AddDays(-60),
+                    ExpectedFinishDate = now.AddDays(-10)
+                },
+                // Skończony 5 dni po terminie, termin minął 20 dni temu
+                new Project
+                {
+                    Id = lateId,
+                    Name = "Finished Late",
+                    Description = "",
+                    HexColor = "#FF0000",
+                    CompanyId = companyId,
+                    IsActive = true,
+                    StartDate = now.AddDays(-60),
+                    ExpectedFinishDate = now.AddDays(-20)
+                }
+            );
+
+            db.Assignments.AddRange(
+                new Assignment { Name = "OT 1", ProjectId = onTimeId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-30) },
+                new Assignment { Name = "OT 2", ProjectId = onTimeId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-12) },
+                new Assignment { Name = "Late 1", ProjectId = lateId, StatusId = statuses.DoneStatusId, TimeEstimate = 8m, CompletedAt = now.AddDays(-15) }
+            );
+
+            return Task.CompletedTask;
+        });
+
+        using var client = app.CreateClient();
+        var response = await client.GetAsync($"/api/reports/risks-report?companyId={companyId}&onlyActive=true");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var report = await TestResponse.ReadJsonAsync<ProjectsAtRiskReportDto>(response);
+
+        // Prognoza = ukończenie ostatniego zadania, więc opóźnienie nie rośnie z każdym dniem
+        var onTime = report.Projects.Single(p => p.ProjectId == onTimeId);
+        Assert.Equal(DateOnly.FromDateTime(now.AddDays(-12)), onTime.ForecastEndDate);
+        Assert.Equal(0, onTime.DelayDays);
+        Assert.Equal("OnTrack", onTime.Status);
+
+        var late = report.Projects.Single(p => p.ProjectId == lateId);
+        Assert.Equal(DateOnly.FromDateTime(now.AddDays(-15)), late.ForecastEndDate);
+        Assert.Equal(5, late.DelayDays);
+        Assert.Equal("Watch", late.Status);
+    }
 }

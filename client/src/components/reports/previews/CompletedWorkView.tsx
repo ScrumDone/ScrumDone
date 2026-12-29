@@ -62,7 +62,7 @@ const CompletedWorkView: React.FC<CompletedWorkViewProps> = ({ report, personNam
                 <button
                     type="button"
                     onClick={() => setShowAll((value) => !value)}
-                    className="cursor-pointer self-start text-[14px] text-scrumdone-blue-main hover:underline"
+                    className="cursor-pointer self-start text-[14px] text-scrumdone-blue-main hover:underline print:hidden"
                 >
                     {showAll ? 'Pokaż mniej' : `Pokaż wszystkie ${formatTasks(report.totals.completedCount)}`}
                 </button>
@@ -72,7 +72,8 @@ const CompletedWorkView: React.FC<CompletedWorkViewProps> = ({ report, personNam
 }
 
 const ProjectSection: React.FC<{ project: CompletedProject; showAll: boolean }> = ({ project, showAll }) => {
-    const assignments = showAll ? project.assignments : project.assignments.slice(0, TASKS_PER_PROJECT)
+    // Wszystkie zadania są w HTML, a te ponad limit tylko ukryte na ekranie – w druku widać całą listę.
+    const isHiddenOnScreen = (index: number) => !showAll && index >= TASKS_PER_PROJECT
 
     return (
         <section>
@@ -83,19 +84,19 @@ const ProjectSection: React.FC<{ project: CompletedProject; showAll: boolean }> 
                 </span>
             </div>
             <ul className="m-0 list-none p-0">
-                {assignments.map((assignment) => (
-                    <TaskRow key={assignment.id} assignment={assignment} />
+                {project.assignments.map((assignment, index) => (
+                    <TaskRow key={assignment.id} assignment={assignment} hiddenOnScreen={isHiddenOnScreen(index)} />
                 ))}
             </ul>
         </section>
     )
 }
 
-const TaskRow: React.FC<{ assignment: CompletedAssignment }> = ({ assignment }) => {
+const TaskRow: React.FC<{ assignment: CompletedAssignment; hiddenOnScreen: boolean }> = ({ assignment, hiddenOnScreen }) => {
     const [first, ...others] = assignment.assignees
 
     return (
-        <li className="grid grid-cols-[minmax(0,1fr)_240px_110px_60px] items-center gap-4 border-b border-slate-100 py-2.5 text-[14px]">
+        <li className={`${hiddenOnScreen ? 'hidden print:grid' : 'grid'} grid-cols-[minmax(0,1fr)_240px_110px_60px] items-center gap-4 border-b border-slate-100 py-2.5 text-[14px]`}>
             <span className="min-w-0 wrap-break-word">{assignment.name}</span>
             <span className="flex min-w-0 items-center gap-2 text-slate-700">
                 {first ? (

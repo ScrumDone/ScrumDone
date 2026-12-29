@@ -2,6 +2,8 @@ import React from 'react'
 import { useProjectsAtRiskReport } from '../../../hooks/reports/useProjectsAtRiskReport'
 import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
 import ProjectsAtRiskView from './ProjectsAtRiskView'
+import ReportExportProvider from './ReportExportProvider'
+import { projectsAtRiskCsv } from './reportCsv'
 
 const HEADER = { title: 'Projekty zagrożone opóźnieniem', subtitle: 'Które projekty są zagrożone opóźnieniem?' }
 
@@ -16,7 +18,11 @@ const ProjectsAtRiskReport: React.FC = () => {
         return <ReportMessageCard {...HEADER}>Nie ma żadnego aktywnego projektu.</ReportMessageCard>
     }
 
-    return <ProjectsAtRiskView report={report} />
+    return (
+        <ReportExportProvider getSections={() => projectsAtRiskCsv(report)}>
+            <ProjectsAtRiskView report={report} />
+        </ReportExportProvider>
+    )
 }
 
 export default ProjectsAtRiskReport

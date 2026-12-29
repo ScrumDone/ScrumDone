@@ -154,7 +154,6 @@ const SprintSummaryView: React.FC<SprintSummaryViewProps> = ({ report }) => {
 
 const UnfinishedList: React.FC<{ items: UnfinishedAssignment[]; total: number }> = ({ items, total }) => {
     const [showAll, setShowAll] = useState(false)
-    const visible = showAll ? items : items.slice(0, UNFINISHED_LIMIT)
 
     return (
         <div>
@@ -163,8 +162,12 @@ const UnfinishedList: React.FC<{ items: UnfinishedAssignment[]; total: number }>
                 <p className="m-0 text-[13px] text-slate-500">Wszystkie zadania sprintu są zrobione.</p>
             ) : (
                 <ul className="m-0 list-none p-0">
-                    {visible.map((item) => (
-                        <li key={item.id} className="flex justify-between gap-3 border-b border-slate-100 py-1.5 text-[12.5px]">
+                    {items.map((item, index) => (
+                        // Zadania ponad limit są tylko ukryte na ekranie – w druku widać całą listę.
+                        <li
+                            key={item.id}
+                            className={`${!showAll && index >= UNFINISHED_LIMIT ? 'hidden print:flex' : 'flex'} justify-between gap-3 border-b border-slate-100 py-1.5 text-[12.5px]`}
+                        >
                             <span className="min-w-0 wrap-break-word">{item.name}</span>
                             {item.isOverdue ? (
                                 <span className="shrink-0 text-scrumdone-red-600">
@@ -183,7 +186,7 @@ const UnfinishedList: React.FC<{ items: UnfinishedAssignment[]; total: number }>
                 <button
                     type="button"
                     onClick={() => setShowAll((value) => !value)}
-                    className="mt-1.5 cursor-pointer text-[12.5px] text-scrumdone-blue-600 underline"
+                    className="mt-1.5 cursor-pointer text-[12.5px] text-scrumdone-blue-600 underline print:hidden"
                 >
                     {showAll ? 'Pokaż mniej' : `Pokaż wszystkie (${items.length})`}
                 </button>
