@@ -11,7 +11,8 @@ const BACK_LINK_CLASS = 'inline-flex items-center text-sm font-medium text-gray-
  * Pełny widok raportu na aktualnych danych z API, w naturalnym rozmiarze (1032 px) i bez szarego tła wokół karty.
  * Na węższych ekranach <ReportPreviewFrame> zmniejsza go do szerokości strony.
  * Raporty nie są zapisywane, więc wszystko, co go opisuje, jest w adresie: /reports/:reportType?userId=…&userId=…&name=…
- * albo ?projectId=…&sprints=6&name=…, albo ?sprintId=…&sprints=6&name=…. Bez userId raport obejmuje wszystkie osoby.
+ * albo ?projectId=…&sprints=6&name=…, albo ?sprintId=…&sprints=6&name=…, albo ?from=…&to=…&companyId=…&projectId=…&userId=…
+ * (Co zostało zrobione; każdy z tych parametrów może nie wystąpić). Bez userId raport obejmuje wszystkie osoby.
  */
 const ReportDetailsPage: React.FC = () => {
     const { reportType: reportTypeId } = useParams<{ reportType: string }>()
@@ -49,6 +50,10 @@ const ReportDetailsPage: React.FC = () => {
                                         projectId={searchParams.get('projectId') ?? ''}
                                         sprintId={searchParams.get('sprintId') ?? ''}
                                         sprintCount={SPRINT_COUNTS.includes(sprintCount) ? sprintCount : DEFAULT_SPRINT_COUNT}
+                                        from={searchParams.get('from') ?? ''}
+                                        to={searchParams.get('to') ?? ''}
+                                        companyId={searchParams.get('companyId') ?? ''}
+                                        userId={searchParams.get('userId') ?? ''}
                                     />
                                 </ReportPreviewFrame>
                             </div>

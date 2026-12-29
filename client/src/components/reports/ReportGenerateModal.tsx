@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
+import ReportCompletedFilters from './ReportCompletedFilters'
 import ReportPeopleMultiSelect from './ReportPeopleMultiSelect'
 import ReportProjectSelect from './ReportProjectSelect'
 import ReportSprintSelect from './ReportSprintSelect'
@@ -14,6 +15,7 @@ import {
 } from './previews/reportTypes'
 import { useReportProject } from '../../hooks/reports/useReportProject'
 import { useReportSprint } from '../../hooks/reports/useReportSprint'
+import { defaultCompletedFilters, isPeriodValid } from '../../hooks/reports/useCompletedReport'
 import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
 interface ReportGenerateModalProps {
@@ -29,6 +31,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
     const [name, setName] = useState('')
     const [type, setType] = useState<ReportTypeId>('TeamWorkload')
     const [sprintCount, setSprintCount] = useState(DEFAULT_SPRINT_COUNT)
+    const [completedFilters, setCompletedFilters] = useState(defaultCompletedFilters)
     const navigate = useNavigate()
 
     const selected = getReportType(type)
@@ -45,15 +48,21 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
     // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
     const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
     const selectedIds = checkedIds ?? people.map((person) => person.id)
-    const canGenerate = selected.selectsNothing
-        ? true
-        : selected.selectsPeople
-          ? selectedIds.length > 0
-          : Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
+    const canGenerate = (() => {
+        if (selected.selectsNothing) return true
+        if (selected.selectsCompletedFilters) return isPeriodValid(completedFilters)
+        if (selected.selectsPeople) return selectedIds.length > 0
+        return Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
+    })()
 
     const openReport = () => {
         const params = new URLSearchParams()
-        if (selected.selectsNothing) {
+        if (selected.selectsCompletedFilters) {
+            // Puste filtry pomijamy: brak parametru = bez ograniczenia.
+            Object.entries(completedFilters).forEach(([key, value]) => {
+                if (value) params.set(key, value)
+            })
+        } else if (selected.selectsNothing) {
             // Raport bierze wszystkie aktywne projekty, więc w adresie nie ma zakresu.
         } else if (selected.selectsSprint) {
             params.set('sprintId', sprintSelection.sprintId)
@@ -137,28 +146,38 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                             <p className="mt-1.5 font-segoe-ui text-xs leading-4 text-slate-500">{selected.question}</p>
                         </div>
 
-                        <div>
-                            <label className={LABEL_CLASS} htmlFor="report-scope">
-                                {selected.selectsNothing ? 'Zakres' : selected.selectsPeople ? 'Osoby' : 'Projekt'}
-                            </label>
-                            {selected.selectsNothing ? (
-                                <p id="report-scope" className={`${FIELD_CLASS} flex items-center text-slate-500`}>
-                                    Wszystkie aktywne projekty
-                                </p>
-                            ) : selected.selectsPeople ? (
-                                <ReportPeopleMultiSelect
-                                    id="report-scope"
-                                    people={people}
-                                    selectedIds={selectedIds}
-                                    onChange={setCheckedIds}
-                                    isLoading={workload.isLoading}
-                                    isError={workload.isError}
-                                    className={SELECT_CLASS}
-                                />
-                            ) : (
-                                <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
-                            )}
-                        </div>
+                        {selected.selectsCompletedFilters ? (
+                            <ReportCompletedFilters
+                                value={completedFilters}
+                                onChange={setCompletedFilters}
+                                labelClassName={LABEL_CLASS}
+                                fieldClassName={FIELD_CLASS}
+                                selectClassName={SELECT_CLASS}
+                            />
+                        ) : (
+                            <div>
+                                <label className={LABEL_CLASS} htmlFor="report-scope">
+                                    {selected.selectsNothing ? 'Zakres' : selected.selectsPeople ? 'Osoby' : 'Projekt'}
+                                </label>
+                                {selected.selectsNothing ? (
+                                    <p id="report-scope" className={`${FIELD_CLASS} flex items-center text-slate-500`}>
+                                        Wszystkie aktywne projekty
+                                    </p>
+                                ) : selected.selectsPeople ? (
+                                    <ReportPeopleMultiSelect
+                                        id="report-scope"
+                                        people={people}
+                                        selectedIds={selectedIds}
+                                        onChange={setCheckedIds}
+                                        isLoading={workload.isLoading}
+                                        isError={workload.isError}
+                                        className={SELECT_CLASS}
+                                    />
+                                ) : (
+                                    <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
+                                )}
+                            </div>
+                        )}
 
                         {selected.selectsSprint && (
                             <div>
