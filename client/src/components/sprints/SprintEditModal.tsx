@@ -1,5 +1,6 @@
 import React from 'react';
 import { CalendarDaysIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 export type SprintEditDraft = {
   title: string;
@@ -52,11 +53,15 @@ const SprintEditModal: React.FC<SprintEditModalProps> = ({
     }
   };
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, !isSaving && Boolean(draft.title.trim()));
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4" onClick={onClose}>
       <div
         className="flex max-h-[86vh] w-full max-w-190 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pb-4 pt-8">
           <div>

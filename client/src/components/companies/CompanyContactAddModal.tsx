@@ -1,6 +1,7 @@
 import React from 'react';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { companyModalOverlayClass, companyModalPanelClass } from './companyModalClasses';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 export type CompanyContactDraft = {
   name: string;
@@ -36,11 +37,15 @@ const CompanyContactAddModal: React.FC<CompanyContactAddModalProps> = ({
     return null;
   }
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, !isSaving);
+
   return (
     <div className={`${companyModalOverlayClass} z-50`} onClick={onClose}>
       <div
         className={`${companyModalPanelClass} overflow-hidden`}
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pb-4 pt-8">
           <div>
@@ -129,9 +134,9 @@ const CompanyContactAddModal: React.FC<CompanyContactAddModalProps> = ({
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           {errorMessage && (
-            <p className="mr-auto text-sm text-red-600">{errorMessage}</p>
+            <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p>
           )}
           <button
             type="button"

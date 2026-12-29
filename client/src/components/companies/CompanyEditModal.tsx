@@ -1,6 +1,7 @@
 import React from 'react';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { companyModalOverlayClass, companyModalPanelClass } from './companyModalClasses';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 export type CompanyEditDraft = {
   name: string;
@@ -36,6 +37,9 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, !isSaving);
+
   return (
     <>
       {/* GŁÓWNY MODAL EDYCJI */}
@@ -43,6 +47,7 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
         <div
           className={`${companyModalPanelClass} overflow-hidden`}
           onClick={(e) => e.stopPropagation()}
+          {...enterToSubmit}
         >
           <div className="flex items-start justify-between px-6 pb-4 pt-8">
             <div>
@@ -83,7 +88,7 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 px-6 py-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
             <button 
               onClick={() => {
                 if (window.confirm('Czy na pewno chcesz usunąć tę firmę? Ta akcja jest nieodwracalna.')) {
@@ -95,7 +100,7 @@ const CompanyEditModal: React.FC<CompanyEditModalProps> = ({
               Usuń firmę
             </button>
             
-            {errorMessage && <p className="mr-auto text-sm text-red-600">{errorMessage}</p>}
+            {errorMessage && <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p>}
             <button onClick={onClose} disabled={isSaving} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Anuluj</button>
             <button onClick={onSave} disabled={isSaving} className="rounded-lg bg-scrumdone-blue-main px-4 py-2 text-sm font-medium text-white hover:bg-[#00A0DD] disabled:opacity-50">
               {isSaving ? 'Zapisywanie…' : 'Zapisz zmiany'}

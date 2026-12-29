@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import type { ProjectListItem } from '../../types/project';
 import { companyModalOverlayClass, companyModalPanelClass } from './companyModalClasses';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type CompanyAttachProjectModalProps = {
   isOpen: boolean;
@@ -67,11 +68,15 @@ const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = ({
     setIsDropdownOpen(false);
   };
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, Boolean(selectedProjectId) && !isLoading && !isSaving);
+
   return (
     <div className={`${companyModalOverlayClass} z-50`} onClick={onClose}>
       <div
         className={`${companyModalPanelClass} gap-4 overflow-visible px-6 pb-6 pt-8`}
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between pb-4">
           <div>
@@ -138,8 +143,8 @@ const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = ({
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-end gap-3 pt-4">
-          {errorMessage ? <p className="mr-auto text-sm text-red-600">{errorMessage}</p> : null}
+        <div className="relative z-10 flex items-center justify-end gap-3 pt-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {errorMessage ? <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p> : null}
           <button
             type="button"
             onClick={onClose}

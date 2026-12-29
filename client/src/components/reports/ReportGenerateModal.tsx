@@ -16,6 +16,7 @@ import {
 import { useReportProject } from '../../hooks/reports/useReportProject'
 import { useReportSprint } from '../../hooks/reports/useReportSprint'
 import { defaultCompletedFilters, isPeriodValid } from '../../hooks/reports/useCompletedReport'
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit'
 import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
 interface ReportGenerateModalProps {
@@ -86,6 +87,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="report-generate-title"
+                {...getEnterToSubmitProps(openReport, canGenerate)}
                 className="flex h-full w-full max-w-[1480px] flex-col bg-white sm:h-auto sm:max-h-[94vh] sm:rounded-[14px] sm:shadow-lg"
                 onClick={(event) => event.stopPropagation()}
             >
@@ -120,6 +122,8 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                             <input
                                 id="report-name"
                                 type="text"
+                                // Fokus w popupie od razu po otwarciu, żeby Enter generował raport bez klikania w pole.
+                                autoFocus
                                 value={name}
                                 placeholder={selected.name}
                                 onChange={(event) => setName(event.target.value)}

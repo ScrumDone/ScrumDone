@@ -10,6 +10,7 @@ import {
     useSetUserRoles,
 } from '../../hooks/users/useAdminUserMutations'
 import type { UserSummary, UserUpdateAsAdminDto } from '../../types/user'
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit'
 
 const PAGE_SIZE = 10
 const NAME_MAX_LENGTH = 50
@@ -82,10 +83,12 @@ type OverlayProps = {
     title: string
     onClose: () => void
     children: React.ReactNode
+    /** Z getEnterToSubmitProps. Brak = Enter nic nie robi (np. przy blokadzie użytkownika). */
+    enterToSubmit?: ReturnType<typeof getEnterToSubmitProps>
 }
 
-const Overlay: React.FC<OverlayProps> = ({ title, onClose, children }) => (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true">
+const Overlay: React.FC<OverlayProps> = ({ title, onClose, children, enterToSubmit }) => (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" {...enterToSubmit}>
         <div className="w-full max-w-[480px] rounded-[14px] border border-[#E5E7EB] bg-white p-6 shadow-lg">
             <div className="mb-5 flex items-start justify-between gap-4">
                 <h3 className="font-segoe-ui text-[16px] leading-6 font-semibold text-[#0A0A0A]">{title}</h3>
@@ -387,7 +390,11 @@ const AdminUsersTable: React.FC = () => {
             )}
 
             {editingUser && (
-                <Overlay title={`Edycja: ${editingUser.name}`} onClose={() => setEditingUser(null)}>
+                <Overlay
+                    title={`Edycja: ${editingUser.name}`}
+                    onClose={() => setEditingUser(null)}
+                    enterToSubmit={getEnterToSubmitProps(handleSaveEdit, !isUpdating)}
+                >
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-col gap-2">
                             <label htmlFor="admin-edit-name" className="font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
@@ -497,7 +504,11 @@ const AdminUsersTable: React.FC = () => {
             )}
 
             {rolesUser && (
-                <Overlay title={`Role: ${rolesUser.name}`} onClose={() => setRolesUser(null)}>
+                <Overlay
+                    title={`Role: ${rolesUser.name}`}
+                    onClose={() => setRolesUser(null)}
+                    enterToSubmit={getEnterToSubmitProps(handleSaveRoles, !isSavingRoles)}
+                >
                     <p className="mb-4 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
                         Zapis zastępuje cały zestaw ról. Lista nie pokazuje aktualnych ról użytkownika.
                     </p>

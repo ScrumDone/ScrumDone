@@ -2,6 +2,7 @@ import React from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import type { CompanyEditDraft } from './CompanyEditModal';
 import { companyModalOverlayClass } from './companyModalClasses';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type CompanyCreateModalProps = {
   isOpen: boolean;
@@ -31,11 +32,15 @@ const CompanyCreateModal: React.FC<CompanyCreateModalProps> = ({
     onDraftChange(prev => ({ ...prev, [field]: value }));
   };
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, !isSaving);
+
   return (
     <div className={`${companyModalOverlayClass} z-50`} onClick={onClose}>
       <div
         className="box-border flex h-full w-full flex-col overflow-hidden bg-white sm:h-[402px] sm:w-[600px] sm:max-h-[calc(100vh-2rem)] sm:max-w-[calc(100vw-2rem)] sm:rounded-[12px] sm:shadow-[0_8px_32px_rgba(15,23,42,0.12)]"
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex shrink-0 items-start justify-between px-6 pb-2 pt-4">
           <div>
@@ -125,9 +130,9 @@ const CompanyCreateModal: React.FC<CompanyCreateModalProps> = ({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-4 px-6 pb-4 pt-4">
+        <div className="flex shrink-0 items-center justify-end gap-4 px-6 pb-4 pt-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           {errorMessage && (
-            <p className="mr-auto text-sm text-red-600">{errorMessage}</p>
+            <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p>
           )}
           <button
             type="button"

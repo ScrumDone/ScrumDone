@@ -6,6 +6,7 @@ import { usePriorities, useStatuses } from '../../hooks/assignments/useAssignmen
 import { useUpdateAssignment } from '../../hooks/assignments/useUpdateAssignment';
 import { useUpdateAssignees } from '../../hooks/assignments/useUpdateAssignees';
 import type { UpdateAssignmentDto } from '../../types/assignment';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 export type TaskEditDraft = {
   id: string;
@@ -125,11 +126,15 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, teamMembers
     );
   };
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(handleSubmit, !isPending);
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4 font-segoe-ui">
       <div
         className="relative flex w-full max-w-[600px] flex-col overflow-hidden rounded-[12px] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-8 pt-6">
           <div>

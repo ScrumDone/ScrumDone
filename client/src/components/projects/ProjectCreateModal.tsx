@@ -8,6 +8,7 @@ import {
 import Avatar from '../common/Avatar';
 import ProjectColorPicker from './ProjectColorPicker';
 import type { CompanyListItem } from '../../types/company';
+import { ENTER_SUBMIT_OFF, getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 export type TeamMemberOption = {
   id: string;
@@ -101,9 +102,12 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
 
   if (!isOpen) return null;
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, Boolean(draft.name.trim()) && !isSaving);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4" onClick={onClose}>
-      <div className="flex max-h-[75vh] w-full max-w-150 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[75vh] w-full max-w-150 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg" onClick={(e) => e.stopPropagation()} {...enterToSubmit}>
         <div className="flex items-start justify-between px-6 pt-6">
           <div>
             <h2 className="font-segoe-ui text-[18px] font-semibold text-slate-900">Nowy projekt</h2>
@@ -235,6 +239,7 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
               <input
                 value={memberSearchValue}
                 onChange={(event) => setMemberSearchValue(event.target.value)}
+                {...ENTER_SUBMIT_OFF}
                 placeholder="Szukaj osoby..."
                 className="w-full rounded-lg border border-slate-100 bg-slate-100 py-1 pl-10 pr-3 text-[15px] text-slate-700 outline-none transition-colors placeholder:text-slate-400 focus:border-scrumdone-blue-main"
               />
@@ -262,8 +267,8 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4">
-          {errorMessage ? <p className="mr-auto text-sm text-red-600">{errorMessage}</p> : null}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {errorMessage ? <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p> : null}
           <button onClick={onClose} disabled={isSaving} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 disabled:opacity-50">
             Anuluj
           </button>
