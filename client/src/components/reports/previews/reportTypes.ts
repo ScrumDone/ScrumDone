@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import ProjectStatusPreview from './ProjectStatusPreview'
-import ProjectPortfolioPreview from './ProjectPortfolioPreview'
+import ProjectsAtRiskPreview from './ProjectsAtRiskPreview'
+import ProjectsAtRiskReport from './ProjectsAtRiskReport'
 import SprintSummaryPreview from './SprintSummaryPreview'
 import TeamWorkloadPreview from './TeamWorkloadPreview'
 import TeamWorkloadReport from './TeamWorkloadReport'
@@ -46,6 +47,8 @@ interface ReportTypeDefinition {
     Report?: ComponentType<ReportParams>
     /** Raport obejmuje wszystkie projekty, a wybiera się osoby. Brak = wybiera się jeden projekt. */
     selectsPeople?: boolean
+    /** Raport obejmuje wszystkie aktywne projekty i nie ma czego wybierać. */
+    selectsNothing?: boolean
     /** Raport dotyczy jednego sprintu z wybranego projektu. */
     selectsSprint?: boolean
     /** Raport liczy się z ostatnich N sprintów projektu, a N wybiera się w popupie. */
@@ -63,11 +66,13 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
     },
     {
         id: 'ProjectPortfolio',
-        name: 'Portfel projektów',
+        name: 'Projekty zagrożone opóźnieniem',
         question: 'Które projekty są zagrożone opóźnieniem?',
         description:
-            'Wszystkie projekty z kondycją (dobrze / uwaga / zagrożony) i jej powodem, postępem, zadaniami po terminie, porównaniem czasu z wykonaną pracą i prognozą. Najbardziej zagrożone na górze.',
-        Preview: ProjectPortfolioPreview,
+            'Wszystkie aktywne projekty: jaka część czasu minęła i jaka część pracy jest zrobiona, planowany koniec i prognoza z estymat pozostałych zadań, z liczbą dni opóźnienia. Kolor to stan: zgodnie z planem, do obserwacji, zagrożony. Najbardziej zagrożone na górze.',
+        Preview: ProjectsAtRiskPreview,
+        Report: ProjectsAtRiskReport,
+        selectsNothing: true,
     },
     {
         id: 'SprintSummary',

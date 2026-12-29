@@ -42,13 +42,17 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
     // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
     const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
     const selectedIds = checkedIds ?? people.map((person) => person.id)
-    const canGenerate = selected.selectsPeople
-        ? selectedIds.length > 0
-        : Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
+    const canGenerate = selected.selectsNothing
+        ? true
+        : selected.selectsPeople
+          ? selectedIds.length > 0
+          : Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
 
     const openReport = () => {
         const params = new URLSearchParams()
-        if (selected.selectsSprint) {
+        if (selected.selectsNothing) {
+            // Raport bierze wszystkie aktywne projekty, więc w adresie nie ma zakresu.
+        } else if (selected.selectsSprint) {
             params.set('sprintId', sprintSelection.sprintId)
         } else if (!selected.selectsPeople) {
             params.set('projectId', projectSelection.projectId)
@@ -132,9 +136,13 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
 
                         <div>
                             <label className={LABEL_CLASS} htmlFor="report-scope">
-                                {selected.selectsPeople ? 'Osoby' : 'Projekt'}
+                                {selected.selectsNothing ? 'Zakres' : selected.selectsPeople ? 'Osoby' : 'Projekt'}
                             </label>
-                            {selected.selectsPeople ? (
+                            {selected.selectsNothing ? (
+                                <p id="report-scope" className={`${FIELD_CLASS} flex items-center text-slate-500`}>
+                                    Wszystkie aktywne projekty
+                                </p>
+                            ) : selected.selectsPeople ? (
                                 <ReportPeopleMultiSelect
                                     id="report-scope"
                                     people={people}

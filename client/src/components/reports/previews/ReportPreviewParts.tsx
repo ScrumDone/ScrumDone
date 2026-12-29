@@ -114,6 +114,7 @@ export const MiniBar: React.FC<{ percent: number; colorClass: string; className?
 )
 
 const badgeTone = {
+    default: 'border-slate-300 text-slate-500',
     red: 'border-scrumdone-red-300 text-scrumdone-red-600',
     amber: 'border-scrumdone-yellow-500 text-scrumdone-yellow-500',
     green: 'border-scrumdone-green-500 text-scrumdone-green-500',
