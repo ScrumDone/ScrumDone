@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
+import { getApiErrorMessage } from '../../lib/apiErrorMessage'
 import { getRoles, type AuthRole } from '../../api/auth'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useUserRoles } from '../../hooks/users/useUserRoles'
@@ -80,8 +81,9 @@ function isValidEmail(value: string) {
 }
 
 function apiMessage(error: unknown): string {
-    if (error instanceof ApiError) return error.message
-    return 'Nie udało się zapisać zmian.'
+    // 4xx niesie konkretny powód (np. zajęty login). Błąd serwera albo brak sieci – polski komunikat zamiast „HTTP 500”.
+    if (error instanceof ApiError && error.status < 500) return error.message
+    return getApiErrorMessage(error, 'Nie udało się zapisać zmian.')
 }
 
 /** Błąd zapisu ról. Blokadę „nie odbieraj sobie Admina” backend zwraca po angielsku – tłumaczymy ją. */
@@ -168,17 +170,6 @@ const AdminUsersTable: React.FC = () => {
     const hasPreviousPage = data?.hasPreviousPage ?? false
     const showPagination = hasPreviousPage || hasNextPage || page > 1
 
-    useEffect(() => {
-        if (!editingUser) return
-        setEditName(editingUser.name)
-        setEditUserName('')
-        setEditEmail('')
-        setEditNameError(null)
-        setEditUserNameError(null)
-        setEditEmailError(null)
-        setEditFormError(null)
-    }, [editingUser])
-
     const currentRoleIds = currentRoles?.map((role) => role.id) ?? []
     const effectiveRoleIds = selectedRoleIds ?? currentRoleIds
     const adminRoleId = roles.find((role) => role.name === ADMIN_ROLE_NAME)?.id
@@ -197,8 +188,16 @@ const AdminUsersTable: React.FC = () => {
         setRolesUser(user)
     }
 
+    // Reset formularza w momencie otwarcia (a nie w useEffect po zmianie editingUser).
     const openEdit = (user: UserSummary) => {
         setStatusMessage(null)
+        setEditName(user.name)
+        setEditUserName('')
+        setEditEmail('')
+        setEditNameError(null)
+        setEditUserNameError(null)
+        setEditEmailError(null)
+        setEditFormError(null)
         setEditingUser(user)
     }
 
@@ -563,8 +562,10 @@ const AdminUsersTable: React.FC = () => {
                         ? {}
                         : { enterToSubmit: getEnterToSubmitProps(handleSaveRoles, canSaveRoles) })}
                 >
+                    {/* Klucze: oba kroki to osobne drzewa. Bez nich React użyłby tego samego przycisku – „Zapisz role”
+                        z fokusem po kliknięciu stałby się „Odbierz rolę” i Enter od razu by odebrał rolę. */}
                     {confirmingRemoval ? (
-                        <>
+                        <React.Fragment key="confirm-removal">
                             <p className="font-segoe-ui text-[14px] leading-6 text-[#334155]">
                                 Odebrać użytkownikowi <span className="font-semibold text-[#0A0A0A]">{rolesUser.name}</span>{' '}
                                 {rolesToRemove.length === 1 ? 'rolę' : 'role'}:{' '}
@@ -586,6 +587,8 @@ const AdminUsersTable: React.FC = () => {
                                     type="button"
                                     className={secondaryButtonClassName}
                                     disabled={isSavingRoles}
+                                    // Fokus na bezpiecznym przycisku: Enter/Spacja wraca do wyboru, a nie odbiera ról.
+                                    autoFocus
                                     onClick={() => {
                                         setRolesError(null)
                                         setConfirmingRemoval(false)
@@ -606,9 +609,9 @@ const AdminUsersTable: React.FC = () => {
                                           : 'Odbierz role'}
                                 </button>
                             </div>
-                        </>
+                        </React.Fragment>
                     ) : (
-                        <>
+                        <React.Fragment key="select-roles">
                             <p className="mb-4 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
                                 Zaznaczone są obecne role użytkownika. Zapis zastępuje cały zestaw ról.
                             </p>
@@ -680,7 +683,7 @@ const AdminUsersTable: React.FC = () => {
                                     {isSavingRoles ? 'Zapisywanie...' : 'Zapisz role'}
                                 </button>
                             </div>
-                        </>
+                        </React.Fragment>
                     )}
                 </Overlay>
             )}

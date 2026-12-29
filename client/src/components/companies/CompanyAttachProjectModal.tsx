@@ -17,8 +17,7 @@ type CompanyAttachProjectModalProps = {
   onProjectSelect: (projectId: string) => void;
 };
 
-const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = ({
-  isOpen,
+const CompanyAttachProjectModalContent: React.FC<CompanyAttachProjectModalProps> = ({
   companyName,
   availableProjects,
   selectedProjectId,
@@ -40,12 +39,6 @@ const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = ({
   const selectedProjectLabel = selectedProject?.name ?? 'Wybierz projekt';
 
   useEffect(() => {
-    if (!isOpen) {
-      setIsDropdownOpen(false);
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsDropdownOpen(false);
@@ -58,10 +51,6 @@ const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = ({
 
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isDropdownOpen]);
-
-  if (!isOpen) {
-    return null;
-  }
 
   const handleProjectSelect = (projectId: string) => {
     onProjectSelect(projectId);
@@ -166,5 +155,11 @@ const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = ({
     </div>
   );
 };
+
+/**
+ * Treść modalu istnieje tylko, gdy jest otwarty: każde otwarcie zaczyna ze świeżym stanem
+ * (bez resetowania go w useEffect po zmianie isOpen).
+ */
+const CompanyAttachProjectModal: React.FC<CompanyAttachProjectModalProps> = (props) => (props.isOpen ? <CompanyAttachProjectModalContent {...props} /> : null);
 
 export default CompanyAttachProjectModal;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BuildingOffice2Icon,
   CheckIcon,
@@ -18,8 +18,7 @@ type ProjectChangeClientModalProps = {
   errorMessage?: string | null;
 };
 
-const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
-  isOpen,
+const ProjectChangeClientModalContent: React.FC<ProjectChangeClientModalProps> = ({
   companies,
   currentCompanyId,
   onClose,
@@ -29,15 +28,6 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
 }) => {
   const [searchValue, setSearchValue] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(currentCompanyId);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    setSearchValue('');
-    setSelectedCompanyId(currentCompanyId);
-  }, [isOpen, currentCompanyId]);
 
   const filteredCompanies = useMemo(() => {
     const normalizedSearch = searchValue.trim().toLocaleLowerCase('pl-PL');
@@ -50,10 +40,6 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
       company.name.toLocaleLowerCase('pl-PL').includes(normalizedSearch),
     );
   }, [companies, searchValue]);
-
-  if (!isOpen) {
-    return null;
-  }
 
   const handleSave = () => {
     if (!selectedCompanyId) {
@@ -176,5 +162,11 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
     </div>
   );
 };
+
+/**
+ * Treść modalu istnieje tylko, gdy jest otwarty: każde otwarcie zaczyna ze świeżym stanem
+ * (bez resetowania go w useEffect po zmianie isOpen).
+ */
+const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = (props) => (props.isOpen ? <ProjectChangeClientModalContent {...props} /> : null);
 
 export default ProjectChangeClientModal;

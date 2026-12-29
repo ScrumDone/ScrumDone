@@ -39,19 +39,28 @@ const CalendarPage: React.FC = () => {
     const [viewMode, setViewMode] = useState<CalendarView>('week')
 
     const { data: projectsResponse } = useProjects({ limit: 100 })
-    const { data: priorities = [] } = useAssignmentPriorities()
+    const { data: prioritiesData } = useAssignmentPriorities()
 
-    const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([])
-    const [selectedPriorityIds, setSelectedPriorityIds] = useState<string[]>([])
+    // Trzymamy tylko ODZNACZONE projekty / priorytety. Domyślnie wszystko jest zaznaczone,
+    // także to, co dojdzie z API później – bez ustawiania zaznaczenia w useEffect po pobraniu danych.
+    const [excludedProjectIds, setExcludedProjectIds] = useState<string[]>([])
+    const [excludedPriorityIds, setExcludedPriorityIds] = useState<string[]>([])
     const [selectedMode, setSelectedMode] = useState<CalendarMode>('Personal')
-    const hasInitializedProjectsRef = useRef(false)
-    const hasInitializedPrioritiesRef = useRef(false)
 
     const { currentUserId } = useCurrentUser()
     // Na telefonie zamiast siatki lista dni, a panel bez terminu jako szuflada
     const isDesktop = useMediaQuery(DESKTOP_CALENDAR_QUERY)
 
     const projects = useMemo(() => projectsResponse?.items ?? [], [projectsResponse?.items])
+    const priorities = useMemo(() => prioritiesData ?? [], [prioritiesData])
+    const selectedProjectIds = useMemo(
+        () => projects.map((project) => project.id).filter((id) => !excludedProjectIds.includes(id)),
+        [projects, excludedProjectIds],
+    )
+    const selectedPriorityIds = useMemo(
+        () => priorities.map((priority) => priority.id).filter((id) => !excludedPriorityIds.includes(id)),
+        [priorities, excludedPriorityIds],
+    )
     // Lista zadań nie zwraca koloru projektu – dobieramy go po projectId
     const projectColorById = useMemo(
         () => new Map(projects.map((project) => [project.id, project.hexColor])),
@@ -135,33 +144,11 @@ const CalendarPage: React.FC = () => {
         optimisticDueDates,
     ])
 
-    const toggleProject = (id: string) => {
-        setSelectedProjectIds(prev =>
-            prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-        )
-    }
+    const toggleExcluded = (id: string) => (prev: string[]) =>
+        prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
 
-    const togglePriority = (id: string) => {
-        setSelectedPriorityIds(prev =>
-            prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-        )
-    }
-
-    // Domyślne zaznaczenie projektów po ich pobraniu
-    useEffect(() => {
-        if (!hasInitializedProjectsRef.current && projects.length > 0) {
-            setSelectedProjectIds(projects.map(p => p.id))
-            hasInitializedProjectsRef.current = true
-        }
-    }, [projects])
-
-    // Domyślne zaznaczenie priorytetów po ich pobraniu
-    useEffect(() => {
-        if (!hasInitializedPrioritiesRef.current && priorities.length > 0) {
-            setSelectedPriorityIds(priorities.map(p => p.id))
-            hasInitializedPrioritiesRef.current = true
-        }
-    }, [priorities])
+    const toggleProject = (id: string) => setExcludedProjectIds(toggleExcluded(id))
+    const togglePriority = (id: string) => setExcludedPriorityIds(toggleExcluded(id))
 
     const handlePrevWeek = () => setCurrentDate(subWeeks(currentDate, 1))
     const handleNextWeek = () => setCurrentDate(addWeeks(currentDate, 1))

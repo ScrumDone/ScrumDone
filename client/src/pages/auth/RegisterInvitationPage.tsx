@@ -7,10 +7,8 @@ import {
     authPrimaryButtonClassName,
     authTextLinkClassName,
 } from '../../components/auth/AuthFields';
-import PasswordRequirements, {
-    isPasswordStrong,
-    PASSWORD_MIN_LENGTH,
-} from '../../components/auth/PasswordRequirements';
+import PasswordRequirements from '../../components/auth/PasswordRequirements';
+import { isPasswordStrong, PASSWORD_MIN_LENGTH } from '../../utils/passwordRules';
 import { ApiError, type ApiValidationErrors } from '../../api/client';
 import { register } from '../../api/auth';
 
@@ -180,7 +178,9 @@ const RegisterInvitationPage: React.FC = () => {
                     event.preventDefault();
                     if (isSubmitting) return;
 
-                    const localErrors = validateLocal(fullName, password, passwordRepeat);
+                    // Spacje z brzegów nie są częścią imienia (jak w Ustawieniach) – same spacje to brak imienia.
+                    const trimmedName = fullName.trim();
+                    const localErrors = validateLocal(trimmedName, password, passwordRepeat);
                     if (localErrors.name || localErrors.password || localErrors.passwordRepeat) {
                         setFieldErrors(localErrors);
                         setFormError(null);
@@ -193,7 +193,7 @@ const RegisterInvitationPage: React.FC = () => {
 
                     try {
                         await register(invitationId, {
-                            name: fullName,
+                            name: trimmedName,
                             password,
                             token,
                         });

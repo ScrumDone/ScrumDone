@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { formatCount, PLURALS } from '../../utils/plural';
 import { ArrowLeftIcon, BuildingOffice2Icon, CalendarDaysIcon, PencilSquareIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
@@ -131,14 +131,8 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
     : null;
   const errorMessage = saveErrorMessage ?? deleteErrorMessage ?? changeClientErrorMessage;
 
-  useEffect(() => {
-    if (!projectData) {
-      setDraft(emptyDraft());
-      return;
-    }
-
-    setDraft(mapProjectDetailToEditDraft(projectData));
-  }, [projectData]);
+  // Szkic edycji wypełnia openEditModal w chwili otwarcia – bez kopiowania projectData w useEffect,
+  // które nadpisywałoby zmiany użytkownika przy każdym odświeżeniu danych projektu.
 
   const resetSaveMutations = () => {
     resetUpdateProject();

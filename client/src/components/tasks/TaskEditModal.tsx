@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronDownIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import Avatar from '../common/Avatar';
 import { type PersonFilter } from '../common/PeopleFilter';
@@ -8,6 +8,7 @@ import { useUpdateAssignees } from '../../hooks/assignments/useUpdateAssignees';
 import type { UpdateAssignmentDto } from '../../types/assignment';
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 import { toastApiError } from '../../lib/apiErrorMessage';
+import { showToast } from '../../lib/toast';
 
 export type TaskEditDraft = {
   id: string;
@@ -37,30 +38,18 @@ const haveSameAssigneeIds = (left: string[], right: string[]) => {
   return sortedLeft.every((id, index) => id === sortedRight[index]);
 };
 
-const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, teamMembers, onClose }) => {
+type TaskEditModalContentProps = Omit<TaskEditModalProps, 'isOpen' | 'task'> & { task: TaskEditDraft };
+
+const TaskEditModalContent: React.FC<TaskEditModalContentProps> = ({ task, teamMembers, onClose }) => {
   const { data: statuses } = useStatuses();
   const { data: priorities } = usePriorities();
   const { mutate: updateAssignment, isPending: isUpdatingAssignment } = useUpdateAssignment();
   const { mutate: updateAssignees, isPending: isUpdatingAssignees } = useUpdateAssignees();
 
-  const [formData, setFormData] = useState<TaskEditDraft>({
-    id: '',
-    name: '',
-    description: '',
-    statusId: '',
-    priorityId: '',
-    dueDate: '',
-    assigneeIds: [],
-  });
+  // Formularz startuje z danymi zadania; key={task.id} w TaskEditModal daje świeży stan dla każdego zadania.
+  const [formData, setFormData] = useState<TaskEditDraft>(task);
 
   const isPending = isUpdatingAssignment || isUpdatingAssignees;
-
-  useEffect(() => {
-    if (!task) return;
-    setFormData(task);
-  }, [task]);
-
-  if (!isOpen || !task) return null;
 
   const toggleAssignee = (memberId: string) => {
     setFormData((prev) => {
@@ -76,7 +65,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, teamMembers
 
   const handleSubmit = () => {
     if (!formData.name.trim()) {
-      alert('Nazwa zadania jest wymagana');
+      showToast('Nazwa zadania jest wymagana.', 'error');
       return;
     }
 
@@ -255,5 +244,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, teamMembers
     </div>
   );
 };
+
+/** Treść istnieje tylko, gdy modal jest otwarty – każde otwarcie (i każde zadanie) zaczyna ze świeżym formularzem. */
+const TaskEditModal: React.FC<TaskEditModalProps> = ({ isOpen, task, ...rest }) =>
+  isOpen && task ? <TaskEditModalContent key={task.id} task={task} {...rest} /> : null;
 
 export default TaskEditModal;

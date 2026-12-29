@@ -1,0 +1,70 @@
+import { screen } from '@testing-library/react'
+import { http } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { apiUrl, problem, respond } from '../../test/api'
+import { paged } from '../../test/fixtures'
+import { renderApp, TEST_USER } from '../../test/render'
+import { server } from '../../test/server'
+import type { FileDto } from '../../types/file'
+
+const file = (overrides: Partial<FileDto>): FileDto => ({
+    id: 'f1',
+    name: 'umowa.docx',
+    sizeBytes: 2048,
+    createdAt: '2026-05-01T08:00:00Z',
+    authorId: TEST_USER.id,
+    isPublic: true,
+    description: null,
+    projectId: null,
+    assignmentId: null,
+    messageId: null,
+    ...overrides,
+})
+
+/** Repozytorium plików: pliki samodzielne i przypięte do projektów/zadań to dwa zapytania, plus autorzy i projekty. */
+function mockFilesPage(files: FileDto[]) {
+    server.use(
+        http.get(apiUrl('/api/files'), ({ request }) => {
+            const standalone = new URL(request.url).searchParams.get('standalone') === 'true'
+            const items = files.filter((f) => (f.projectId === null && f.assignmentId === null) === standalone)
+            return Response.json(paged(items))
+        }),
+    )
+    respond('get', '/api/users', paged([TEST_USER]))
+    respond('get', '/api/projects', paged([]))
+}
+
+describe('Pliki', () => {
+    it('lista łączy pliki samodzielne i przypięte do zadań', async () => {
+        mockFilesPage([file({}), file({ id: 'f2', name: 'specyfikacja.pdf', assignmentId: 't1' })])
+        renderApp('/files')
+
+        expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
+        expect(screen.getByText('specyfikacja.pdf')).toBeInTheDocument()
+    })
+
+    it('pusta lista: „Brak plików”', async () => {
+        mockFilesPage([])
+        renderApp('/files')
+
+        expect(await screen.findByRole('heading', { name: 'Brak plików' })).toBeInTheDocument()
+    })
+
+    it('błąd pobierania listy: komunikat zamiast listy', async () => {
+        mockFilesPage([])
+        server.use(http.get(apiUrl('/api/files'), () => problem(500, 'Storage unavailable')))
+        renderApp('/files')
+
+        expect(await screen.findByText('Storage unavailable')).toBeInTheDocument()
+    })
+
+    it('pobranie pliku, którego już nie ma (404): komunikat „Brak dostępu do pliku albo plik nie istnieje.”', async () => {
+        mockFilesPage([file({})])
+        server.use(http.get(apiUrl('/api/files/f1'), () => problem(404)))
+        const { user } = renderApp('/files')
+
+        await user.click(await screen.findByRole('button', { name: /Pobierz/ }))
+
+        expect(await screen.findByText('Brak dostępu do pliku albo plik nie istnieje.')).toBeInTheDocument()
+    })
+})

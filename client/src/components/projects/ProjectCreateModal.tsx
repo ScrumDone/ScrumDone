@@ -9,6 +9,7 @@ import Avatar from '../common/Avatar';
 import ProjectColorPicker from './ProjectColorPicker';
 import type { CompanyListItem } from '../../types/company';
 import { ENTER_SUBMIT_OFF, getEnterToSubmitProps } from '../../utils/enterToSubmit';
+import { getDateRangeError } from '../../utils/dateRange';
 
 export type TeamMemberOption = {
   id: string;
@@ -103,7 +104,9 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
   if (!isOpen) return null;
 
   // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
-  const enterToSubmit = getEnterToSubmitProps(onSave, Boolean(draft.name.trim()) && !isSaving);
+  const dateRangeError = getDateRangeError(draft.startDate, draft.endDate, { allowSameDay: true });
+  const canSave = Boolean(draft.name.trim()) && !dateRangeError && !isSaving;
+  const enterToSubmit = getEnterToSubmitProps(onSave, canSave);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4" onClick={onClose}>
@@ -178,9 +181,10 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Data rozpoczęcia</label>
+              <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="create-project-start-date">Data rozpoczęcia</label>
               <div className="relative">
                 <input
+                  id="create-project-start-date"
                   type="date"
                   value={draft.startDate}
                   onChange={(e) => onDraftChange((prev) => ({ ...prev, startDate: e.target.value }))}
@@ -191,11 +195,14 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
               </div>
             </div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Data zakończenia</label>
+              <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="create-project-end-date">Data zakończenia</label>
               <div className="relative">
                 <input
+                  id="create-project-end-date"
                   type="date"
                   value={draft.endDate}
+                  aria-invalid={dateRangeError ? true : undefined}
+                  aria-describedby={dateRangeError ? 'create-project-date-error' : undefined}
                   onChange={(e) => onDraftChange((prev) => ({ ...prev, endDate: e.target.value }))}
                   placeholder="dd/mm/yyyy"
                   className="w-full rounded-lg border border-slate-100 bg-slate-100 px-3 py-1 pr-10 text-[15px] text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-scrumdone-blue-main"
@@ -204,6 +211,7 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
               </div>
             </div>
           </div>
+          {dateRangeError ? <p id="create-project-date-error" role="alert" className="-mt-2 font-segoe-ui text-sm text-red-600">{dateRangeError}</p> : null}
 
           <ProjectColorPicker
             value={draft.hexColor}
@@ -272,7 +280,7 @@ const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
           <button onClick={onClose} disabled={isSaving} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 disabled:opacity-50">
             Anuluj
           </button>
-          <button onClick={onSave} disabled={isSaving || !draft.name.trim()} className="rounded-lg bg-scrumdone-blue-main px-4 py-2 text-sm text-white disabled:opacity-50">
+          <button onClick={onSave} disabled={!canSave} className="rounded-lg bg-scrumdone-blue-main px-4 py-2 text-sm text-white disabled:opacity-50">
             {isSaving ? 'Tworzenie…' : 'Utwórz projekt'}
           </button>
         </div>

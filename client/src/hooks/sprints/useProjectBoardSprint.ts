@@ -30,36 +30,24 @@ export function useProjectBoardSprint(
   backendCurrentSprintId: string | null | undefined,
   list?: BoardSprintList,
 ) {
-  const [selectedSprintId, setSelectedSprintIdState] = useState<string | null>(() =>
-    readStoredSprintId(projectId),
-  );
+  // Wybór użytkownika zapamiętany razem z projektem, którego dotyczy.
+  const [choice, setChoice] = useState<{ projectId: string | undefined; sprintId: string | null }>(() => ({
+    projectId,
+    sprintId: readStoredSprintId(projectId),
+  }));
+
+  // Wartość wyliczana w trakcie renderu zamiast kopiowania jej do stanu w useEffect:
+  // inny projekt → jego zapisany wybór z sessionStorage; brak wyboru → bieżący sprint z backendu.
+  const chosenSprintId = choice.projectId === projectId ? choice.sprintId : readStoredSprintId(projectId);
+  const selectedSprintId = projectId ? (chosenSprintId ?? backendCurrentSprintId ?? null) : null;
 
   const observedMode = useRef<boolean | undefined>(undefined);
   const staleListUpdatedAt = useRef<number | null>(null);
   const staleCurrentUpdatedAt = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (!projectId) {
-      setSelectedSprintIdState(null);
-      return;
-    }
-
-    const stored = readStoredSprintId(projectId);
-    if (stored) {
-      setSelectedSprintIdState(stored);
-    }
-  }, [projectId]);
-
-  useEffect(() => {
-    if (selectedSprintId) return;
-    if (backendCurrentSprintId) {
-      setSelectedSprintIdState(backendCurrentSprintId);
-    }
-  }, [backendCurrentSprintId, selectedSprintId]);
-
   const setSelectedSprintId = useCallback(
     (sprintId: string) => {
-      setSelectedSprintIdState(sprintId);
+      setChoice({ projectId, sprintId });
       if (projectId) {
         sessionStorage.setItem(storageKeyFor(projectId), sprintId);
       }
@@ -111,6 +99,10 @@ export function useProjectBoardSprint(
 
     staleListUpdatedAt.current = null;
     staleCurrentUpdatedAt.current = null;
+    // Świadomy wyjątek od reguły: to synchronizacja z zewnętrznym magazynem (sessionStorage) po dociągnięciu
+    // listy sprintów z API – zapisany sprint nie należy do nowego trybu, więc nadpisujemy go bieżącym.
+    // Zależy od czasu przyjścia odpowiedzi (refy „stale…”), więc nie da się tego policzyć w trakcie renderu.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedSprintId(backendCurrentSprintId);
   }, [projectId, list, backendCurrentSprintId, setSelectedSprintId]);
 
