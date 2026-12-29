@@ -6,6 +6,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import type { CompanyListItem } from '../../types/company';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type ProjectChangeClientModalProps = {
   isOpen: boolean;
@@ -62,6 +63,9 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
     onSave(selectedCompanyId);
   };
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(handleSave, Boolean(selectedCompanyId) && selectedCompanyId !== currentCompanyId && !isSaving);
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/35 px-4"
@@ -70,6 +74,7 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
       <div
         className="flex max-h-[86vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pb-4 pt-8">
           <div>

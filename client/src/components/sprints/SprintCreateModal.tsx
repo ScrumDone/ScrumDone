@@ -1,6 +1,7 @@
 import React from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import type { SprintEditDraft } from './SprintEditModal';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type SprintCreateModalProps = {
   isOpen: boolean;
@@ -32,11 +33,15 @@ const SprintCreateModal: React.FC<SprintCreateModalProps> = ({
     });
   };
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, Boolean(draft.title.trim() && draft.startDate && draft.endDate) && !isSaving);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4" onClick={onClose}>
       <div
         className="flex w-full max-w-[560px] flex-col overflow-visible rounded-xl border border-slate-200 bg-white shadow-lg"
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-8 pb-4 pt-8">
           <div>

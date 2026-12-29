@@ -49,8 +49,8 @@ const CompanyDetachProjectModal: React.FC<CompanyDetachProjectModalProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4">
-          {errorMessage ? <p className="mr-auto text-sm text-red-600">{errorMessage}</p> : null}
+        <div className="flex items-center justify-end gap-3 pt-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {errorMessage ? <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p> : null}
           <button
             type="button"
             onClick={onClose}
