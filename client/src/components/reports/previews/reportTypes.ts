@@ -8,6 +8,8 @@ import SprintSummaryReport from './SprintSummaryReport'
 import TeamWorkloadPreview from './TeamWorkloadPreview'
 import TeamWorkloadReport from './TeamWorkloadReport'
 import TeamVelocityPreview from './TeamVelocityPreview'
+import CompletedWorkPreview from './CompletedWorkPreview'
+import CompletedWorkReport from './CompletedWorkReport'
 import TeamVelocityReport from './TeamVelocityReport'
 import SprintPlanningPreview from './SprintPlanningPreview'
 import SprintPlanningReport from './SprintPlanningReport'
@@ -20,6 +22,7 @@ export type ReportTypeId =
     | 'SprintSummary'
     | 'TeamWorkload'
     | 'TeamVelocity'
+    | 'CompletedWork'
     | 'SprintPlanning'
     | 'Deadlines'
 
@@ -29,6 +32,12 @@ interface ReportParams {
     projectId: string
     sprintId: string
     sprintCount: number
+    /** Okres raportu „Co zostało zrobione”, yyyy-MM-dd. Pusty = bez ograniczenia. */
+    from: string
+    to: string
+    companyId: string
+    /** Jedna osoba. Pusty = wszystkie. */
+    userId: string
 }
 
 /** Z ilu ostatnich sprintów można policzyć raport. */
@@ -55,6 +64,8 @@ interface ReportTypeDefinition {
     selectsSprint?: SprintScope
     /** Raport liczy się z ostatnich N sprintów projektu, a N wybiera się w popupie. */
     selectsSprintCount?: boolean
+    /** Zamiast projektu: okres, firma, projekt i osoba (każde poza okresem może być „wszystkie”). */
+    selectsCompletedFilters?: boolean
 }
 
 export const REPORT_TYPES: ReportTypeDefinition[] = [
@@ -105,6 +116,16 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         Preview: TeamVelocityPreview,
         Report: TeamVelocityReport,
         selectsSprintCount: true,
+    },
+    {
+        id: 'CompletedWork',
+        name: 'Co zostało zrobione',
+        question: 'Co zostało zrobione w danym okresie?',
+        description:
+            'Ukończone zadania z wybranego okresu, z filtrem firmy, projektu i osoby. Liczba zadań, suma estymat i liczba projektów, a pod spodem zadania w podziale na projekty: kto je zrobił, kiedy i ile godzin.',
+        Preview: CompletedWorkPreview,
+        Report: CompletedWorkReport,
+        selectsCompletedFilters: true,
     },
     {
         id: 'SprintPlanning',

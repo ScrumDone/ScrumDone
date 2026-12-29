@@ -1,5 +1,5 @@
 import { apiGet } from './client';
-import type { ReportProjectsAtRiskDto, ReportSprintBurnupDto, ReportSprintsDto, ReportVelocityDto, ReportWorkloadDto } from '../types/report';
+import type { ReportCompletedDto, ReportProjectsAtRiskDto, ReportSprintBurnupDto, ReportSprintsDto, ReportVelocityDto, ReportWorkloadDto } from '../types/report';
 
 /** Raport 1: projekty zagrożone opóźnieniem. Bez parametrów backend bierze aktywne projekty wszystkich klientów. */
 export function getProjectsAtRiskReport() {
@@ -14,6 +14,19 @@ export function getSprintBurnupReport(sprintId: string) {
 /** Raport 3: tempo zespołu i prognoza. nPastSprints musi być większe od 0. */
 export function getVelocityReport(projectId: string, nPastSprints: number) {
   return apiGet<ReportVelocityDto>(`/api/reports/sprints-velocity/${projectId}`, { nPastSprints });
+}
+
+export type CompletedReportQuery = {
+  /** Data i czas ISO. Backend porównuje co do sekundy z datą ukończenia zadania. */
+  from?: string;
+  to?: string;
+  companyId?: string;
+  projectId?: string;
+};
+
+/** Raport 4: ukończone zadania w okresie. Filtra po osobie backend nie ma. */
+export function getCompletedReport(query: CompletedReportQuery) {
+  return apiGet<ReportCompletedDto>('/api/reports/completed-report', query);
 }
 
 /**

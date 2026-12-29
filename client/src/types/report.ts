@@ -1,3 +1,4 @@
+import type { AssignmentLabel, AssignmentPriority, AssignmentStatus } from './assignment';
 import type { UserSummary } from './user';
 
 /** Skrócone dane projektu w nagłówku raportu. */
@@ -152,6 +153,57 @@ export type ReportVelocityDto = {
   forecastFinishDate: string | null;
   /** Dodatnie = opóźnienie, ujemne = przed terminem. Null, gdy brakuje jednej z dat. */
   delayDays: number | null;
+};
+
+// --- Raport 4: co zostało zrobione ---
+
+/** Zadanie w raporcie (AssignmentListItemDto z backendu). Nie ma daty ukończenia. */
+export type CompletedAssignment = {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: string;
+  /** Ostatnia zmiana zadania. Najbliższe dacie ukończenia, co zwraca endpoint, ale nie to samo. */
+  updatedAt: string;
+  dueDate: string | null;
+  timeEstimate: number | null;
+  status: AssignmentStatus;
+  priority: AssignmentPriority | null;
+  assignees: UserSummary[];
+  labels: AssignmentLabel[];
+  projectId: string;
+  projectName: string;
+  sprintId: string | null;
+};
+
+export type CompletedProject = {
+  projectId: string;
+  name: string;
+  completedCount: number;
+  estimateHours: number;
+  /** Od najpóźniej ukończonego. */
+  assignments: CompletedAssignment[];
+};
+
+/** GET /api/reports/completed-report */
+export type ReportCompletedDto = {
+  createdAt: string;
+  /** Null = bez ograniczenia z tej strony. */
+  period: { from: string | null; to: string | null };
+  /** Nazwy wybranej firmy i projektu, null gdy filtra nie było. */
+  scope: {
+    companyId: string | null;
+    companyName: string | null;
+    projectId: string | null;
+    projectName: string | null;
+  };
+  totals: {
+    completedCount: number;
+    estimateHours: number;
+    projectCount: number;
+  };
+  /** Projekty w kolejności alfabetycznej. */
+  projects: CompletedProject[];
 };
 
 // --- Raport 5: ile pracy wziąć do następnego sprintu ---
