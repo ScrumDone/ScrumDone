@@ -6,6 +6,47 @@ export type ShortProjectSummary = {
   name: string;
 };
 
+// --- Raport 1: projekty zagrożone opóźnieniem ---
+
+/** 'No Schedule' = projekt bez daty startu albo planowanego końca, więc kondycji nie da się ocenić. */
+export type ProjectRiskStatus = 'AtRisk' | 'Watch' | 'OnTrack' | 'No Schedule';
+
+export type ProjectAtRiskItem = {
+  projectId: string;
+  name: string;
+  hexColor: string;
+  /** Data bez godziny (yyyy-MM-dd). Przy 'No Schedule' może być pusta: 0001-01-01. */
+  startDate: string;
+  /** Data bez godziny (yyyy-MM-dd). Przy 'No Schedule' może być pusta: 0001-01-01. */
+  plannedEndDate: string;
+  /** Ile procent czasu projektu minęło (0–100). Przy 'No Schedule' zawsze 0. */
+  timeElapsedPct: number;
+  /** Ile procent godzin z estymat jest zrobione (0–100). */
+  workDonePct: number;
+  doneHours: number;
+  totalHours: number;
+  remainingHours: number;
+  /** Null, gdy nic jeszcze nie zrobiono albo projekt nie ma terminów, więc nie ma z czego liczyć tempa. */
+  forecastEndDate: string | null;
+  /** Dni prognozy po planowanym końcu. 0, gdy projekt zdąży albo prognozy nie ma. */
+  delayDays: number;
+  status: ProjectRiskStatus;
+  /** Zadania bez estymaty. Nie wchodzą do godzin, więc zaniżają obraz projektu. */
+  unestimatedCount: number;
+};
+
+/** GET /api/reports/risks-report */
+export type ReportProjectsAtRiskDto = {
+  generatedAt: string;
+  /** Projekty bez terminów ('No Schedule') nie są tu liczone. */
+  summary: {
+    atRisk: number;
+    watch: number;
+    onTrack: number;
+  };
+  projects: ProjectAtRiskItem[];
+};
+
 // --- Raport 3: tempo zespołu i prognoza ---
 
 export type SprintVelocitySummary = {
