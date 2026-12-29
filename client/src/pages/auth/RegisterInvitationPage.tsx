@@ -14,10 +14,11 @@ import PasswordRequirements, {
 import { ApiError, type ApiValidationErrors } from '../../api/client';
 import { register } from '../../api/auth';
 
+// `| undefined`: błąd pola czyścimy, wpisując undefined (wymóg exactOptionalPropertyTypes).
 type FieldErrors = {
-    name?: string;
-    password?: string;
-    passwordRepeat?: string;
+    name?: string | undefined;
+    password?: string | undefined;
+    passwordRepeat?: string | undefined;
 };
 
 const NAME_MAX_LENGTH = 50;
