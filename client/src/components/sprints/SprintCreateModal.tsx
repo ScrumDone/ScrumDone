@@ -2,6 +2,7 @@ import React from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import type { SprintEditDraft } from './SprintEditModal';
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
+import { getDateRangeError } from '../../utils/dateRange';
 
 type SprintCreateModalProps = {
   isOpen: boolean;
@@ -34,7 +35,9 @@ const SprintCreateModal: React.FC<SprintCreateModalProps> = ({
   };
 
   // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
-  const enterToSubmit = getEnterToSubmitProps(onSave, Boolean(draft.title.trim() && draft.startDate && draft.endDate) && !isSaving);
+  const dateRangeError = getDateRangeError(draft.startDate, draft.endDate, { allowSameDay: false });
+  const canSave = Boolean(draft.title.trim() && draft.startDate && draft.endDate) && !dateRangeError && !isSaving;
+  const enterToSubmit = getEnterToSubmitProps(onSave, canSave);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4" onClick={onClose}>
@@ -109,10 +112,13 @@ const SprintCreateModal: React.FC<SprintCreateModalProps> = ({
                 value={draft.endDate}
                 onChange={(event) => updateDraft({ endDate: event.target.value })}
                 disabled={isSaving}
+                aria-invalid={dateRangeError ? true : undefined}
+                aria-describedby={dateRangeError ? 'create-sprint-date-error' : undefined}
                 className="w-full rounded-lg border border-slate-100 bg-slate-100 px-3 py-2.5 font-segoe-ui text-sm tracking-[-0.15px] text-slate-700 outline-none transition-colors focus:border-scrumdone-blue-main disabled:opacity-60"
               />
             </div>
           </div>
+          {dateRangeError ? <p id="create-sprint-date-error" role="alert" className="-mt-3 font-segoe-ui text-sm text-red-600">{dateRangeError}</p> : null}
         </div>
 
         <div className="relative z-0 flex items-center justify-end gap-3 border-t border-slate-100 px-8 py-4">
@@ -127,7 +133,7 @@ const SprintCreateModal: React.FC<SprintCreateModalProps> = ({
           <button
             type="button"
             onClick={onSave}
-            disabled={isSaving || !draft.title.trim() || !draft.startDate || !draft.endDate}
+            disabled={!canSave}
             className="rounded-lg bg-scrumdone-blue-main px-5 py-2 font-segoe-ui text-sm font-medium text-white hover:bg-[#00A0DD] disabled:opacity-50"
           >
             {isSaving ? 'Zapisywanie…' : 'Zapisz'}

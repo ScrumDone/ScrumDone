@@ -2,10 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AuthLayout from '../../components/auth/AuthLayout';
 import { AuthPasswordField, authPrimaryButtonClassName, authTextLinkClassName } from '../../components/auth/AuthFields';
-import PasswordRequirements, {
-    isPasswordStrong,
-    PASSWORD_MIN_LENGTH,
-} from '../../components/auth/PasswordRequirements';
+import PasswordRequirements from '../../components/auth/PasswordRequirements';
+import { isPasswordStrong, PASSWORD_MIN_LENGTH } from '../../utils/passwordRules';
 import { ApiError, type ApiValidationErrors } from '../../api/client';
 import { resetPassword } from '../../api/auth';
 

@@ -173,7 +173,8 @@ const TaskPage: React.FC = () => {
         enabled: !!assignmentId,
         placeholderData: keepPreviousData,
         retry: (failureCount, queryError) => {
-            if (isMissingAssignmentError(queryError)) {
+            // 4xx (brak zadania, brak dostępu) nie zmieni się po ponowieniu – jak globalna reguła w queryClient.
+            if (queryError instanceof ApiError && queryError.status < 500) {
                 return false;
             }
             return failureCount < 1;

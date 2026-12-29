@@ -35,13 +35,16 @@ const sameAssigneeIds = (left: readonly { id: string }[], right: readonly { id: 
   return left.every((person) => rightIds.has(person.id));
 };
 
+/** Stała pusta lista: `?? []` dawałoby nową tablicę przy każdym renderze i psuło useMemo poniżej. */
+const NO_TEAM_MEMBERS: UserSummary[] = [];
+
 const inputClassName =
   'w-36 rounded-lg border border-slate-200 bg-[#F9FAFB] px-3 py-1.5 text-[13px] text-slate-800 outline-none focus:border-scrumdone-blue-main focus:bg-white disabled:opacity-60';
 
 export const TaskSidebarDetails: React.FC<TaskSidebarDetailsProps> = ({ assignmentId, assignment }) => {
   const { mutateAsync: updateAssignees, isPending: isUpdatingAssignees } = useUpdateAssignees();
   const { data: project } = useProject(assignment.projectId);
-  const teamMembers = project?.teamMembers ?? [];
+  const teamMembers = project?.teamMembers ?? NO_TEAM_MEMBERS;
   const assigneeOptions = useMemo(() => {
     const byId = new Map<string, UserSummary>();
     for (const member of teamMembers) {
