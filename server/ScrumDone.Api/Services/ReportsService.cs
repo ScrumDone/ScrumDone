@@ -3,6 +3,7 @@ using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Reports;
 using ScrumDone.Api.Mappers;
 using ScrumDone.Api.Exceptions;
+using ScrumDone.Api.DTOs.Common;
 
 namespace ScrumDone.Api.Services
 {
@@ -18,7 +19,128 @@ namespace ScrumDone.Api.Services
         {
             _context = context;
         }
-        public async Task<ReportWorkloadDto> CreateWorkloadReport(Guid id)
+
+        public async Task<Guid> AddTempReportAsync(string reportData, string? parametersData, ReportType type, Guid userId, Guid? projectId)
+        {
+            var report = new Raport
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Report from {DateTimeOffset.UtcNow}",
+                Type = type,
+                IsSaved = false,
+
+                DataJson = reportData,
+                ParametersJson = parametersData,
+
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+
+                ProjectId = projectId,
+                AuthorId = userId
+            };
+
+            await _context.Raports.AddAsync(report);
+            await _context.SaveChangesAsync();
+
+            return report.Id;
+        }
+
+        public async Task SaveReportAsync(Guid id, Guid userId, string? name = null)
+        {
+            var report = await _context.Raports.FirstOrDefaultAsync(r => r.Id == id) ?? throw new NotFoundException(nameof(Raport), id);
+            var now = DateTimeOffset.UtcNow;
+
+            if (report.AuthorId != userId)
+            {
+                throw new UnauthorizedAccessException();
+            }
+
+            if (!report.IsSaved)
+            {
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    report.Name = name.Trim();
+                }
+                    
+                report.IsSaved = true;
+                report.SavedAt = now;
+                report.ExpiresAt = null;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<ReportDto> GetReportAsync(Guid id)
+        {
+            var report =await _context.Raports.Include(r => r.Project).FirstOrDefaultAsync(r => r.Id == id) ?? throw new NotFoundException(nameof(Raport), id);
+
+            var dto = report.ToDto();
+
+            return dto;
+        }
+
+        public async Task<PagedResultDto<ReportSummaryDto>> GetAvailableReportsAsync(GetReportsQuery query, Guid userId)
+        {
+            var baseQuery = _context.Raports
+                .AsNoTracking()
+                .AsQueryable();
+
+            if (query.OnlySaved)
+            {
+                baseQuery = baseQuery.Where(r => r.IsSaved);
+            }
+
+            if (query.IsMine)
+            {
+                baseQuery = baseQuery.Where(r => r.AuthorId == userId);
+            }
+
+            if (query.ProjectId.HasValue)
+            {
+                baseQuery = baseQuery.Where(r => r.ProjectId == query.ProjectId.Value);
+            }
+
+            if (query.CreatedAtFrom.HasValue)
+            {
+                baseQuery = baseQuery.Where(r => r.CreatedAt >= query.CreatedAtFrom.Value);
+            }
+
+            if (query.CreatedAtTo.HasValue)
+            {
+                baseQuery = baseQuery.Where(r => r.CreatedAt <= query.CreatedAtTo.Value);
+            }
+
+            var totalCount = await baseQuery.CountAsync();
+
+            var reportsFromDb = await baseQuery
+                .Include(r => r.Project)
+                .OrderByDescending(r => r.CreatedAt)
+                .ThenBy(r => r.Id)
+                .Skip((query.Page - 1) * query.Limit)
+                .Take(query.Limit)
+                .ToArrayAsync();
+
+            var items = reportsFromDb
+                .Select(r => r.ToSummaryDto())
+                .ToList();
+
+            return new PagedResultDto<ReportSummaryDto>(items, query.Page, query.Limit, totalCount);
+        }
+
+        public async Task RemoveReportAsync(Guid id, Guid userId)
+        {
+            var report =await _context.Raports.Include(r => r.Project).FirstOrDefaultAsync(r => r.Id == id) ?? throw new NotFoundException(nameof(Raport), id);
+           
+           if (report.AuthorId != userId)
+            {
+                throw new UnauthorizedAccessException();
+            }
+
+            _context.Raports.Remove(report);
+
+            await _context.SaveChangesAsync();
+            return;
+        }
+        public async Task<ReportWorkloadDto> CreateWorkloadReportAsync(Guid id)
         {
             var now = DateTimeOffset.UtcNow;
 
@@ -104,7 +226,7 @@ namespace ScrumDone.Api.Services
             return reportWorkload;
         }
 
-        public async Task<ReportSprintsDto> CreateSprintReport(Guid id, int nPastSprints)
+        public async Task<ReportSprintsDto> CreateSprintReportAsync(Guid id, int nPastSprints)
         {
             var sprintReport = new ReportSprintsDto();
 
@@ -163,7 +285,7 @@ namespace ScrumDone.Api.Services
             return sprintReport;
         }
 
-        public async Task<ReportVelocityDto> CreateVelocityReport(Guid projectId, int nPastSprints = 6)
+        public async Task<ReportVelocityDto> CreateVelocityReportAsync(Guid projectId, int nPastSprints = 6)
         {
             var now = DateTimeOffset.UtcNow;
 
@@ -252,7 +374,7 @@ namespace ScrumDone.Api.Services
             };
         }
 
-        public async Task<CompletedReportDto> CreateCompletedReport(CompletedReportQuery query)
+        public async Task<CompletedReportDto> CreateCompletedReportAsync(CompletedReportQuery query)
         {
             var assignments = _context.Assignments
                 .Where(a => a.Status.Name == DoneStatus)

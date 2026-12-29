@@ -13,12 +13,15 @@ namespace ScrumDone.Api.Data
         public DateTimeOffset? SavedAt { get; set; }
 
         public string DataJson { get; set; }
-        public string ParametersJson { get; set; }
+        public string? ParametersJson { get; set; }
 
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public bool IsDeleted { get; set; }
         public DateTimeOffset? DeletedAt { get; set; }
-        public DateTimeOffset ExpiresAt { get; set; } 
+        public DateTimeOffset? ExpiresAt { get; set; } 
+
+        public Guid? ProjectId { get; set; }
+        public Project? Project { get; set; }
 
         public Guid AuthorId { get; set; }
         public User Author { get; set; }

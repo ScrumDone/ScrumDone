@@ -27,7 +27,7 @@ namespace ScrumDone.Api.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid projectId)
         {
-            return Ok(await _reportsService.CreateWorkloadReport(projectId));
+            return Ok(await _reportsService.CreateWorkloadReportAsync(projectId));
         }
 
         [HttpGet("sprints/{projectId:guid}")]
@@ -41,7 +41,7 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateSprintReport(projectId, query.nPastSprints));
+            return Ok(await _reportsService.CreateSprintReportAsync(projectId, query.nPastSprints));
         }
 
         [HttpGet("sprints-velocity/{projectId:guid}")]
@@ -55,7 +55,7 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateVelocityReport(projectId, query.nPastSprints));
+            return Ok(await _reportsService.CreateVelocityReportAsync(projectId, query.nPastSprints));
         }
 
         [HttpGet("completed-report")]
@@ -68,7 +68,7 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateCompletedReport(query));
+            return Ok(await _reportsService.CreateCompletedReportAsync(query));
         }
 
         [HttpGet("burnup-report/{sprintId:guid}")]

@@ -1,9 +1,61 @@
 ﻿using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.DTOs.Assignments;
+using ScrumDone.Api.Data;
+using System.Runtime.CompilerServices;
+using System.Diagnostics.Eventing.Reader;
 
 namespace ScrumDone.Api.DTOs.Reports
 {
+    #region General use
+    public class ReportEnvelopeDto<T>
+    {
+        public Guid ReportId { get; set; }
+        public bool IsSaved { get; set; }
+        public T Data { get; set; } = default!;
+    }
+
+    public class SaveReportRequestDto
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class ReportDto
+    {
+        public Guid Id { get; set; }
+        public string? Name { get; set; }
+        public bool IsSaved { get; set; }
+        public ProjectInfoDto? ProjectInfoDto { get; set; }
+        public ReportType Type { get; set; }
+        public string DataJson { get; set; }
+        public string? ParametersJson { get; set; }
+        public DateTimeOffset CreatedAt { get; set; }
+        public DateTimeOffset? SavedAt { get; set; }
+    }
+
+    public class ReportSummaryDto
+    {
+        public Guid Id { get; set; }
+        public string? Name { get; set; }
+        public bool IsSaved { get; set; }
+        public ProjectInfoDto? ProjectInfoDto { get; set; }
+        public ReportType Type { get; set; }
+        public DateTimeOffset CreatedAt { get; set; }
+        public DateTimeOffset? SavedAt { get; set; }
+    }
+
+    public class GetReportsQuery
+    {
+        public bool OnlySaved { get; set; } = true;
+        public bool IsMine { get; set; } = false;
+        public Guid? ProjectId { get; set; }
+        public DateTimeOffset? CreatedAtFrom { get; set; }
+        public DateTimeOffset? CreatedAtTo { get; set; }
+        public int Page { get; set; } = 1;
+        public int Limit { get; set; } = 20;
+    }
+    #endregion
+
     #region Project at risk
     public class ProjectsAtRiskReportDto
     {
@@ -66,6 +118,12 @@ namespace ScrumDone.Api.DTOs.Reports
     public class ProjectInfoDto
     {
         public Guid Id { get; set; } // lub int
+        public string Name { get; set; } = string.Empty;
+    }
+    
+    public class CompanyInfoDto
+    {
+        public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
     }
 
