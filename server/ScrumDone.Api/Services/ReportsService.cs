@@ -701,7 +701,11 @@ namespace ScrumDone.Api.Services
                     DoneHours = p.Assignments
                         .Where(a => a.Status.Name == DoneStatus)
                         .Sum(a => a.TimeEstimate ?? 0),
-                    UnestimatedCount = p.Assignments.Count(a => a.TimeEstimate == null || a.TimeEstimate == 0)
+                    UnestimatedCount = p.Assignments.Count(a => a.TimeEstimate == null || a.TimeEstimate == 0),
+                    // Kiedy skończono ostatnie zadanie. Starsze dane nie mają CompletedAt, wtedy ostatnia zmiana zadania.
+                    LastCompletedAt = p.Assignments
+                        .Where(a => a.Status.Name == DoneStatus)
+                        .Max(a => (DateTimeOffset?)(a.CompletedAt ?? a.UpdatedAt))
                 })
                 .ToListAsync();
 
@@ -750,8 +754,11 @@ namespace ScrumDone.Api.Services
 
                 if (p.TotalHours > 0 && remainingHours == 0)
                 {
-                    forecastEndDate = today;
-                    delayDays = Math.Max(0, (today - plannedEndDate).Days);
+                    // Projekt skończony: koniec to dzień ukończenia ostatniego zadania, a nie „dziś”.
+                    // Z „dziś” opóźnienie rosłoby codziennie i po 14 dniach skończony projekt stałby się zagrożony.
+                    var finishedAt = p.LastCompletedAt?.UtcDateTime.Date ?? today;
+                    forecastEndDate = finishedAt;
+                    delayDays = Math.Max(0, (finishedAt - plannedEndDate).Days);
                 }
                 else if (p.DoneHours > 0 && elapsedDays > 0)
                 {

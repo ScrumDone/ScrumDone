@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { CheckIcon } from '@heroicons/react/24/outline'
 import Avatar from './Avatar'
 
@@ -28,28 +28,13 @@ const CalendarPeopleFilter: React.FC<CalendarPeopleFilterProps> = ({
     const isSelectedIdsControlled = selectedIds !== undefined && onSelectionChange !== undefined
     const isSelectedPeopleControlled = selectedPeople !== undefined && onSelectedPeopleChange !== undefined
 
-    const [internalSelected, setInternalSelected] = useState<Record<string, boolean>>(
-        () => Object.fromEntries(people.map((person) => [person.id, true])),
-    )
+    // Brak klucza = osoba zaznaczona (false = odznaczona). Nowe osoby są więc od razu zaznaczone,
+    // bez dopisywania ich do stanu w useEffect.
+    const [internalSelected, setInternalSelected] = useState<Record<string, boolean>>({})
 
-    useEffect(() => {
-        if (isSelectedIdsControlled || isSelectedPeopleControlled) return
-
-        setInternalSelected((current) => {
-            const next = { ...current }
-            people.forEach((person) => {
-                if (!(person.id in next)) {
-                    next[person.id] = true
-                }
-            })
-            return next
-        })
-    }, [people, isSelectedIdsControlled, isSelectedPeopleControlled])
-
+    const selectionRecord = isSelectedPeopleControlled ? selectedPeople : internalSelected
     const activeSelectedIds = selectedIds
-        ?? Object.entries(isSelectedPeopleControlled ? selectedPeople : internalSelected)
-            .filter(([, isSelected]) => isSelected)
-            .map(([id]) => id)
+        ?? people.filter((person) => selectionRecord[person.id] !== false).map((person) => person.id)
 
     const handleSelectionChange = (id: string) => {
         if (isSelectedIdsControlled) {
@@ -57,14 +42,11 @@ const CalendarPeopleFilter: React.FC<CalendarPeopleFilterProps> = ({
             return
         }
 
-        const currentSelected = isSelectedPeopleControlled ? selectedPeople : internalSelected
         const next = Object.fromEntries(
-            people.map((person) => [
-                person.id,
-                person.id === id
-                    ? currentSelected[person.id] !== true
-                    : currentSelected[person.id] === true,
-            ]),
+            people.map((person) => {
+                const isSelected = selectionRecord[person.id] !== false
+                return [person.id, person.id === id ? !isSelected : isSelected]
+            }),
         )
 
         if (isSelectedPeopleControlled) {

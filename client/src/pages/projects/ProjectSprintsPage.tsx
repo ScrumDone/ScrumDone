@@ -327,7 +327,7 @@ const PriorityFilterSection: React.FC<{
     ) : (
       <div className="flex flex-col gap-2">
         {priorities.map((priority) => {
-          const isSelected = selectedPriorities[priority.id] ?? false;
+          const isSelected = selectedPriorities[priority.id] !== false;
 
           return (
             <button
@@ -402,31 +402,19 @@ const ProjectSprintsPage: React.FC = () => {
     [project?.teamMembers],
   );
 
+  // Filtry trzymają tylko zmiany użytkownika: brak klucza = zaznaczone (false = odznaczone).
+  // Nowe priorytety / osoby są od razu zaznaczone, bez dopisywania ich do stanu w useEffect.
   const [selectedPriorities, setSelectedPriorities] = useState<Record<string, boolean>>({});
   const [selectedPeople, setSelectedPeople] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    if (!priorities?.length) {
-      return;
-    }
-
-    setSelectedPriorities((current) => {
-      if (priorities.some((priority) => priority.id in current)) {
-        return current;
-      }
-
-      return Object.fromEntries(priorities.map((priority) => [priority.id, true]));
-    });
-  }, [priorities]);
-
   const selectedPriorityIds = useMemo(
-    () => priorities?.filter((priority) => selectedPriorities[priority.id]).map((priority) => priority.id) ?? [],
+    () => priorities?.filter((priority) => selectedPriorities[priority.id] !== false).map((priority) => priority.id) ?? [],
     [priorities, selectedPriorities],
   );
 
   const priorityList = priorities ?? [];
-  const allPrioritiesSelected = !priorityList.length || priorityList.every((priority) => selectedPriorities[priority.id]);
-  const noPrioritiesSelected = priorityList.length > 0 && priorityList.every((priority) => !selectedPriorities[priority.id]);
+  const allPrioritiesSelected = !priorityList.length || priorityList.every((priority) => selectedPriorities[priority.id] !== false);
+  const noPrioritiesSelected = priorityList.length > 0 && priorityList.every((priority) => selectedPriorities[priority.id] === false);
 
   const assignmentQuery = useMemo(() => ({
     ProjectIds: [projectId],
@@ -446,42 +434,14 @@ const ProjectSprintsPage: React.FC = () => {
     [teamMembers, assignmentsData?.items],
   );
 
-  const peopleFilterIds = useMemo(
-    () => peopleFilterOptions.map((person) => person.id).join('|'),
-    [peopleFilterOptions],
-  );
-
-  useEffect(() => {
-    setSelectedPeople((current) => {
-      let changed = false;
-      const next = { ...current };
-
-      for (const person of peopleFilterOptions) {
-        if (!(person.id in next)) {
-          next[person.id] = true;
-          changed = true;
-        }
-      }
-
-      for (const personId of Object.keys(next)) {
-        if (!peopleFilterOptions.some((person) => person.id === personId)) {
-          delete next[personId];
-          changed = true;
-        }
-      }
-
-      return changed ? next : current;
-    });
-  }, [projectId, peopleFilterIds, peopleFilterOptions]);
-
   const allPeopleSelected = peopleFilterOptions.length === 0
-    || peopleFilterOptions.every((person) => selectedPeople[person.id] === true);
+    || peopleFilterOptions.every((person) => selectedPeople[person.id] !== false);
   const noPeopleSelected = peopleFilterOptions.length > 0
     && peopleFilterOptions.every((person) => selectedPeople[person.id] === false);
 
   const selectedAssigneeIds = useMemo(
     () => peopleFilterOptions
-      .filter((person) => selectedPeople[person.id] === true)
+      .filter((person) => selectedPeople[person.id] !== false)
       .map((person) => person.id),
     [peopleFilterOptions, selectedPeople],
   );
@@ -490,7 +450,8 @@ const ProjectSprintsPage: React.FC = () => {
   const [activeDragItem, setActiveDragItem] = useState<ActiveDragItem | null>(null);
   const [dragOverSprintId, setDragOverSprintId] = useState<string | null>(null);
   const [isDragOverBacklog, setIsDragOverBacklog] = useState(false);
-  const [expandedSprints, setExpandedSprints] = useState<Set<string>>(() => new Set());
+  // Tylko ręczne rozwinięcia / zwinięcia. Brak wpisu = domyślnie rozwinięty sprint aktywny i zaplanowany.
+  const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [isSprintEditOpen, setIsSprintEditOpen] = useState(false);
   const [closeSprintTarget, setCloseSprintTarget] = useState<{
     sprintId: string;
@@ -511,8 +472,12 @@ const ProjectSprintsPage: React.FC = () => {
     nieukonczne: true,
   });
 
+  // Wyciągnięte przed useMemo: React Compiler wymaga, żeby kod w memo używał dokładnie tych wartości, które są w zależnościach.
+  const assignmentItems = assignmentsData?.items;
+  const sprintSummaries = sprintsQueryData?.items;
+
   const visibleAssignments = useMemo(() => {
-    if (!assignmentsData?.items) {
+    if (!assignmentItems) {
       return [];
     }
 
@@ -520,7 +485,7 @@ const ProjectSprintsPage: React.FC = () => {
       return [];
     }
 
-    let items = [...assignmentsData.items]
+    let items = [...assignmentItems]
       .sort(compareAssignments)
       .filter((assignment) => matchesSprintCompletionFilter(assignment, selectedStatuses));
 
@@ -532,7 +497,7 @@ const ProjectSprintsPage: React.FC = () => {
 
     return items;
   }, [
-    assignmentsData?.items,
+    assignmentItems,
     allPeopleSelected,
     noPeopleSelected,
     noPrioritiesSelected,
@@ -548,11 +513,11 @@ const ProjectSprintsPage: React.FC = () => {
   );
 
   const baseSprints = useMemo((): SprintData[] => {
-    if (!sprintsQueryData?.items) {
+    if (!sprintSummaries) {
       return [];
     }
 
-    return sprintsQueryData.items.map((summary) => {
+    return sprintSummaries.map((summary) => {
       const card = mapSprintSummaryToSprintCard(summary);
 
       return {
@@ -562,12 +527,19 @@ const ProjectSprintsPage: React.FC = () => {
           .map(mapAssignmentToSprintTaskItem),
       };
     });
-  }, [sprintsQueryData?.items, visibleAssignments]);
+  }, [sprintSummaries, visibleAssignments]);
 
   const sprints = useMemo(
     () => baseSprints.filter((sprint) => selectedSprints[sprint.id] !== false),
     [baseSprints, selectedSprints],
   );
+
+  const isSprintExpanded = (sprintId: string) => {
+    const override = expandedOverrides[sprintId];
+    if (override !== undefined) return override;
+    const status = baseSprints.find((sprint) => sprint.id === sprintId)?.status;
+    return status === 'Aktywny' || status === 'Zaplanowany';
+  };
 
   // Gdzie wyląduje przeciągane zadanie: cel (sprint/backlog) i pozycja w jego liście.
   // Listy są sortowane compareAssignments, więc pozycję liczymy tak samo jak po zapisie.
@@ -598,7 +570,7 @@ const ProjectSprintsPage: React.FC = () => {
   const togglePriority = (priorityId: string) => {
     setSelectedPriorities((current) => ({
       ...current,
-      [priorityId]: !current[priorityId],
+      [priorityId]: current[priorityId] === false,
     }));
   };
 
@@ -618,44 +590,6 @@ const ProjectSprintsPage: React.FC = () => {
     resetDeleteSprint();
     setSprintModalMessage(null);
   };
-
-  useEffect(() => {
-    if (sprints.length === 0) {
-      return;
-    }
-
-    setExpandedSprints((currentExpanded) => {
-      const nextExpanded = new Set(currentExpanded);
-
-      for (const sprint of sprints) {
-        if (sprint.status === 'Aktywny' || sprint.status === 'Zaplanowany') {
-          nextExpanded.add(sprint.id);
-        }
-      }
-
-      return nextExpanded;
-    });
-  }, [sprints]);
-
-  useEffect(() => {
-    if (baseSprints.length === 0) {
-      return;
-    }
-
-    setSelectedSprints((currentSelected) => {
-      const nextSelected = { ...currentSelected };
-      let changed = false;
-
-      for (const sprint of baseSprints) {
-        if (!(sprint.id in nextSelected)) {
-          nextSelected[sprint.id] = true;
-          changed = true;
-        }
-      }
-
-      return changed ? nextSelected : currentSelected;
-    });
-  }, [baseSprints]);
 
   const closeSprintEditModal = () => {
     resetSprintModalMutations();
@@ -755,13 +689,7 @@ const ProjectSprintsPage: React.FC = () => {
   };
 
   const toggleSprint = (sprintId: string) => {
-    const newExpanded = new Set(expandedSprints);
-    if (newExpanded.has(sprintId)) {
-      newExpanded.delete(sprintId);
-    } else {
-      newExpanded.add(sprintId);
-    }
-    setExpandedSprints(newExpanded);
+    setExpandedOverrides((current) => ({ ...current, [sprintId]: !isSprintExpanded(sprintId) }));
   };
 
   const groupedSprints = {
@@ -885,7 +813,7 @@ const ProjectSprintsPage: React.FC = () => {
                         onClick={() => toggleSprint(sprint.id)}
                         className="flex flex-1 items-start gap-3"
                       >
-                        {expandedSprints.has(sprint.id) ? (
+                        {isSprintExpanded(sprint.id) ? (
                           <ChevronUpIcon className="mt-1 h-5 w-5 shrink-0" />
                         ) : (
                           <ChevronDownIcon className="mt-1 h-5 w-5 shrink-0" />
@@ -916,7 +844,7 @@ const ProjectSprintsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {expandedSprints.has(sprint.id) && (
+                  {isSprintExpanded(sprint.id) && (
                     <SprintDropZone
                       sprintId={sprint.id}
                       className="px-4 py-3"
@@ -948,7 +876,7 @@ const ProjectSprintsPage: React.FC = () => {
                         onClick={() => toggleSprint(sprint.id)}
                         className="flex flex-1 items-start gap-3"
                       >
-                        {expandedSprints.has(sprint.id) ? (
+                        {isSprintExpanded(sprint.id) ? (
                           <ChevronUpIcon className="mt-1 h-5 w-5 shrink-0" />
                         ) : (
                           <ChevronDownIcon className="mt-1 h-5 w-5 shrink-0" />
@@ -976,7 +904,7 @@ const ProjectSprintsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {expandedSprints.has(sprint.id) && (
+                  {isSprintExpanded(sprint.id) && (
                     <SprintDropZone
                       sprintId={sprint.id}
                       className="px-5 py-4"
@@ -1008,7 +936,7 @@ const ProjectSprintsPage: React.FC = () => {
                         onClick={() => toggleSprint(sprint.id)}
                         className="flex flex-1 items-start gap-3"
                       >
-                        {expandedSprints.has(sprint.id) ? (
+                        {isSprintExpanded(sprint.id) ? (
                           <ChevronUpIcon className="mt-1 h-5 w-5 shrink-0" />
                         ) : (
                           <ChevronDownIcon className="mt-1 h-5 w-5 shrink-0" />
@@ -1039,7 +967,7 @@ const ProjectSprintsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {expandedSprints.has(sprint.id) && (
+                  {isSprintExpanded(sprint.id) && (
                     <SprintDropZone
                       sprintId={sprint.id}
                       className="px-5 py-3"
@@ -1138,7 +1066,7 @@ const ProjectSprintsPage: React.FC = () => {
 
     const targetSprint = findSprintByDropTarget(overId);
 
-    if (!targetSprint || !expandedSprints.has(targetSprint.id)) {
+    if (!targetSprint || !isSprintExpanded(targetSprint.id)) {
       return;
     }
 

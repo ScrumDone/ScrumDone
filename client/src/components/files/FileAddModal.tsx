@@ -6,6 +6,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useProjects } from '../../hooks/projects/useProjects';
 import { MAX_FILE_SIZE_BYTES, validateUploadFile } from '../../constants/files';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 export type FileAddPayload = {
   file: File;
@@ -96,6 +97,9 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   const dropdownButtonClassName =
     'flex w-full items-center justify-between rounded-lg border border-slate-100 bg-slate-100 px-3 py-2 text-left text-[15px] outline-none transition-colors hover:border-slate-200 focus:border-scrumdone-blue-main';
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(() => void handleSave(), !isSubmitting);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4"
@@ -104,6 +108,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
       <div
         className="flex max-h-[85vh] w-full max-w-160 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg"
         onClick={(e) => e.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pt-6">
           <div>

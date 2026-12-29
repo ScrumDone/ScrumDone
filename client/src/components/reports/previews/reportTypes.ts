@@ -1,10 +1,15 @@
 import type { ComponentType } from 'react'
+import type { SprintScope } from '../../../hooks/reports/useReportSprint'
 import ProjectStatusPreview from './ProjectStatusPreview'
-import ProjectPortfolioPreview from './ProjectPortfolioPreview'
+import ProjectsAtRiskPreview from './ProjectsAtRiskPreview'
+import ProjectsAtRiskReport from './ProjectsAtRiskReport'
 import SprintSummaryPreview from './SprintSummaryPreview'
+import SprintSummaryReport from './SprintSummaryReport'
 import TeamWorkloadPreview from './TeamWorkloadPreview'
 import TeamWorkloadReport from './TeamWorkloadReport'
 import TeamVelocityPreview from './TeamVelocityPreview'
+import CompletedWorkPreview from './CompletedWorkPreview'
+import CompletedWorkReport from './CompletedWorkReport'
 import TeamVelocityReport from './TeamVelocityReport'
 import SprintPlanningPreview from './SprintPlanningPreview'
 import SprintPlanningReport from './SprintPlanningReport'
@@ -17,6 +22,7 @@ export type ReportTypeId =
     | 'SprintSummary'
     | 'TeamWorkload'
     | 'TeamVelocity'
+    | 'CompletedWork'
     | 'SprintPlanning'
     | 'Deadlines'
 
@@ -26,6 +32,12 @@ interface ReportParams {
     projectId: string
     sprintId: string
     sprintCount: number
+    /** Okres raportu „Co zostało zrobione”, yyyy-MM-dd. Pusty = bez ograniczenia. */
+    from: string
+    to: string
+    companyId: string
+    /** Jedna osoba. Pusty = wszystkie. */
+    userId: string
 }
 
 /** Z ilu ostatnich sprintów można policzyć raport. */
@@ -46,10 +58,14 @@ interface ReportTypeDefinition {
     Report?: ComponentType<ReportParams>
     /** Raport obejmuje wszystkie projekty, a wybiera się osoby. Brak = wybiera się jeden projekt. */
     selectsPeople?: boolean
-    /** Raport dotyczy jednego sprintu z wybranego projektu. */
-    selectsSprint?: boolean
+    /** Raport obejmuje wszystkie aktywne projekty i nie ma czego wybierać. */
+    selectsNothing?: boolean
+    /** Raport dotyczy jednego sprintu z wybranego projektu. Wartość mówi, które sprinty są na liście. */
+    selectsSprint?: SprintScope
     /** Raport liczy się z ostatnich N sprintów projektu, a N wybiera się w popupie. */
     selectsSprintCount?: boolean
+    /** Zamiast projektu: okres, firma, projekt i osoba (każde poza okresem może być „wszystkie”). */
+    selectsCompletedFilters?: boolean
 }
 
 export const REPORT_TYPES: ReportTypeDefinition[] = [
@@ -63,19 +79,23 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
     },
     {
         id: 'ProjectPortfolio',
-        name: 'Portfel projektów',
+        name: 'Projekty zagrożone opóźnieniem',
         question: 'Które projekty są zagrożone opóźnieniem?',
         description:
-            'Wszystkie projekty z kondycją (dobrze / uwaga / zagrożony) i jej powodem, postępem, zadaniami po terminie, porównaniem czasu z wykonaną pracą i prognozą. Najbardziej zagrożone na górze.',
-        Preview: ProjectPortfolioPreview,
+            'Wszystkie aktywne projekty: jaka część czasu minęła i jaka część pracy jest zrobiona, planowany koniec i prognoza z estymat pozostałych zadań, z liczbą dni opóźnienia. Kolor to stan: zgodnie z planem, do obserwacji, zagrożony. Najbardziej zagrożone na górze.',
+        Preview: ProjectsAtRiskPreview,
+        Report: ProjectsAtRiskReport,
+        selectsNothing: true,
     },
     {
         id: 'SprintSummary',
         name: 'Podsumowanie sprintu',
         question: 'Czy postępy zgadzają się z deklaracjami zespołu?',
         description:
-            'Co zrobiono w sprincie, co jest w toku, co czeka na kogoś i co jest po terminie. Najbliższe terminy i zalecany zakres pracy na następny sprint z sygnałem przeładowania.',
+            'Jeden sprint: ile zadań i godzin zaplanowano, ile zrobiono i ile jest po terminie. Pasek z podziałem zadań na statusy, burnup zestawiający zakres z wykonaną pracą dzień po dniu ze zmianami zakresu oraz lista niedokończonych zadań.',
         Preview: SprintSummaryPreview,
+        Report: SprintSummaryReport,
+        selectsSprint: 'started',
     },
     {
         id: 'TeamWorkload',
@@ -98,6 +118,16 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
         selectsSprintCount: true,
     },
     {
+        id: 'CompletedWork',
+        name: 'Co zostało zrobione',
+        question: 'Co zostało zrobione w danym okresie?',
+        description:
+            'Ukończone zadania z wybranego okresu, z filtrem firmy, projektu i osoby. Liczba zadań, suma estymat i liczba projektów, a pod spodem zadania w podziale na projekty: kto je zrobił, kiedy i ile godzin.',
+        Preview: CompletedWorkPreview,
+        Report: CompletedWorkReport,
+        selectsCompletedFilters: true,
+    },
+    {
         id: 'SprintPlanning',
         name: 'Planowanie sprintu',
         question: 'Ile pracy realnie wziąć do następnego sprintu?',
@@ -105,7 +135,7 @@ export const REPORT_TYPES: ReportTypeDefinition[] = [
             'Zalecany zakres godzin i średnia z poprzednich sprintów projektu, a obok godziny i liczba zadań w wybranym sprincie. Status pokazuje, czy sprint jest przeładowany, w normie, czy ma za mało pracy.',
         Preview: SprintPlanningPreview,
         Report: SprintPlanningReport,
-        selectsSprint: true,
+        selectsSprint: 'upcoming',
         selectsSprintCount: true,
     },
     {

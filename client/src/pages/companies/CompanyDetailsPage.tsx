@@ -35,6 +35,7 @@ import { useUpdateCompanyLog } from '../../hooks/companies/useUpdateCompanyLog';
 import { mapProjectListItemToCard } from '../../utils/projectDisplay';
 import { resolveMainContact } from '../../utils/companyDisplay';
 import { isChangeLog, parseCooperationLogDisplay } from '../../utils/cooperationLogDisplay';
+import { toastApiError } from '../../lib/apiErrorMessage';
 import { MEETING_EVENT_TYPE, parseMeetingDescription } from '../../utils/meetingNote';
 import {
   companyEventDraftToCreateDto,
@@ -150,7 +151,7 @@ const mapCooperationLogToHistoryItem = (log: CooperationLog): CooperationHistory
   };
 };
 
-const CompanyDetailsPage: React.FC = () => {
+const CompanyDetailsContent: React.FC = () => {
   const { companyId = '' } = useParams<{ companyId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -178,7 +179,8 @@ const CompanyDetailsPage: React.FC = () => {
       deleteContact(contactId, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ['companies', companyId] });
-        }
+        },
+        onError: (error) => toastApiError(error, 'Nie udało się usunąć osoby kontaktowej.'),
       });
     }
   };
@@ -188,7 +190,8 @@ const CompanyDetailsPage: React.FC = () => {
       deleteLog(logId, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ['companies', companyId, 'logs'] });
-        }
+        },
+        onError: (error) => toastApiError(error, 'Nie udało się usunąć wpisu z historii.'),
       });
     }
   };
@@ -198,7 +201,8 @@ const CompanyDetailsPage: React.FC = () => {
       deleteCompany(companyId, {
         onSuccess: () => {
           navigate('/companies'); // Przekierowanie po sukcesie
-        }
+        },
+        onError: (error) => toastApiError(error, 'Nie udało się usunąć firmy.'),
       });
     }
   };
@@ -335,15 +339,16 @@ const CompanyDetailsPage: React.FC = () => {
     [logsData?.items],
   );
 
+  // displayedCompany to nowy (i dalej modyfikowany) obiekt przy każdym renderze – w memo używamy id prosto z danych API.
+  const displayedCompanyId = apiCompany?.id;
+  const attachProjectItems = attachProjectsData?.items;
   const availableAttachProjects = useMemo(() => {
-    if (!displayedCompany) {
+    if (!displayedCompanyId) {
       return [];
     }
 
-    return (attachProjectsData?.items ?? []).filter(
-      (project) => project.companyId !== displayedCompany.id,
-    );
-  }, [attachProjectsData?.items, displayedCompany?.id]);
+    return (attachProjectItems ?? []).filter((project) => project.companyId !== displayedCompanyId);
+  }, [attachProjectItems, displayedCompanyId]);
 
   const companyProjectCards = useMemo(
     () => (companyProjectsData?.items ?? []).map(mapProjectListItemToCard),
@@ -352,40 +357,20 @@ const CompanyDetailsPage: React.FC = () => {
 
   const companyProjectsCount = companyProjectsData?.totalCount ?? displayedCompany?.projectCount ?? 0;
 
-  useEffect(() => {
-    if (!displayedCompany) return;
-
-    setDraft({
-      name: displayedCompany.name,
-      nip: displayedCompany.nip === '—' ? '' : displayedCompany.nip,
-      krs: displayedCompany.companyNumber === '—' ? '' : displayedCompany.companyNumber,
-      regon: displayedCompany.regon === '—' ? '' : displayedCompany.regon,
-      address: displayedCompany.address === '—' ? '' : displayedCompany.address,
-    });
-    setContactDraft({
-      name: '',
-      role: '',
-      email: '',
-      phone: '',
-      isMainContact: false,
-    });
-    setIsEditModalOpen(false);
-    setIsContactAddModalOpen(false);
-    setIsAttachProjectModalOpen(false);
-    setSelectedAttachProjectId(null);
-    setNotes([]);
-  }, [displayedCompany?.id]);
-
-  useEffect(() => {
-    if (!notesData) return;
-
-    const fetchedNotes = Array.isArray(notesData.items) ? notesData.items : [];
-
-    setNotes((prev) => {
-      const optimistic = prev.filter((note) => isOptimisticNoteId(note.id));
-      return [...optimistic, ...fetchedNotes.map(toNoteItem)];
-    });
-  }, [notesData]);
+  // Nowe dane notatek z serwera → lista na ekranie (z zachowaniem notatek dodanych optymistycznie, jeszcze bez id z serwera).
+  // Zamiast useEffect: dostosowanie stanu w trakcie renderu, gdy zmieniło się źródło (wzorzec z dokumentacji Reacta,
+  // „Adjusting some state when a prop changes”) – bez dodatkowego renderu z nieaktualną listą.
+  const [syncedNotesData, setSyncedNotesData] = useState(notesData);
+  if (notesData !== syncedNotesData) {
+    setSyncedNotesData(notesData);
+    if (notesData) {
+      const fetchedNotes = Array.isArray(notesData.items) ? notesData.items : [];
+      setNotes((prev) => {
+        const optimistic = prev.filter((note) => isOptimisticNoteId(note.id));
+        return [...optimistic, ...fetchedNotes.map(toNoteItem)];
+      });
+    }
+  }
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -714,7 +699,8 @@ const CompanyDetailsPage: React.FC = () => {
         data: { content: trimmed },
       },
       {
-        onError: () => {
+        onError: (error) => {
+          toastApiError(error, 'Nie udało się zapisać notatki.');
           if (previousContent !== undefined) {
             setNotes((prev) =>
               prev.map((note) => (note.id === noteId ? { ...note, content: previousContent } : note)),
@@ -741,7 +727,8 @@ const CompanyDetailsPage: React.FC = () => {
     deleteNote(
       { companyId, noteId },
       {
-        onError: () => {
+        onError: (error) => {
+          toastApiError(error, 'Nie udało się usunąć notatki.');
           if (deletedNote) {
             setNotes((prev) => [deletedNote, ...prev]);
           }
@@ -1329,6 +1316,15 @@ const CompanyDetailsPage: React.FC = () => {
 
     </div>
   );
+};
+
+/**
+ * key = id firmy: przejście na inną firmę (ta sama trasa, inny :companyId) tworzy stronę od nowa,
+ * więc modale, szkice i notatki poprzedniej firmy znikają same – bez resetowania ich w useEffect.
+ */
+const CompanyDetailsPage: React.FC = () => {
+  const { companyId = '' } = useParams<{ companyId: string }>();
+  return <CompanyDetailsContent key={companyId} />;
 };
 
 export default CompanyDetailsPage;

@@ -18,9 +18,10 @@ const fieldClassName = (invalid: boolean) =>
         invalid ? 'border-[#e7000b] focus:border-[#e7000b]' : 'border-[#E2E8F0] focus:border-[#00BFFF]'
     }`
 
+// `| undefined`: błąd pola czyścimy, wpisując undefined (wymóg exactOptionalPropertyTypes).
 type FieldErrors = {
-    userName?: string
-    email?: string
+    userName?: string | undefined
+    email?: string | undefined
 }
 
 /** Zgodne z domyślnym Identity AllowedUserNameCharacters. */

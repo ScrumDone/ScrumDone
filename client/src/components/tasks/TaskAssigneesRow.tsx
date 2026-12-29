@@ -43,11 +43,11 @@ export const TaskAssigneesRow: React.FC<TaskAssigneesRowProps> = ({
   const overflowCount = isEditing ? 0 : Math.max(0, assignees.length - MAX_VISIBLE_AVATARS);
   const overflowNames = assignees.slice(MAX_VISIBLE_AVATARS).map((person) => person.name).join(', ');
 
-  useEffect(() => {
-    if (!isEditing) {
-      setIsPickerOpen(false);
-    }
-  }, [isEditing]);
+  // Koniec edycji zamyka listę osób. Zmiana stanu w trakcie renderu (wzorzec z dokumentacji Reacta)
+  // zamiast useEffect – bez dodatkowego renderu z otwartą listą.
+  if (!isEditing && isPickerOpen) {
+    setIsPickerOpen(false);
+  }
 
   useEffect(() => {
     if (!isPickerOpen) {

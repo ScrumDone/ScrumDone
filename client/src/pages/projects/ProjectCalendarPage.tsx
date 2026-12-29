@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { addDays, format, addMonths, subMonths, addWeeks, subWeeks, isSameMonth } from 'date-fns'
 import { pl } from 'date-fns/locale'
 import { useParams } from 'react-router-dom'
@@ -28,7 +28,7 @@ import type { CalendarView } from '../../lib/calendarRange'
 import type { CalendarTask } from '../../types/calendar'
 import { formatCount, PLURALS } from '../../utils/plural'
 
-const ProjectCalendarPage: React.FC = () => {
+const ProjectCalendarContent: React.FC = () => {
   const { projectId = '' } = useParams()
 
   const [displayMode, setDisplayMode] = useState<CalendarView>('week')
@@ -37,7 +37,8 @@ const ProjectCalendarPage: React.FC = () => {
   const isDesktop = useMediaQuery(DESKTOP_CALENDAR_QUERY)
 
   const { data: project } = useProject(projectId)
-  const { data: priorities = [] } = useAssignmentPriorities()
+  const { data: prioritiesData } = useAssignmentPriorities()
+  const priorities = useMemo(() => prioritiesData ?? [], [prioritiesData])
 
   const teamMembers: PersonFilter[] = useMemo(
     () => (project?.teamMembers ?? []).map((member) => ({
@@ -48,45 +49,18 @@ const ProjectCalendarPage: React.FC = () => {
     [project?.teamMembers],
   )
 
-  const [selectedPeopleIds, setSelectedPeopleIds] = useState<string[]>([])
-  const [selectedPriorityIds, setSelectedPriorityIds] = useState<string[]>([])
-  const initializedPeopleProjectRef = useRef<string | null>(null)
-  const initializedPrioritiesRef = useRef(false)
-
-  useEffect(() => {
-    if (!project) return
-
-    const peopleIds = teamMembers.map((person) => person.id)
-
-    if (initializedPeopleProjectRef.current !== projectId) {
-      setSelectedPeopleIds(peopleIds)
-      initializedPeopleProjectRef.current = projectId
-      return
-    }
-
-    setSelectedPeopleIds((current) => current.filter((id) => peopleIds.includes(id)))
-  }, [project, projectId, teamMembers])
-
-  useEffect(() => {
-    const priorityIds = priorities.map((priority) => priority.id)
-
-    if (!initializedPrioritiesRef.current && priorityIds.length > 0) {
-      setSelectedPriorityIds(priorityIds)
-      initializedPrioritiesRef.current = true
-      return
-    }
-
-    setSelectedPriorityIds((current) => {
-      const kept = current.filter((id) => priorityIds.includes(id))
-      return kept.length === current.length && kept.every((id, index) => id === current[index])
-        ? current
-        : kept
-    })
-  }, [priorities])
-
-  useEffect(() => {
-    setCurrentDate(new Date())
-  }, [projectId])
+  // Trzymamy tylko ODZNACZONE osoby / priorytety: domyślnie wszystko zaznaczone, także to, co dojdzie z API później.
+  // Reset przy zmianie projektu (filtry, data) robi key={projectId} w ProjectCalendarPage – bez useEffect.
+  const [excludedPeopleIds, setExcludedPeopleIds] = useState<string[]>([])
+  const [excludedPriorityIds, setExcludedPriorityIds] = useState<string[]>([])
+  const selectedPeopleIds = useMemo(
+    () => teamMembers.map((person) => person.id).filter((id) => !excludedPeopleIds.includes(id)),
+    [teamMembers, excludedPeopleIds],
+  )
+  const selectedPriorityIds = useMemo(
+    () => priorities.map((priority) => priority.id).filter((id) => !excludedPriorityIds.includes(id)),
+    [priorities, excludedPriorityIds],
+  )
 
   const allPeopleSelected = teamMembers.length === 0 || teamMembers.every((person) => selectedPeopleIds.includes(person.id))
   const noPeopleSelected = teamMembers.length > 0 && teamMembers.every((person) => !selectedPeopleIds.includes(person.id))
@@ -202,17 +176,11 @@ const ProjectCalendarPage: React.FC = () => {
   const monthButtonClass = (mode: CalendarView) =>
     `rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer ${displayMode === mode ? 'bg-slate-200/50 text-slate-900' : 'bg-transparent text-slate-900 hover:text-slate-700'}`
 
-  const togglePerson = (personId: string) => {
-    setSelectedPeopleIds((current) =>
-      current.includes(personId) ? current.filter((id) => id !== personId) : [...current, personId],
-    )
-  }
+  const toggleExcluded = (id: string) => (current: string[]) =>
+    current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
 
-  const togglePriority = (priorityId: string) => {
-    setSelectedPriorityIds((current) =>
-      current.includes(priorityId) ? current.filter((id) => id !== priorityId) : [...current, priorityId],
-    )
-  }
+  const togglePerson = (personId: string) => setExcludedPeopleIds(toggleExcluded(personId))
+  const togglePriority = (priorityId: string) => setExcludedPriorityIds(toggleExcluded(priorityId))
 
   return (
     <div className="min-h-screen w-full bg-[#F9FAFB]">
@@ -310,6 +278,12 @@ const ProjectCalendarPage: React.FC = () => {
       </main>
     </div>
   )
+}
+
+/** key = id projektu: przejście na inny projekt tworzy kalendarz od nowa (filtry i data wracają do domyślnych). */
+const ProjectCalendarPage: React.FC = () => {
+  const { projectId = '' } = useParams()
+  return <ProjectCalendarContent key={projectId} />
 }
 
 export default ProjectCalendarPage

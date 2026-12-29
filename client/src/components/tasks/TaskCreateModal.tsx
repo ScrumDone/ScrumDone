@@ -15,7 +15,8 @@ import {
 } from '../../utils/labelDisplay';
 import { parseTimeEstimate, sanitizeTimeEstimateInput, TIME_ESTIMATE_MAX } from '../../utils/timeEstimate';
 import { uploadFile } from '../../api/files';
-import { ApiError } from '../../api/client';
+import { toastApiError } from '../../lib/apiErrorMessage';
+import { showToast } from '../../lib/toast';
 import {
   ALLOWED_FILE_EXTENSIONS,
   formatFileSize,
@@ -23,6 +24,7 @@ import {
   validateUploadFile,
 } from '../../constants/files';
 import { FILES_QUERY_KEY } from '../../hooks/files/useFiles';
+import { ENTER_SUBMIT_OFF, getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 //NOTE: Priorytety i statusy są pobierane dynamicznie z API bez mocku!!!!
 
@@ -132,7 +134,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
     if (isSubmitting) return;
 
     if (!formData.name.trim()) {
-      alert('Nazwa zadania jest wymagana');
+      showToast('Nazwa zadania jest wymagana.', 'error');
       return;
     }
 
@@ -209,17 +211,13 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
       onClose();
 
       if (failedNames.length > 0) {
-        alert(
+        showToast(
           `Zadanie zostało utworzone, ale nie udało się dodać plików: ${failedNames.join(', ')}. Możesz dodać je na stronie zadania.`,
+          'error',
         );
       }
     } catch (error) {
-      console.error('Błąd tworzenia zadania:', error);
-      alert(
-        error instanceof ApiError
-          ? error.message || 'Wystąpił błąd podczas tworzenia zadania.'
-          : 'Wystąpił błąd podczas tworzenia zadania.',
-      );
+      toastApiError(error, 'Nie udało się utworzyć zadania.');
     } finally {
       setIsSubmitting(false);
     }
@@ -257,11 +255,15 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
 
   const selectedLabels = projectLabels.filter((label) => formData.labelIds.includes(label.id));
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(() => void handleSubmit(), !isSubmitting);
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4 font-segoe-ui">
       <div 
         className="relative flex h-full max-h-[686px] w-full max-w-[600px] flex-col overflow-hidden rounded-[12px] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        {...enterToSubmit}
       >
         {/* Header */}
         <div className="flex items-start justify-between px-8 pt-6">
@@ -312,6 +314,7 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
                 <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
+                  {...ENTER_SUBMIT_OFF}
                   placeholder="Szukaj osoby..."
                   className="w-full rounded-[6px] bg-[#F5F6F8] py-2 pl-9 pr-4 text-[13px] outline-none"
                 />

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import Avatar from '../../components/common/Avatar'
@@ -59,17 +59,13 @@ const SettingsPage: React.FC = () => {
     const mockAvatar = useMockProfileAvatar(avatarKey)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
-    const [name, setName] = useState('')
+    // null = użytkownik jeszcze nie edytował → pokazujemy imię z serwera (bez kopiowania go do stanu w useEffect).
+    const [nameDraft, setName] = useState<string | null>(null)
+    const name = nameDraft ?? currentUser?.name ?? ''
     const [nameError, setNameError] = useState<string | null>(null)
     const [formError, setFormError] = useState<string | null>(null)
     const [statusMessage, setStatusMessage] = useState<string | null>(null)
     const [avatarError, setAvatarError] = useState<string | null>(null)
-
-    useEffect(() => {
-        if (currentUser?.name) {
-            setName(currentUser.name)
-        }
-    }, [currentUser?.name])
 
     const initials = getInitialsFromName(name || login || '?')
     const isDirty = name.trim() !== (currentUser?.name ?? '').trim()
@@ -97,7 +93,7 @@ const SettingsPage: React.FC = () => {
                 onError: (error) => {
                     if (error instanceof ApiError) {
                         const fieldError = nameErrorFromApi(error)
-                        if (error.errors && (error.errors.Name || error.errors.name)) {
+                        if (error.errors && (error.errors['Name'] || error.errors['name'])) {
                             setNameError(fieldError)
                         } else {
                             setFormError(fieldError)

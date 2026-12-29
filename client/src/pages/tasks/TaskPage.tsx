@@ -14,6 +14,8 @@ import { TaskRelatedIssues } from '../../components/tasks/TaskRelatedIssues';
 import { TaskActivity } from '../../components/tasks/TaskActivity';
 import { TaskSidebarDetails } from '../../components/tasks/TaskSidebarDetails';
 import { TaskLabels } from '../../components/tasks/TaskLabels'
+import { ForbiddenState } from '../../components/common/ErrorState';
+import { isForbiddenError } from '../../lib/apiErrorMessage';
 
 const isMissingAssignmentError = (error: unknown) =>
     error instanceof ApiError && (error.status === 404 || error.status === 400);
@@ -171,7 +173,8 @@ const TaskPage: React.FC = () => {
         enabled: !!assignmentId,
         placeholderData: keepPreviousData,
         retry: (failureCount, queryError) => {
-            if (isMissingAssignmentError(queryError)) {
+            // 4xx (brak zadania, brak dostępu) nie zmieni się po ponowieniu – jak globalna reguła w queryClient.
+            if (queryError instanceof ApiError && queryError.status < 500) {
                 return false;
             }
             return failureCount < 1;
@@ -189,6 +192,8 @@ const TaskPage: React.FC = () => {
                 <div className="w-full px-8 py-6">
                     {assignmentId && isLoading ? (
                         <TaskPageSkeleton />
+                    ) : isForbiddenError(error) ? (
+                        <ForbiddenState description="Nie masz uprawnień do tego zadania. Jeśli to pomyłka, skontaktuj się z administratorem." />
                     ) : isMissingAssignment ? (
                         <TaskUnavailable
                             description="Link jest nieprawidłowy albo to zadanie już nie istnieje."

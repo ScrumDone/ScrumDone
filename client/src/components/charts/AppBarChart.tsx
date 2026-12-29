@@ -71,6 +71,7 @@ function AppBarChart<Row extends object>({
                                 name={s.label}
                                 fill={getSeriesColor(s, index)}
                                 maxBarSize={24}
+                                isAnimationActive={false}
                                 radius={[4, 4, 0, 0]}
                             />
                         ))}

@@ -2,6 +2,8 @@ import React from 'react'
 import { useWorkloadReport } from '../../../hooks/reports/useWorkloadReport'
 import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
 import TeamWorkloadView from './TeamWorkloadView'
+import ReportExportProvider from './ReportExportProvider'
+import { teamWorkloadCsv } from './reportCsv'
 
 const HEADER = { title: 'Obciążenie zespołu', subtitle: 'Kto ile ma pracy?' }
 
@@ -34,12 +36,16 @@ const TeamWorkloadReport: React.FC<TeamWorkloadReportProps> = ({ userIds }) => {
         return <ReportMessageCard {...HEADER}>Wybranych osób nie ma już w żadnym projekcie.</ReportMessageCard>
     }
 
+    const filteredReport = { ...report, usersWorkloads }
+
     return (
-        <TeamWorkloadView
-            report={{ ...report, usersWorkloads }}
-            subtitle="Zadania z trwających sprintów • suma estymat (h) • wszystkie projekty"
-            projectColors={new Map(projects.map((project) => [project.id, project.hexColor]))}
-        />
+        <ReportExportProvider getSections={() => teamWorkloadCsv(filteredReport)}>
+            <TeamWorkloadView
+                report={filteredReport}
+                subtitle="Zadania z trwających sprintów • suma estymat (h) • wszystkie projekty"
+                projectColors={new Map(projects.map((project) => [project.id, project.hexColor]))}
+            />
+        </ReportExportProvider>
     )
 }
 

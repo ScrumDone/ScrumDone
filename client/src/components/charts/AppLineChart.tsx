@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import ChartCard from './ChartCard'
 import ChartTooltip from './ChartTooltip'
@@ -12,9 +13,23 @@ import {
     xAxisProps,
     yAxisProps,
     type ChartProps,
+    type ChartSeries,
 } from './chartTheme'
 
-/** Wykres liniowy w stylu aplikacji. Do zmian w czasie, np. tempo zespołu w kolejnych sprintach. */
+export interface LineChartSeries<Row> extends ChartSeries<Row> {
+    /** 'stepAfter' = schodki: wartość trzyma się do następnego punktu, np. zakres sprintu zmieniany skokowo. */
+    curve?: 'linear' | 'stepAfter'
+}
+
+interface AppLineChartProps<Row> extends Omit<ChartProps<Row>, 'series'> {
+    series: LineChartSeries<Row>[]
+    /** Kropki na punktach. Przy wielu punktach (np. dni sprintu) lepiej je wyłączyć. */
+    showDots?: boolean
+    /** Dodatkowe elementy Recharts rysowane na wykresie, np. <ReferenceDot> z podpisem. */
+    children?: ReactNode
+}
+
+/** Wykres liniowy w stylu aplikacji. Do zmian w czasie, np. burnup sprintu. */
 function AppLineChart<Row extends object>({
     title,
     data,
@@ -26,7 +41,9 @@ function AppLineChart<Row extends object>({
     onRetry,
     emptyMessage = 'Brak danych do wyświetlenia.',
     height = DEFAULT_CHART_HEIGHT,
-}: ChartProps<Row>) {
+    showDots = true,
+    children,
+}: AppLineChartProps<Row>) {
     const hasData = hasChartData(data, series)
 
     return (
@@ -55,15 +72,17 @@ function AppLineChart<Row extends object>({
                                 key={s.dataKey}
                                 dataKey={s.dataKey as string}
                                 name={s.label}
-                                type="linear"
+                                type={s.curve ?? 'linear'}
+                                isAnimationActive={false}
                                 stroke={getSeriesColor(s, index)}
                                 strokeWidth={2}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
-                                dot={{ r: 4, fill: getSeriesColor(s, index), stroke: 'var(--color-white)', strokeWidth: 2 }}
+                                dot={showDots && { r: 4, fill: getSeriesColor(s, index), stroke: 'var(--color-white)', strokeWidth: 2 }}
                                 activeDot={{ r: 5, stroke: 'var(--color-white)', strokeWidth: 2 }}
                             />
                         ))}
+                        {children}
                     </LineChart>
                 </ResponsiveContainer>
             )}

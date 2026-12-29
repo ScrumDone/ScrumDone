@@ -10,14 +10,16 @@ interface ReportSprintSelectProps {
 const formatShortDate = (date: string | null) =>
     date ? new Date(date).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }) : '?'
 
-/** Lista trwających i zaplanowanych sprintów wybranego projektu. */
+/** Lista sprintów wybranego projektu: niezakończonych albo rozpoczętych, zależnie od selection.scope. */
 const ReportSprintSelect: React.FC<ReportSprintSelectProps> = ({ id, selection, className }) => {
     const { sprints, sprintId, setSprintId, isLoading, isError } = selection
     const placeholder = isLoading
         ? 'Ładowanie sprintów...'
         : isError
           ? 'Nie udało się wczytać sprintów'
-          : 'Brak trwających i zaplanowanych sprintów'
+          : selection.scope === 'upcoming'
+            ? 'Brak trwających i zaplanowanych sprintów'
+            : 'Brak rozpoczętych sprintów'
 
     return (
         <select
@@ -31,7 +33,7 @@ const ReportSprintSelect: React.FC<ReportSprintSelectProps> = ({ id, selection, 
             {sprints.map((sprint) => (
                 <option key={sprint.id} value={sprint.id}>
                     {formatShortDate(sprint.startDate)}–{formatShortDate(sprint.endDate)}
-                    {sprint.isPlanned ? '' : ' (trwa)'} • {sprint.name || 'bez nazwy'}
+                    {sprint.isOngoing ? ' (trwa)' : ''} • {sprint.name || 'bez nazwy'}
                 </option>
             ))}
         </select>

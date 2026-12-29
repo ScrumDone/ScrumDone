@@ -1,5 +1,6 @@
 import React, { useContext } from 'react'
-import { ReportBareContext } from './reportPreviewContext'
+import ReportExportMenu from '../ReportExportMenu'
+import { ReportBareContext, ReportExportContext } from './reportPreviewContext'
 type Tone = 'default' | 'red' | 'amber' | 'green'
 
 const toneBg: Record<Tone, string> = {
@@ -32,6 +33,8 @@ interface PreviewCardProps {
 export const PreviewCard: React.FC<PreviewCardProps> = ({ title, subtitle, actions, children }) => {
     // W pełnym widoku raportu (bez szarego tła) karta ma te same 1032 px, tylko bez 24 px tła dookoła.
     const bare = useContext(ReportBareContext)
+    // Na stronie raportu „Eksportuj” działa (CSV, druk). W podglądzie w popupie zostaje statyczny, jak w makiecie.
+    const exportData = useContext(ReportExportContext)
     return (
         <div className={`${bare ? 'w-[1032px]' : 'w-[1080px] bg-slate-50 p-6'} font-segoe-ui text-slate-900 antialiased`}>
             <div className="flex flex-col gap-[18px] rounded-xl border border-slate-200 bg-white p-6">
@@ -40,11 +43,15 @@ export const PreviewCard: React.FC<PreviewCardProps> = ({ title, subtitle, actio
                         <p className="m-0 text-[18px] leading-7 font-normal text-slate-800">{title}</p>
                         <p className="m-0 text-[12px] text-slate-500">{subtitle}</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 print:hidden">
                         {actions}
-                        <span className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-4 text-[14px] text-slate-700">
-                            Eksportuj
-                        </span>
+                        {exportData ? (
+                            <ReportExportMenu exportData={exportData} />
+                        ) : (
+                            <span className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-4 text-[14px] text-slate-700">
+                                Eksportuj
+                            </span>
+                        )}
                     </div>
                 </div>
                 {children}
@@ -114,6 +121,7 @@ export const MiniBar: React.FC<{ percent: number; colorClass: string; className?
 )
 
 const badgeTone = {
+    default: 'border-slate-300 text-slate-500',
     red: 'border-scrumdone-red-300 text-scrumdone-red-600',
     amber: 'border-scrumdone-yellow-500 text-scrumdone-yellow-500',
     green: 'border-scrumdone-green-500 text-scrumdone-green-500',

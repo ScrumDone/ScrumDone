@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
+import ReportCompletedFilters from './ReportCompletedFilters'
 import ReportPeopleMultiSelect from './ReportPeopleMultiSelect'
 import ReportProjectSelect from './ReportProjectSelect'
 import ReportSprintSelect from './ReportSprintSelect'
@@ -14,6 +15,8 @@ import {
 } from './previews/reportTypes'
 import { useReportProject } from '../../hooks/reports/useReportProject'
 import { useReportSprint } from '../../hooks/reports/useReportSprint'
+import { defaultCompletedFilters, isPeriodValid } from '../../hooks/reports/useCompletedReport'
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit'
 import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
 
 interface ReportGenerateModalProps {
@@ -29,11 +32,15 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
     const [name, setName] = useState('')
     const [type, setType] = useState<ReportTypeId>('TeamWorkload')
     const [sprintCount, setSprintCount] = useState(DEFAULT_SPRINT_COUNT)
+    const [completedFilters, setCompletedFilters] = useState(defaultCompletedFilters)
     const navigate = useNavigate()
 
     const selected = getReportType(type)
     const projectSelection = useReportProject()
-    const sprintSelection = useReportSprint(selected.selectsSprint ? projectSelection.projectId : '')
+    const sprintSelection = useReportSprint(
+        selected.selectsSprint ? projectSelection.projectId : '',
+        selected.selectsSprint ?? 'upcoming',
+    )
     const workload = useWorkloadReport({ enabled: Boolean(selected.selectsPeople) })
     const people = (workload.data?.usersWorkloads ?? [])
         .map((person) => person.userSummary)
@@ -42,13 +49,23 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
     // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
     const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
     const selectedIds = checkedIds ?? people.map((person) => person.id)
-    const canGenerate = selected.selectsPeople
-        ? selectedIds.length > 0
-        : Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
+    const canGenerate = (() => {
+        if (selected.selectsNothing) return true
+        if (selected.selectsCompletedFilters) return isPeriodValid(completedFilters)
+        if (selected.selectsPeople) return selectedIds.length > 0
+        return Boolean(selected.selectsSprint ? sprintSelection.sprintId : projectSelection.projectId)
+    })()
 
     const openReport = () => {
         const params = new URLSearchParams()
-        if (selected.selectsSprint) {
+        if (selected.selectsCompletedFilters) {
+            // Puste filtry pomijamy: brak parametru = bez ograniczenia.
+            Object.entries(completedFilters).forEach(([key, value]) => {
+                if (value) params.set(key, value)
+            })
+        } else if (selected.selectsNothing) {
+            // Raport bierze wszystkie aktywne projekty, więc w adresie nie ma zakresu.
+        } else if (selected.selectsSprint) {
             params.set('sprintId', sprintSelection.sprintId)
         } else if (!selected.selectsPeople) {
             params.set('projectId', projectSelection.projectId)
@@ -70,6 +87,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="report-generate-title"
+                {...getEnterToSubmitProps(openReport, canGenerate)}
                 className="flex h-full w-full max-w-[1480px] flex-col bg-white sm:h-auto sm:max-h-[94vh] sm:rounded-[14px] sm:shadow-lg"
                 onClick={(event) => event.stopPropagation()}
             >
@@ -104,6 +122,8 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                             <input
                                 id="report-name"
                                 type="text"
+                                // Fokus w popupie od razu po otwarciu, żeby Enter generował raport bez klikania w pole.
+                                autoFocus
                                 value={name}
                                 placeholder={selected.name}
                                 onChange={(event) => setName(event.target.value)}
@@ -130,24 +150,38 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                             <p className="mt-1.5 font-segoe-ui text-xs leading-4 text-slate-500">{selected.question}</p>
                         </div>
 
-                        <div>
-                            <label className={LABEL_CLASS} htmlFor="report-scope">
-                                {selected.selectsPeople ? 'Osoby' : 'Projekt'}
-                            </label>
-                            {selected.selectsPeople ? (
-                                <ReportPeopleMultiSelect
-                                    id="report-scope"
-                                    people={people}
-                                    selectedIds={selectedIds}
-                                    onChange={setCheckedIds}
-                                    isLoading={workload.isLoading}
-                                    isError={workload.isError}
-                                    className={SELECT_CLASS}
-                                />
-                            ) : (
-                                <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
-                            )}
-                        </div>
+                        {selected.selectsCompletedFilters ? (
+                            <ReportCompletedFilters
+                                value={completedFilters}
+                                onChange={setCompletedFilters}
+                                labelClassName={LABEL_CLASS}
+                                fieldClassName={FIELD_CLASS}
+                                selectClassName={SELECT_CLASS}
+                            />
+                        ) : (
+                            <div>
+                                <label className={LABEL_CLASS} htmlFor="report-scope">
+                                    {selected.selectsNothing ? 'Zakres' : selected.selectsPeople ? 'Osoby' : 'Projekt'}
+                                </label>
+                                {selected.selectsNothing ? (
+                                    <p id="report-scope" className={`${FIELD_CLASS} flex items-center text-slate-500`}>
+                                        Wszystkie aktywne projekty
+                                    </p>
+                                ) : selected.selectsPeople ? (
+                                    <ReportPeopleMultiSelect
+                                        id="report-scope"
+                                        people={people}
+                                        selectedIds={selectedIds}
+                                        onChange={setCheckedIds}
+                                        isLoading={workload.isLoading}
+                                        isError={workload.isError}
+                                        className={SELECT_CLASS}
+                                    />
+                                ) : (
+                                    <ReportProjectSelect id="report-scope" selection={projectSelection} className={SELECT_CLASS} />
+                                )}
+                            </div>
+                        )}
 
                         {selected.selectsSprint && (
                             <div>

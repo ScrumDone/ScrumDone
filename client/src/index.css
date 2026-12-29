@@ -51,3 +51,31 @@ body,
 body {
   margin: 0;
 }
+
+/* Druk i „Zapisz jako PDF” (raporty). Resztę chowają klasy print:hidden przy elementach. */
+@media print {
+  /* A4 poziomo: ok. 1047 px szerokości, a raport ma 1032 px, więc mieści się 1:1. */
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: white;
+  }
+
+  /* Przeglądarki domyślnie nie drukują tła – bez tego znikną kolorowe kafelki, paski i statusy. */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Wiersz tabeli, pozycja listy, sekcja projektu ani wykres nie przetną się między stronami. */
+  tr,
+  li,
+  section,
+  .recharts-wrapper {
+    break-inside: avoid;
+  }
+}
