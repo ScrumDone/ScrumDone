@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import ReportPreviewFrame from '../../components/reports/previews/ReportPreviewFrame'
+import { ReportExportContext } from '../../components/reports/previews/reportPreviewContext'
 import { DEFAULT_SPRINT_COUNT, LIVE_REPORT_TYPES, SPRINT_COUNTS } from '../../components/reports/previews/reportTypes'
 
 const BACK_LINK_CLASS = 'inline-flex items-center text-sm font-medium text-gray-500 hover:text-gray-900'
@@ -20,15 +21,19 @@ const ReportDetailsPage: React.FC = () => {
     const reportType = LIVE_REPORT_TYPES.find((type) => type.id === reportTypeId)
     const Report = reportType?.Report
     const sprintCount = Number(searchParams.get('sprints'))
+    const reportName = searchParams.get('name') || reportType?.name || 'Raport'
 
     return (
-        <div className="min-h-screen w-full bg-[#F9FAFB]">
-            <SideBar />
-            <TopBar />
+        <div className="min-h-screen w-full bg-[#F9FAFB] print:min-h-0 print:bg-white">
+            {/* W druku zostaje sam raport: bez menu, paska górnego i linku powrotu. */}
+            <div className="print:hidden">
+                <SideBar />
+                <TopBar />
+            </div>
 
-            <main className="pt-(--app-header-h) lg:ml-64">
-                <div className="mx-auto flex max-w-350 flex-col px-4 py-6 sm:px-8">
-                    <div className="mb-4">
+            <main className="pt-(--app-header-h) lg:ml-64 print:ml-0! print:pt-0!">
+                <div className="mx-auto flex max-w-350 flex-col px-4 py-6 sm:px-8 print:max-w-none print:p-0">
+                    <div className="mb-4 print:hidden">
                         <Link to="/reports" className={BACK_LINK_CLASS}>
                             ← Powrót do raportów
                         </Link>
@@ -38,24 +43,27 @@ const ReportDetailsPage: React.FC = () => {
                         <>
                             <div className="mb-4">
                                 <h1 className="font-segoe-ui text-[1.5rem] leading-8 font-normal text-black antialiased">
-                                    {searchParams.get('name') || reportType.name}
+                                    {reportName}
                                 </h1>
-                                <p className="mt-1 font-segoe-ui text-sm leading-5 text-slate-500">Aktualne dane</p>
+                                <p className="mt-1 font-segoe-ui text-sm leading-5 text-slate-500 print:hidden">Aktualne dane</p>
                             </div>
 
                             <div className="mx-auto w-full max-w-[1032px]">
-                                <ReportPreviewFrame bare>
-                                    <Report
-                                        userIds={searchParams.getAll('userId')}
-                                        projectId={searchParams.get('projectId') ?? ''}
-                                        sprintId={searchParams.get('sprintId') ?? ''}
-                                        sprintCount={SPRINT_COUNTS.includes(sprintCount) ? sprintCount : DEFAULT_SPRINT_COUNT}
-                                        from={searchParams.get('from') ?? ''}
-                                        to={searchParams.get('to') ?? ''}
-                                        companyId={searchParams.get('companyId') ?? ''}
-                                        userId={searchParams.get('userId') ?? ''}
-                                    />
-                                </ReportPreviewFrame>
+                                {/* Raport dokłada tu swoje dane do CSV (ReportExportProvider). */}
+                                <ReportExportContext.Provider value={{ name: reportName, getSections: null }}>
+                                    <ReportPreviewFrame bare>
+                                        <Report
+                                            userIds={searchParams.getAll('userId')}
+                                            projectId={searchParams.get('projectId') ?? ''}
+                                            sprintId={searchParams.get('sprintId') ?? ''}
+                                            sprintCount={SPRINT_COUNTS.includes(sprintCount) ? sprintCount : DEFAULT_SPRINT_COUNT}
+                                            from={searchParams.get('from') ?? ''}
+                                            to={searchParams.get('to') ?? ''}
+                                            companyId={searchParams.get('companyId') ?? ''}
+                                            userId={searchParams.get('userId') ?? ''}
+                                        />
+                                    </ReportPreviewFrame>
+                                </ReportExportContext.Provider>
                             </div>
                         </>
                     ) : (

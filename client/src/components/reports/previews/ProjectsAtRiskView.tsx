@@ -1,5 +1,6 @@
 import React from 'react'
 import type { ProjectAtRiskItem, ProjectRiskStatus, ReportProjectsAtRiskDto } from '../../../types/report'
+import { byRisk } from './projectRisk'
 import { formatCount, formatDate, formatDays } from './reportFormat'
 import { Badge, Kpi, MiniBar, PreviewCard, Td, Th } from './ReportPreviewParts'
 
@@ -12,26 +13,14 @@ interface StatusStyle {
     barClass: string
     /** Kolor prognozy. */
     textClass: string
-    /** Kolejność w tabeli: najbardziej zagrożone na górze. */
-    rank: number
 }
 
 const STATUS: Record<ProjectRiskStatus, StatusStyle> = {
-    AtRisk: { label: 'Zagrożony', tone: 'red', barClass: 'bg-scrumdone-red-500', textClass: 'text-scrumdone-red-600', rank: 0 },
-    Watch: { label: 'Do obserwacji', tone: 'amber', barClass: 'bg-scrumdone-yellow-500', textClass: 'text-scrumdone-yellow-500', rank: 1 },
-    OnTrack: { label: 'Zgodnie z planem', tone: 'green', barClass: 'bg-scrumdone-green-500', textClass: 'text-scrumdone-green-500', rank: 2 },
-    'No Schedule': { label: 'Brak terminu', tone: 'default', barClass: 'bg-slate-300', textClass: 'text-slate-400', rank: 3 },
+    AtRisk: { label: 'Zagrożony', tone: 'red', barClass: 'bg-scrumdone-red-500', textClass: 'text-scrumdone-red-600' },
+    Watch: { label: 'Do obserwacji', tone: 'amber', barClass: 'bg-scrumdone-yellow-500', textClass: 'text-scrumdone-yellow-500' },
+    OnTrack: { label: 'Zgodnie z planem', tone: 'green', barClass: 'bg-scrumdone-green-500', textClass: 'text-scrumdone-green-500' },
+    'No Schedule': { label: 'Brak terminu', tone: 'default', barClass: 'bg-slate-300', textClass: 'text-slate-400' },
 }
-
-/**
- * Backend sortuje tylko po dniach opóźnienia, więc „Do obserwacji” z kilkoma dniami wyszedłby nad „Zagrożony”,
- * któremu czas mocno ucieka przed pracą. Najpierw status, potem dni opóźnienia, potem przewaga czasu nad pracą.
- */
-const byRisk = (a: ProjectAtRiskItem, b: ProjectAtRiskItem) =>
-    STATUS[a.status].rank - STATUS[b.status].rank ||
-    b.delayDays - a.delayDays ||
-    b.timeElapsedPct - b.workDonePct - (a.timeElapsedPct - a.workDonePct) ||
-    a.name.localeCompare(b.name, 'pl')
 
 /** Daty z backendu są bez godziny. Doklejona północ czyta je w lokalnej strefie, więc dzień się nie przesuwa. */
 const formatDay = (date: string) => formatDate(`${date}T00:00:00`)

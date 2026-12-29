@@ -2,6 +2,8 @@ import React from 'react'
 import { useSprintPlanningReport } from '../../../hooks/reports/useSprintPlanningReport'
 import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
 import SprintPlanningView from './SprintPlanningView'
+import ReportExportProvider from './ReportExportProvider'
+import { sprintPlanningCsv } from './reportCsv'
 
 const HEADER = { title: 'Planowanie sprintu', subtitle: 'Ile pracy realnie wziąć do następnego sprintu?' }
 
@@ -21,7 +23,11 @@ const SprintPlanningReport: React.FC<SprintPlanningReportProps> = ({ sprintId, s
         return <ReportMessageCard {...HEADER}>W linku brakuje sprintu. Wygeneruj raport ponownie.</ReportMessageCard>
     }
 
-    return <SprintPlanningView report={report} />
+    return (
+        <ReportExportProvider getSections={() => sprintPlanningCsv(report)}>
+            <SprintPlanningView report={report} />
+        </ReportExportProvider>
+    )
 }
 
 export default SprintPlanningReport

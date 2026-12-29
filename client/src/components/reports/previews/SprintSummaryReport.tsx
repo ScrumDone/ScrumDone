@@ -2,6 +2,8 @@ import React from 'react'
 import { useSprintBurnupReport } from '../../../hooks/reports/useSprintBurnupReport'
 import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
 import SprintSummaryView from './SprintSummaryView'
+import ReportExportProvider from './ReportExportProvider'
+import { sprintSummaryCsv } from './reportCsv'
 
 const HEADER = { title: 'Podsumowanie sprintu', subtitle: 'Czy postępy zgadzają się z deklaracjami zespołu?' }
 
@@ -19,7 +21,11 @@ const SprintSummaryReport: React.FC<SprintSummaryReportProps> = ({ sprintId }) =
     if (isLoading) return <ReportLoadingCard {...HEADER} />
     if (isError || !report) return <ReportErrorCard {...HEADER} onRetry={() => void refetch()} />
 
-    return <SprintSummaryView report={report} />
+    return (
+        <ReportExportProvider getSections={() => sprintSummaryCsv(report)}>
+            <SprintSummaryView report={report} />
+        </ReportExportProvider>
+    )
 }
 
 export default SprintSummaryReport

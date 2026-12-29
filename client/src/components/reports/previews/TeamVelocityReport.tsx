@@ -2,6 +2,8 @@ import React from 'react'
 import { useVelocityReport } from '../../../hooks/reports/useVelocityReport'
 import { ReportErrorCard, ReportLoadingCard, ReportMessageCard } from './ReportStateCards'
 import TeamVelocityView from './TeamVelocityView'
+import ReportExportProvider from './ReportExportProvider'
+import { teamVelocityCsv } from './reportCsv'
 
 const HEADER = { title: 'Tempo zespołu i prognoza', subtitle: 'Jak szybko pracujemy i kiedy skończymy?' }
 
@@ -21,7 +23,11 @@ const TeamVelocityReport: React.FC<TeamVelocityReportProps> = ({ projectId, spri
         return <ReportMessageCard {...HEADER}>W linku brakuje projektu. Wygeneruj raport ponownie.</ReportMessageCard>
     }
 
-    return <TeamVelocityView report={report} />
+    return (
+        <ReportExportProvider getSections={() => teamVelocityCsv(report)}>
+            <TeamVelocityView report={report} />
+        </ReportExportProvider>
+    )
 }
 
 export default TeamVelocityReport

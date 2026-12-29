@@ -3,6 +3,8 @@ import { useCompletedReport, type CompletedReportFilters } from '../../../hooks/
 import { useUsers } from '../../../hooks/users/useUsers'
 import { ReportErrorCard, ReportLoadingCard } from './ReportStateCards'
 import CompletedWorkView from './CompletedWorkView'
+import ReportExportProvider from './ReportExportProvider'
+import { completedWorkCsv } from './reportCsv'
 
 const HEADER = { title: 'Co zostało zrobione', subtitle: 'Co zostało zrobione w danym okresie?' }
 
@@ -16,7 +18,11 @@ const CompletedWorkReport: React.FC<CompletedReportFilters> = (filters) => {
     if (isLoading) return <ReportLoadingCard {...HEADER} />
     if (isError || !report) return <ReportErrorCard {...HEADER} onRetry={() => void refetch()} />
 
-    return <CompletedWorkView report={report} personName={personName} />
+    return (
+        <ReportExportProvider getSections={() => completedWorkCsv(report, personName)}>
+            <CompletedWorkView report={report} personName={personName} />
+        </ReportExportProvider>
+    )
 }
 
 export default CompletedWorkReport
