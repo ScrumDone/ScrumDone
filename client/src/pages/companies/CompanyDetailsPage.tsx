@@ -35,6 +35,7 @@ import { useUpdateCompanyLog } from '../../hooks/companies/useUpdateCompanyLog';
 import { mapProjectListItemToCard } from '../../utils/projectDisplay';
 import { resolveMainContact } from '../../utils/companyDisplay';
 import { isChangeLog, parseCooperationLogDisplay } from '../../utils/cooperationLogDisplay';
+import { toastApiError } from '../../lib/apiErrorMessage';
 import { MEETING_EVENT_TYPE, parseMeetingDescription } from '../../utils/meetingNote';
 import {
   companyEventDraftToCreateDto,
@@ -178,7 +179,8 @@ const CompanyDetailsPage: React.FC = () => {
       deleteContact(contactId, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ['companies', companyId] });
-        }
+        },
+        onError: (error) => toastApiError(error, 'Nie udało się usunąć osoby kontaktowej.'),
       });
     }
   };
@@ -188,7 +190,8 @@ const CompanyDetailsPage: React.FC = () => {
       deleteLog(logId, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ['companies', companyId, 'logs'] });
-        }
+        },
+        onError: (error) => toastApiError(error, 'Nie udało się usunąć wpisu z historii.'),
       });
     }
   };
@@ -198,7 +201,8 @@ const CompanyDetailsPage: React.FC = () => {
       deleteCompany(companyId, {
         onSuccess: () => {
           navigate('/companies'); // Przekierowanie po sukcesie
-        }
+        },
+        onError: (error) => toastApiError(error, 'Nie udało się usunąć firmy.'),
       });
     }
   };
@@ -714,7 +718,8 @@ const CompanyDetailsPage: React.FC = () => {
         data: { content: trimmed },
       },
       {
-        onError: () => {
+        onError: (error) => {
+          toastApiError(error, 'Nie udało się zapisać notatki.');
           if (previousContent !== undefined) {
             setNotes((prev) =>
               prev.map((note) => (note.id === noteId ? { ...note, content: previousContent } : note)),
@@ -741,7 +746,8 @@ const CompanyDetailsPage: React.FC = () => {
     deleteNote(
       { companyId, noteId },
       {
-        onError: () => {
+        onError: (error) => {
+          toastApiError(error, 'Nie udało się usunąć notatki.');
           if (deletedNote) {
             setNotes((prev) => [deletedNote, ...prev]);
           }
