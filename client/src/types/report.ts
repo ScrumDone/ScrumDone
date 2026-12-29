@@ -47,6 +47,80 @@ export type ReportProjectsAtRiskDto = {
   projects: ProjectAtRiskItem[];
 };
 
+// --- Raport 2: podsumowanie sprintu ---
+
+/** Liczba zadań i suma ich estymat. */
+export type TaskMetric = {
+  count: number;
+  hours: number;
+};
+
+/** Nazwa z kolorem z bazy, np. status albo priorytet. */
+export type ColorBadge = {
+  name: string;
+  hexColor: string;
+};
+
+export type StatusBreakdown = {
+  statusId: string;
+  name: string;
+  hexColor: string;
+  count: number;
+};
+
+export type BurnupPoint = {
+  /** Dzień sprintu, od 1. */
+  day: number;
+  date: string;
+  /** Suma estymat zadań dodanych do sprintu do tego dnia. */
+  scopeHours: number;
+  /** Suma estymat zadań ukończonych do tego dnia. Dla przyszłych dni powtarza ostatnią wartość. */
+  doneHours: number;
+};
+
+export type ScopeChange = {
+  day: number;
+  /** Dodatnie = zakres urósł. */
+  deltaHours: number;
+};
+
+export type UnfinishedAssignment = {
+  id: string;
+  name: string;
+  status: ColorBadge;
+  priority: ColorBadge | null;
+  dueDate: string | null;
+  isOverdue: boolean;
+};
+
+/** GET /api/reports/burnup-report/{sprintId} */
+export type ReportSprintBurnupDto = {
+  sprint: {
+    id: string;
+    /** Null, gdy sprint nie ma nazwy (w bazie jest opcjonalna). */
+    name: string | null;
+    startDate: string;
+    endDate: string;
+  };
+  project: ShortProjectSummary;
+  generatedAt: string;
+  /** Wszystkie zadania sprintu. */
+  planned: TaskMetric;
+  /** Zadania w statusie Done. */
+  done: TaskMetric;
+  /** Zrobione godziny ÷ zaplanowane, a bez estymat zrobione zadania ÷ wszystkie. */
+  completionPct: number;
+  /** Niedokończone zadania z terminem w przeszłości. */
+  overdueCount: number;
+  statusBreakdown: StatusBreakdown[];
+  /** Punkt na każdy dzień sprintu, także przyszły. */
+  burnup: BurnupPoint[];
+  scopeChanges: ScopeChange[];
+  /** Najpierw po terminie, potem według terminu. */
+  unfinished: UnfinishedAssignment[];
+  unfinishedTotal: number;
+};
+
 // --- Raport 3: tempo zespołu i prognoza ---
 
 export type SprintVelocitySummary = {

@@ -33,7 +33,10 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
 
     const selected = getReportType(type)
     const projectSelection = useReportProject()
-    const sprintSelection = useReportSprint(selected.selectsSprint ? projectSelection.projectId : '')
+    const sprintSelection = useReportSprint(
+        selected.selectsSprint ? projectSelection.projectId : '',
+        selected.selectsSprint ?? 'upcoming',
+    )
     const workload = useWorkloadReport({ enabled: Boolean(selected.selectsPeople) })
     const people = (workload.data?.usersWorkloads ?? [])
         .map((person) => person.userSummary)
