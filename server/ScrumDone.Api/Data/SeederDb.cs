@@ -619,15 +619,15 @@ public class DatabaseSeeder
         var notifications = notificationFaker.Generate(30);
         context.Notifications.AddRange(notifications);
 
-        var raportFaker = new Faker<Raport>("pl")
+        var reportFaker = new Faker<Report>("pl")
             .RuleFor(r => r.Id, f => f.Random.Guid())
             .RuleFor(r => r.Name, f => f.PickRandom("Raport: ", "Podsumowanie: ", "Analiza: ") + f.Commerce.ProductName())
             .RuleFor(r => r.AuthorId, f => f.PickRandom(users).Id)
             .RuleFor(r => r.CreatedAt, f => now)
             .RuleFor(r => r.IsDeleted, f => false);
 
-        var raports = raportFaker.Generate(10);
-        context.Raports.AddRange(raports);
+        var reports = reportFaker.Generate(10);
+        context.Reports.AddRange(reports);
 
         context.SaveChanges();
     }

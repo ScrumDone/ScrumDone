@@ -938,59 +938,6 @@ namespace ScrumDone.Api.Migrations
                     b.ToTable("ProjectUserMTMTable");
                 });
 
-            modelBuilder.Entity("ScrumDone.Api.Data.Raport", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("AuthorId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("DataJson")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsSaved")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ParametersJson")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
-
-                    b.Property<DateTimeOffset?>("SavedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AuthorId");
-
-                    b.HasIndex("IsSaved", "ExpiresAt");
-
-                    b.ToTable("Raports");
-                });
-
             modelBuilder.Entity("ScrumDone.Api.Data.Reaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1020,6 +967,63 @@ namespace ScrumDone.Api.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Reactions");
+                });
+
+            modelBuilder.Entity("ScrumDone.Api.Data.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSaved")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ParametersJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("IsSaved", "ExpiresAt");
+
+                    b.ToTable("Reports");
                 });
 
             modelBuilder.Entity("ScrumDone.Api.Data.Sprint", b =>
@@ -1523,16 +1527,6 @@ namespace ScrumDone.Api.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ScrumDone.Api.Data.Raport", b =>
-                {
-                    b.HasOne("ScrumDone.Api.Data.User", "Author")
-                        .WithMany("CreatedRaports")
-                        .HasForeignKey("AuthorId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Author");
-                });
-
             modelBuilder.Entity("ScrumDone.Api.Data.Reaction", b =>
                 {
                     b.HasOne("ScrumDone.Api.Data.Message", null)
@@ -1544,6 +1538,22 @@ namespace ScrumDone.Api.Migrations
                     b.HasOne("ScrumDone.Api.Data.User", null)
                         .WithMany("Reactions")
                         .HasForeignKey("UserId");
+                });
+
+            modelBuilder.Entity("ScrumDone.Api.Data.Report", b =>
+                {
+                    b.HasOne("ScrumDone.Api.Data.User", "Author")
+                        .WithMany("CreatedReports")
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ScrumDone.Api.Data.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("ScrumDone.Api.Data.Sprint", b =>
@@ -1652,7 +1662,7 @@ namespace ScrumDone.Api.Migrations
 
                     b.Navigation("CreatedCooperationLogs");
 
-                    b.Navigation("CreatedRaports");
+                    b.Navigation("CreatedReports");
 
                     b.Navigation("FileAccesses");
 

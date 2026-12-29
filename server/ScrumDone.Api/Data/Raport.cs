@@ -3,7 +3,7 @@ using ScrumDone.Api.Data.Common;
 
 namespace ScrumDone.Api.Data
 {
-    public class Raport : IHasCreatedAt, IHasSoftDelete
+    public class Report : IHasCreatedAt, IHasSoftDelete
     {
         public Guid Id { get; set; }
         public string Name { get; set; }

@@ -8,6 +8,10 @@ using System.Diagnostics.Eventing.Reader;
 namespace ScrumDone.Api.DTOs.Reports
 {
     #region General use
+    public class SaveReportDto
+    {
+        public string? Name { get; set; }
+    }
     public class ReportEnvelopeDto<T>
     {
         public Guid ReportId { get; set; }
@@ -237,7 +241,7 @@ namespace ScrumDone.Api.DTOs.Reports
     public class MiniSprintSummary
     {
         public Guid Id { get; set; }
-        public string Name { get; set; }
+        public string? Name { get; set; }
     }
 
     public class ShortProjectSummary

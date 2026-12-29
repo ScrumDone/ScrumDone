@@ -34,6 +34,8 @@ builder.Services.AddCors(options =>
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("LocalConnection")));
 
+builder.Services.AddHostedService<ExpiredReportsCleanupService>();
+
 builder.Services.AddControllers();
 
 builder.Services.Configure<SchemaGenerationOptions>(o =>

@@ -19,7 +19,7 @@ namespace ScrumDone.Api.Data
         public DbSet<CooperationLog> CooperationLogs { get; set; }
         public DbSet<Project> Projects { get; set; }
         public DbSet<Assignment> Assignments { get; set; }
-        public DbSet<Raport> Raports { get; set; }
+        public DbSet<Report> Reports { get; set; }
         public DbSet<ContactPerson> ContactPeople { get; set; }
         public DbSet<CompanyNote> CompanyNotes { get; set; }
         public DbSet<Message> Messages { get; set; }
@@ -117,10 +117,10 @@ namespace ScrumDone.Api.Data
                 }
             }
 
-            modelBuilder.Entity<Raport>(entity =>
+            modelBuilder.Entity<Report>(entity =>
             {
                 entity.HasOne(r => r.Author)
-                    .WithMany(u => u.CreatedRaports) // upewnij się, że używasz kolekcji raportów z encji User
+                    .WithMany(u => u.CreatedReports) // upewnij się, że używasz kolekcji raportów z encji User
                     .HasForeignKey(r => r.AuthorId)
                     .IsRequired(false)
                     .OnDelete(DeleteBehavior.Restrict);
