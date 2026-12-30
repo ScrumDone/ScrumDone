@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { getCompletedReport, type CompletedReportQuery } from '../../api/reports';
-import type { ReportCompletedDto } from '../../types/report';
 
 export type CompletedReportFilters = {
   /** Dzień w formacie yyyy-MM-dd albo pusty, gdy bez ograniczenia. */
@@ -8,7 +7,6 @@ export type CompletedReportFilters = {
   to: string;
   companyId: string;
   projectId: string;
-  /** Filtrowane na froncie, bo backend nie ma takiego parametru. */
   userId: string;
 };
 
@@ -41,32 +39,7 @@ function toIso(day: string, edge: 'start' | 'end') {
   return date.toISOString();
 }
 
-/** Zostawia zadania przypisane do osoby i liczy od nowa sumy. Projekty bez jej zadań znikają. */
-export function filterByPerson(report: ReportCompletedDto, userId: string): ReportCompletedDto {
-  const projects = report.projects
-    .map((project) => {
-      const assignments = project.assignments.filter((a) => a.assignees.some((person) => person.id === userId));
-      return {
-        ...project,
-        assignments,
-        completedCount: assignments.length,
-        estimateHours: assignments.reduce((sum, a) => sum + (a.timeEstimate ?? 0), 0),
-      };
-    })
-    .filter((project) => project.completedCount > 0);
-
-  return {
-    ...report,
-    projects,
-    totals: {
-      completedCount: projects.reduce((sum, p) => sum + p.completedCount, 0),
-      estimateHours: projects.reduce((sum, p) => sum + p.estimateHours, 0),
-      projectCount: projects.length,
-    },
-  };
-}
-
-/** Ukończone zadania z okresu, firmy i projektu z API, a osoby – odfiltrowane tutaj. */
+/** Ukończone zadania z okresu, zawężone do firmy, projektu i osoby. */
 export function useCompletedReport({ from, to, companyId, projectId, userId }: CompletedReportFilters) {
   const fromIso = from ? toIso(from, 'start') : undefined;
   const toIsoValue = to ? toIso(to, 'end') : undefined;
@@ -75,12 +48,11 @@ export function useCompletedReport({ from, to, companyId, projectId, userId }: C
     ...(toIsoValue && { to: toIsoValue }),
     ...(companyId && { companyId }),
     ...(projectId && { projectId }),
+    ...(userId && { userId }),
   };
 
   return useQuery({
-    // Osoba nie jest w kluczu: zmiana osoby nie pobiera danych od nowa, tylko filtruje te same.
     queryKey: ['reports', 'completed', query],
     queryFn: () => getCompletedReport(query),
-    select: (report) => (userId ? filterByPerson(report, userId) : report),
   });
 }

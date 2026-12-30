@@ -38,6 +38,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                     SqlState: PostgresErrorCodes.ForeignKeyViolation
                 }
             } => (400, "Bad Request"),
+            UnauthorizedAccessException => (403, "Forbidden"),
             NotFoundException => (404, "Not Found"),
             ConflictException => (409, "Conflict"),
             _ => (500, "Internal Server Error")

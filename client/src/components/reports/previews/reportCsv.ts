@@ -1,4 +1,3 @@
-import type { TeamWorkload } from '../../../hooks/reports/useWorkloadReport'
 import type {
     ProjectRiskStatus,
     ReportCompletedDto,
@@ -6,6 +5,7 @@ import type {
     ReportSprintBurnupDto,
     ReportSprintsDto,
     ReportVelocityDto,
+    ReportWorkloadDto,
     SprintReportStatus,
     UserWorkloadStatus,
 } from '../../../types/report'
@@ -148,7 +148,7 @@ export function teamVelocityCsv(report: ReportVelocityDto): CsvSection[] {
 }
 
 /** Raport 4. Data przy zadaniu to updatedAt – endpoint nie zwraca daty ukończenia (tak jak na ekranie). */
-export function completedWorkCsv(report: ReportCompletedDto, personName?: string): CsvSection[] {
+export function completedWorkCsv(report: ReportCompletedDto): CsvSection[] {
     const { from, to } = report.period
     return [
         {
@@ -159,7 +159,7 @@ export function completedWorkCsv(report: ReportCompletedDto, personName?: string
                 ['Do', csvDate(to) || 'bez ograniczenia'],
                 ['Firma', report.scope.companyName ?? 'wszystkie'],
                 ['Projekt', report.scope.projectName ?? 'wszystkie'],
-                ['Osoba', personName ?? 'wszystkie'],
+                ['Osoba', report.scope.userName ?? 'wszystkie'],
                 ['Ukończone zadania', report.totals.completedCount],
                 ['Suma estymat (h)', report.totals.estimateHours],
                 ['Projekty', report.totals.projectCount],
@@ -206,7 +206,7 @@ export function sprintPlanningCsv(report: ReportSprintsDto): CsvSection[] {
 }
 
 /** Raport 6. Osoby od najbardziej obciążonych, jak na ekranie. Pod każdą osobą jej projekty. */
-export function teamWorkloadCsv(report: TeamWorkload): CsvSection[] {
+export function teamWorkloadCsv(report: ReportWorkloadDto): CsvSection[] {
     const people = [...report.usersWorkloads].sort((a, b) => b.openHours - a.openHours)
     return [
         {

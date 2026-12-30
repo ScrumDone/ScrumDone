@@ -17,7 +17,8 @@ import { useReportProject } from '../../hooks/reports/useReportProject'
 import { useReportSprint } from '../../hooks/reports/useReportSprint'
 import { defaultCompletedFilters, isPeriodValid } from '../../hooks/reports/useCompletedReport'
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit'
-import { useWorkloadReport } from '../../hooks/reports/useWorkloadReport'
+import { useUsers } from '../../hooks/users/useUsers'
+import { REPORT_NAME_MAX_LENGTH } from '../../api/reports'
 
 interface ReportGenerateModalProps {
     onClose: () => void
@@ -41,10 +42,9 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
         selected.selectsSprint ? projectSelection.projectId : '',
         selected.selectsSprint ?? 'upcoming',
     )
-    const workload = useWorkloadReport({ enabled: Boolean(selected.selectsPeople) })
-    const people = (workload.data?.usersWorkloads ?? [])
-        .map((person) => person.userSummary)
-        .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+    // Zwykła lista osób, a nie raport obciążenia: każde pobranie raportu zapisuje jego kopię w bazie.
+    const users = useUsers(1, 100)
+    const people = [...(users.data?.items ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'pl'))
 
     // null = użytkownik nic nie zmienił, czyli zaznaczeni są wszyscy.
     const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
@@ -124,6 +124,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                 type="text"
                                 // Fokus w popupie od razu po otwarciu, żeby Enter generował raport bez klikania w pole.
                                 autoFocus
+                                maxLength={REPORT_NAME_MAX_LENGTH}
                                 value={name}
                                 placeholder={selected.name}
                                 onChange={(event) => setName(event.target.value)}
@@ -173,8 +174,8 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                                         people={people}
                                         selectedIds={selectedIds}
                                         onChange={setCheckedIds}
-                                        isLoading={workload.isLoading}
-                                        isError={workload.isError}
+                                        isLoading={users.isLoading}
+                                        isError={users.isError}
                                         className={SELECT_CLASS}
                                     />
                                 ) : (

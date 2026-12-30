@@ -12,7 +12,7 @@ namespace ScrumDone.Api.Services
         Task<PagedResultDto<ReportSummaryDto>> GetAvailableReportsAsync(GetReportsQuery query, Guid userId);
         Task RemoveReportAsync(Guid id, Guid userId);
 
-        Task<ReportEnvelopeDto<ReportWorkloadDto>> CreateWorkloadReportAsync(Guid id, Guid userId);
+        Task<ReportEnvelopeDto<ReportWorkloadDto>> CreateWorkloadReportAsync(Guid? projectId, Guid[] userIds, Guid userId);
         Task<ReportEnvelopeDto<ReportSprintsDto>> CreateSprintReportAsync(Guid id, int nPastSprints, Guid userId);
         Task<ReportEnvelopeDto<ReportVelocityDto>> CreateVelocityReportAsync(Guid projectId, int nPastSprints, Guid userId);
         Task<ReportEnvelopeDto<CompletedReportDto>> CreateCompletedReportAsync(CompletedReportQuery query, Guid userId);

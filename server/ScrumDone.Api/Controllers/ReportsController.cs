@@ -93,6 +93,21 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }  
 
+        /// <summary>
+        /// Workload of people from all projects. No userIds = everyone.
+        /// </summary>
+        [HttpGet("workload")]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetTeamWorkloadReport([FromQuery] Guid[]? userIds)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.CreateWorkloadReportAsync(null, userIds ?? [], userId));
+        }
+
         [HttpGet("workload/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -103,7 +118,7 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            return Ok(await _reportsService.CreateWorkloadReportAsync(projectId, userId));
+            return Ok(await _reportsService.CreateWorkloadReportAsync(projectId, [], userId));
         }
 
         [HttpGet("sprints/{projectId:guid}")]

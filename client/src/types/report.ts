@@ -1,6 +1,35 @@
 import type { AssignmentLabel, AssignmentPriority, AssignmentStatus } from './assignment';
 import type { UserSummary } from './user';
 
+/**
+ * Świeżo wygenerowany raport. Backend trzyma jego kopię przez 24 h pod `reportId`,
+ * a zapis (POST /api/reports/save/{reportId}) zmienia ją w trwałą.
+ */
+export type ReportEnvelope<T> = {
+  reportId: string;
+  isSaved: boolean;
+  data: T;
+};
+
+/** Rodzaj raportu po stronie backendu. Widok dobiera do niego renderSavedReport. */
+export type SavedReportType = 'Workload' | 'Sprints' | 'SprintsVelocity' | 'Completed' | 'SprintBurnup' | 'ProjectsAtRisk';
+
+/** Element listy GET /api/reports/all (bez treści raportu). */
+export type SavedReportSummary = {
+  id: string;
+  name: string;
+  type: SavedReportType;
+  /** Null, gdy konto autora zostało usunięte. */
+  author: UserSummary | null;
+  createdAt: string;
+};
+
+/** GET /api/reports/{reportId} */
+export type SavedReportDto = SavedReportSummary & {
+  /** Treść raportu jako tekst JSON: to samo, co `data` w ReportEnvelope. */
+  dataJson: string;
+};
+
 /** Skrócone dane projektu w nagłówku raportu. */
 export type ShortProjectSummary = {
   id: string;
@@ -190,12 +219,14 @@ export type ReportCompletedDto = {
   createdAt: string;
   /** Null = bez ograniczenia z tej strony. */
   period: { from: string | null; to: string | null };
-  /** Nazwy wybranej firmy i projektu, null gdy filtra nie było. */
+  /** Nazwy wybranej firmy, projektu i osoby, null gdy filtra nie było. */
   scope: {
     companyId: string | null;
     companyName: string | null;
     projectId: string | null;
     projectName: string | null;
+    userId: string | null;
+    userName: string | null;
   };
   totals: {
     completedCount: number;
@@ -265,11 +296,12 @@ export type UserWorkload = {
   userStatus: UserWorkloadStatus;
 };
 
-/** GET /api/reports/workload/{projectId} */
+/** GET /api/reports/workload */
 export type ReportWorkloadDto = {
   generatedAt: string;
   capacityHours: number;
-  projectName: string;
+  /** Null = raport ze wszystkich projektów. */
+  projectName: string | null;
   /** Wszystkie projekty, w których członkowie zespołu mają zadania w trwających sprintach. */
   projects: ProjectsBasics[];
   usersWorkloads: UserWorkload[];

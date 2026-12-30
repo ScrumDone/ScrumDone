@@ -11,6 +11,8 @@ namespace ScrumDone.Api.Services
     public class ReportsService : IReportsService
     {
         private const string DoneStatus = "Done";
+        // Same casing as API responses, so a saved report reads exactly like a fresh one.
+        private static readonly JsonSerializerOptions ReportJsonOptions = new(JsonSerializerDefaults.Web);
         private readonly AppDbContext _context;
 
         private static decimal capacityHours = 40m; 
@@ -72,7 +74,7 @@ namespace ScrumDone.Api.Services
 
         public async Task<ReportDto> GetReportAsync(Guid id)
         {
-            var report =await _context.Reports.Include(r => r.Project).FirstOrDefaultAsync(r => r.Id == id) ?? throw new NotFoundException(nameof(Report), id);
+            var report = await _context.Reports.Include(r => r.Project).Include(r => r.Author).FirstOrDefaultAsync(r => r.Id == id) ?? throw new NotFoundException(nameof(Report), id);
 
             var dto = report.ToDto();
 
@@ -114,6 +116,7 @@ namespace ScrumDone.Api.Services
 
             var reportsFromDb = await baseQuery
                 .Include(r => r.Project)
+                .Include(r => r.Author)
                 .OrderByDescending(r => r.CreatedAt)
                 .ThenBy(r => r.Id)
                 .Skip((query.Page - 1) * query.Limit)
@@ -144,8 +147,8 @@ namespace ScrumDone.Api.Services
 
         private async Task<ReportEnvelopeDto<T>> SaveAsTempAsync<T>(T data, object? parameters, ReportType type, Guid userId, Guid? projectId = null)
         {
-            var dataJson = JsonSerializer.Serialize(data);
-            var parametersJson = parameters is null ? null : JsonSerializer.Serialize(parameters);
+            var dataJson = JsonSerializer.Serialize(data, ReportJsonOptions);
+            var parametersJson = parameters is null ? null : JsonSerializer.Serialize(parameters, ReportJsonOptions);
 
             var reportId = await AddTempReportAsync(dataJson, parametersJson, type, userId, projectId);
 
@@ -156,24 +159,33 @@ namespace ScrumDone.Api.Services
                 Data = data
             };
         }
-        public async Task<ReportEnvelopeDto<ReportWorkloadDto>> CreateWorkloadReportAsync(Guid id, Guid userId)
+        public async Task<ReportEnvelopeDto<ReportWorkloadDto>> CreateWorkloadReportAsync(Guid? projectId, Guid[] userIds, Guid userId)
         {
             var now = DateTimeOffset.UtcNow;
 
-            var project = await _context.Projects
-                .AsNoTracking()
-                .Where(p => p.Id == id)
-                .Select(p => new { p.Id, p.Name })
-                .FirstOrDefaultAsync();
+            string? projectName = null;
 
-            if (project == null)
+            if (projectId.HasValue)
             {
-                throw new NotFoundException(nameof(Project), id);
+                projectName = await _context.Projects
+                    .Where(p => p.Id == projectId.Value)
+                    .Select(p => p.Name)
+                    .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Project), projectId.Value);
             }
 
-            var usersData = await _context.Users
+            // Without projectId: members of every project that is not deleted.
+            var users = _context.Users
                 .AsNoTracking()
-                .Where(u => u.Projects.Any(tm => tm.ProjectId == id))
+                .Where(u => _context.Projects.Any(p =>
+                    (projectId == null || p.Id == projectId) &&
+                    p.TeamMembers.Any(tm => tm.UserId == u.Id)));
+
+            if (userIds.Length > 0)
+            {
+                users = users.Where(u => userIds.Contains(u.Id));
+            }
+
+            var usersData = await users
                 .Select(u => new
                 {
                     User = u,
@@ -192,7 +204,7 @@ namespace ScrumDone.Api.Services
 
             var reportWorkload = new ReportWorkloadDto
             {
-                ProjectName = project.Name
+                ProjectName = projectName
             };
 
             foreach (var user in usersData)
@@ -241,10 +253,10 @@ namespace ScrumDone.Api.Services
 
             return await SaveAsTempAsync(
                 reportWorkload,
-                new { projectId = id },
+                new { projectId, userIds },
                 ReportType.Workload,
                 userId,
-                projectId: id);
+                projectId: projectId);
         }
 
         public async Task<ReportEnvelopeDto<ReportSprintsDto>> CreateSprintReportAsync(Guid id, int nPastSprints, Guid userId)
@@ -415,6 +427,7 @@ namespace ScrumDone.Api.Services
 
             string? companyName = null;
             string? projectName = null;
+            string? userName = null;
 
             if (query.CompanyId.HasValue)
             {
@@ -432,6 +445,15 @@ namespace ScrumDone.Api.Services
                     .Where(p => p.Id == query.ProjectId.Value)
                     .Select(p => p.Name)
                     .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(Project), query.ProjectId.Value);
+            }
+
+            if (query.UserId.HasValue)
+            {
+                assignments = assignments.Where(a => a.Assignees.Any(au => au.UserId == query.UserId.Value));
+                userName = await _context.Users
+                    .Where(u => u.Id == query.UserId.Value)
+                    .Select(u => u.Name)
+                    .FirstOrDefaultAsync() ?? throw new NotFoundException(nameof(User), query.UserId.Value);
             }
 
             if (query.From.HasValue)
@@ -488,7 +510,9 @@ namespace ScrumDone.Api.Services
                     CompanyId = query.CompanyId,
                     CompanyName = companyName,
                     ProjectId = query.ProjectId,
-                    ProjectName = projectName
+                    ProjectName = projectName,
+                    UserId = query.UserId,
+                    UserName = userName
                 },
                 Totals = new ReportTotalsDto
                 {

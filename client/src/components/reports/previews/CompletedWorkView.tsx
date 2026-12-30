@@ -28,17 +28,15 @@ const formatTasks = (count: number) => formatCount(count, 'zadanie', 'zadania', 
 
 interface CompletedWorkViewProps {
     report: ReportCompletedDto
-    /** Imię i nazwisko, gdy raport jest zawężony do jednej osoby. */
-    personName?: string | undefined
 }
 
 /** Wygląd raportu „Co zostało zrobione”. Wspólny dla podglądu z przykładowymi danymi i raportu z API. */
-const CompletedWorkView: React.FC<CompletedWorkViewProps> = ({ report, personName }) => {
+const CompletedWorkView: React.FC<CompletedWorkViewProps> = ({ report }) => {
     const [showAll, setShowAll] = useState(false)
     const visibleCount = report.projects.reduce((sum, p) => sum + Math.min(p.assignments.length, TASKS_PER_PROJECT), 0)
     const hasHidden = report.totals.completedCount > visibleCount
 
-    const subtitle = [describePeriod(report.period), describeScope(report.scope), personName].filter(Boolean).join(' • ')
+    const subtitle = [describePeriod(report.period), describeScope(report.scope), report.scope.userName].filter(Boolean).join(' • ')
 
     return (
         <PreviewCard title="Co zostało zrobione" subtitle={subtitle}>

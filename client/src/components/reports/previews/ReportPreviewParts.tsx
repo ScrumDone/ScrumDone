@@ -1,5 +1,6 @@
 import React, { useContext } from 'react'
 import ReportExportMenu from '../ReportExportMenu'
+import ReportSaveButton from '../ReportSaveButton'
 import { ReportBareContext, ReportExportContext } from './reportPreviewContext'
 type Tone = 'default' | 'red' | 'amber' | 'green'
 
@@ -45,6 +46,7 @@ export const PreviewCard: React.FC<PreviewCardProps> = ({ title, subtitle, actio
                     </div>
                     <div className="flex gap-2 print:hidden">
                         {actions}
+                        {exportData?.reportId && <ReportSaveButton reportId={exportData.reportId} name={exportData.name} />}
                         {exportData ? (
                             <ReportExportMenu exportData={exportData} />
                         ) : (

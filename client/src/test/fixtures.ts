@@ -5,10 +5,12 @@ import type { ProjectDetail, ProjectListItem } from '../types/project'
 import type {
     CompletedAssignment,
     ReportCompletedDto,
+    ReportEnvelope,
     ReportSprintBurnupDto,
     ReportSprintsDto,
     ReportVelocityDto,
     ReportWorkloadDto,
+    SavedReportSummary,
     UnfinishedAssignment,
     UserWorkload,
 } from '../types/report'
@@ -142,6 +144,22 @@ export function makeUserWorkload(id: string, name: string, overrides: Partial<Us
     }
 }
 
+/** Świeży raport w opakowaniu z backendu. */
+export function envelope<T>(data: T, reportId = 'r1'): ReportEnvelope<T> {
+    return { reportId, isSaved: false, data }
+}
+
+export function makeSavedReport(overrides: Partial<SavedReportSummary> = {}): SavedReportSummary {
+    return {
+        id: 'r1',
+        name: 'Tempo – maj',
+        type: 'SprintsVelocity',
+        author: { id: 'user-1', name: 'Anna Testowa' },
+        createdAt: '2026-05-20T10:00:00Z',
+        ...overrides,
+    }
+}
+
 export function makeWorkloadReport(overrides: Partial<ReportWorkloadDto> = {}): ReportWorkloadDto {
     return {
         generatedAt: '2026-05-20T10:00:00Z',
@@ -180,7 +198,7 @@ export function makeCompletedReport(projects: { id: string; name: string; assign
     return {
         createdAt: '2026-05-20T10:00:00Z',
         period: { from: null, to: null },
-        scope: { companyId: null, companyName: null, projectId: null, projectName: null },
+        scope: { companyId: null, companyName: null, projectId: null, projectName: null, userId: null, userName: null },
         totals: { completedCount: all.length, estimateHours: sumHours(all), projectCount: projects.length },
         projects: projects.map(({ id, name, assignments }) => ({
             projectId: id,

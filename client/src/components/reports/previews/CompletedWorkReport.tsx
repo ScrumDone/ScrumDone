@@ -1,28 +1,29 @@
 import React from 'react'
 import { useCompletedReport, type CompletedReportFilters } from '../../../hooks/reports/useCompletedReport'
-import { useUsers } from '../../../hooks/users/useUsers'
+import type { ReportCompletedDto } from '../../../types/report'
 import { ReportErrorCard, ReportLoadingCard } from './ReportStateCards'
 import CompletedWorkView from './CompletedWorkView'
+import type { ReportContentProps } from './reportPreviewContext'
 import ReportExportProvider from './ReportExportProvider'
 import { completedWorkCsv } from './reportCsv'
 
 const HEADER = { title: 'Co zostało zrobione', subtitle: 'Co zostało zrobione w danym okresie?' }
 
-/** Raport „Co zostało zrobione” na danych z GET /api/reports/completed-report. Osoba filtrowana na froncie. */
+/** Treść raportu z gotowych danych: świeżych albo zapisanych. Bez `reportId` nie ma czego zapisać. */
+export const CompletedWorkContent: React.FC<ReportContentProps<ReportCompletedDto>> = ({ report, reportId }) => (
+    <ReportExportProvider reportId={reportId} getSections={() => completedWorkCsv(report)}>
+        <CompletedWorkView report={report} />
+    </ReportExportProvider>
+)
+
+/** Raport „Co zostało zrobione” na danych z GET /api/reports/completed-report. */
 const CompletedWorkReport: React.FC<CompletedReportFilters> = (filters) => {
-    const { data: report, isLoading, isError, refetch } = useCompletedReport(filters)
-    // Ta sama lista co w popupie, więc zwykle jest już w pamięci podręcznej.
-    const users = useUsers(1, 100)
-    const personName = filters.userId ? users.data?.items.find((user) => user.id === filters.userId)?.name : undefined
+    const { data: envelope, isLoading, isError, refetch } = useCompletedReport(filters)
 
     if (isLoading) return <ReportLoadingCard {...HEADER} />
-    if (isError || !report) return <ReportErrorCard {...HEADER} onRetry={() => void refetch()} />
+    if (isError || !envelope) return <ReportErrorCard {...HEADER} onRetry={() => void refetch()} />
 
-    return (
-        <ReportExportProvider getSections={() => completedWorkCsv(report, personName)}>
-            <CompletedWorkView report={report} personName={personName} />
-        </ReportExportProvider>
-    )
+    return <CompletedWorkContent report={envelope.data} reportId={envelope.reportId} />
 }
 
 export default CompletedWorkReport
