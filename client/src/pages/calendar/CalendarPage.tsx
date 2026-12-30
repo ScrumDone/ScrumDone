@@ -178,7 +178,7 @@ const CalendarPage: React.FC = () => {
             <SideBar />
             <TopBar />
 
-            <main className="pt-(--app-header-h) lg:ml-64">
+            <main className="ml-64 pt-(--app-header-h)">
                 <DndContext
                     sensors={sensors}
                     onDragStart={handleDragStart}

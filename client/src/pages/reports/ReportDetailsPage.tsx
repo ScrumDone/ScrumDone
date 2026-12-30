@@ -31,7 +31,7 @@ const ReportDetailsPage: React.FC = () => {
                 <TopBar />
             </div>
 
-            <main className="pt-(--app-header-h) lg:ml-64 print:ml-0! print:pt-0!">
+            <main className="ml-64 pt-(--app-header-h) print:ml-0! print:pt-0!">
                 <div className="mx-auto flex max-w-350 flex-col px-4 py-6 sm:px-8 print:max-w-none print:p-0">
                     <div className="mb-4 print:hidden">
                         <Link to="/reports" className={BACK_LINK_CLASS}>

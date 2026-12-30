@@ -14,7 +14,7 @@ const ReportsPage: React.FC = () => {
             <SideBar />
             <TopBar />
 
-            <main className="pt-(--app-header-h) lg:ml-64">
+            <main className="ml-64 pt-(--app-header-h)">
                 <div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-350 flex-col px-4 py-6 sm:px-8">
                     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                         <h1 className="font-segoe-ui text-black text-[1.5rem] leading-8 font-normal tracking-[0em] antialiased">

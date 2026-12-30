@@ -81,7 +81,7 @@ const ProjectFileRow: React.FC<ProjectFileRowProps> = ({
   }, [file.id, file.name, isImage]);
 
   return (
-    <li className="flex flex-col gap-4 px-6 py-5 transition-colors hover:bg-slate-50/50 md:grid md:grid-cols-[5rem_2fr_1fr_1fr_16rem] md:items-center md:gap-8">
+    <li className="flex flex-col gap-4 px-6 py-5 transition-colors hover:bg-slate-50/50 xl:grid xl:grid-cols-[5rem_2fr_1fr_1fr_16rem] xl:items-center xl:gap-8">
       <div className="flex items-center">
         <button
           type="button"
