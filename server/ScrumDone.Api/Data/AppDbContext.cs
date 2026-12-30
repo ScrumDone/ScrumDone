@@ -19,7 +19,7 @@ namespace ScrumDone.Api.Data
         public DbSet<CooperationLog> CooperationLogs { get; set; }
         public DbSet<Project> Projects { get; set; }
         public DbSet<Assignment> Assignments { get; set; }
-        public DbSet<Raport> Raports { get; set; }
+        public DbSet<Report> Reports { get; set; }
         public DbSet<ContactPerson> ContactPeople { get; set; }
         public DbSet<CompanyNote> CompanyNotes { get; set; }
         public DbSet<Message> Messages { get; set; }
@@ -116,6 +116,25 @@ namespace ScrumDone.Api.Data
                     modelBuilder.Entity(entityType.ClrType).HasQueryFilter(lambda);
                 }
             }
+
+            modelBuilder.Entity<Report>(entity =>
+            {
+                entity.HasOne(r => r.Author)
+                    .WithMany(u => u.CreatedReports) // upewnij się, że używasz kolekcji raportów z encji User
+                    .HasForeignKey(r => r.AuthorId)
+                    .IsRequired(false)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.Property(r => r.Type)
+                    .HasConversion<string>()
+                    .HasMaxLength(50);
+
+                entity.Property(r => r.ParametersJson).HasColumnType("jsonb");
+                
+                entity.Property(r => r.DataJson).HasColumnType("jsonb");
+
+                entity.HasIndex(r => new { r.IsSaved, r.ExpiresAt });
+            });
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

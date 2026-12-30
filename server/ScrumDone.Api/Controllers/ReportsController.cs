@@ -1,13 +1,17 @@
 ﻿using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.Data;
+using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Reports;
 using ScrumDone.Api.Services;
+using ScrumDone.Api.Utilities;
 
 namespace ScrumDone.Api.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class ReportsController : ControllerBase
@@ -22,16 +26,88 @@ namespace ScrumDone.Api.Controllers
             _reportsService = reportsService;
         }
 
-        [HttpGet("workload/{projectId}")]
-        [ProducesResponseType(typeof(ReportWorkloadDto), StatusCodes.Status200OK)]
+        [HttpPost("save/{reportId:guid}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> SaveReport(
+            [FromRoute] Guid reportId,
+            [FromBody] SaveReportDto dto,
+            [FromServices] IValidator<SaveReportDto> validator)
+        {
+            await validator.ValidateAndThrowAsync(dto);
+
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            await _reportsService.SaveReportAsync(reportId, dto, userId);
+
+            return Ok();
+        }
+
+        [HttpGet("{reportId:guid}")]
+        [ProducesResponseType(typeof(ReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetReport(
+            [FromRoute] Guid reportId)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.GetReportAsync(reportId));
+        }
+        
+        [HttpGet("all")]
+        [ProducesResponseType(typeof(PagedResultDto<ReportSummaryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAvailableReports(
+            [FromQuery] GetReportsQuery query,
+            [FromServices] IValidator<GetReportsQuery> validator)
+        {
+            await validator.ValidateAndThrowAsync(query);
+
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.GetAvailableReportsAsync(query, userId));
+        } 
+
+        [HttpDelete("{reportId:guid}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> RemoveReport(
+            [FromRoute] Guid reportId)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            await _reportsService.RemoveReportAsync(reportId, userId);
+
+            return Ok();
+        }  
+
+        [HttpGet("workload/{projectId:guid}")]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid projectId)
         {
-            return Ok(await _reportsService.CreateWorkloadReport(projectId));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.CreateWorkloadReportAsync(projectId, userId));
         }
 
         [HttpGet("sprints/{projectId:guid}")]
-        [ProducesResponseType(typeof(ReportSprintsDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<ReportSprintsDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsReport(
@@ -41,11 +117,16 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateSprintReport(projectId, query.nPastSprints));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.CreateSprintReportAsync(projectId, query.nPastSprints, userId));
         }
 
         [HttpGet("sprints-velocity/{projectId:guid}")]
-        [ProducesResponseType(typeof(ReportVelocityDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<ReportVelocityDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSprintsVelocityReport(
@@ -55,11 +136,16 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateVelocityReport(projectId, query.nPastSprints));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.CreateVelocityReportAsync(projectId, query.nPastSprints, userId));
         }
 
         [HttpGet("completed-report")]
-        [ProducesResponseType(typeof(CompletedReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<CompletedReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetCompletedReport(
@@ -68,25 +154,40 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(query);
 
-            return Ok(await _reportsService.CreateCompletedReport(query));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.CreateCompletedReportAsync(query, userId));
         }
 
         [HttpGet("burnup-report/{sprintId:guid}")]
-        [ProducesResponseType(typeof(SprintBurnupReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<SprintBurnupReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetBurnupReport([FromRoute] Guid sprintId)
         {
-            return Ok(await _reportsService.CreateSprintBurnupReportAsync(sprintId));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }  
+
+            return Ok(await _reportsService.CreateSprintBurnupReportAsync(sprintId, userId));
         }
 
         [HttpGet("risks-report")]
-        [ProducesResponseType(typeof(ProjectsAtRiskReportDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ReportEnvelopeDto<ProjectsAtRiskReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProjectsAtRiskReport(
             [FromQuery] Guid? companyId,
             [FromQuery] bool onlyActive = true)
         {
-            return Ok(await _reportsService.CreateProjectsAtRiskReportAsync(companyId, onlyActive));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _reportsService.CreateProjectsAtRiskReportAsync(companyId, onlyActive, userId));
         }
     }
 }

@@ -7,8 +7,6 @@ namespace ScrumDone.Api.Validators.Reports
     {
         public CompletedReportQueryValidator()
         {
-            
-
             RuleFor(x => x.From)
                 .LessThanOrEqualTo(x => x.To)
                 .When(x => x.From is not null && x.To is not null);

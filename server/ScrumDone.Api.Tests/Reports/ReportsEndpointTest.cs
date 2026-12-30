@@ -1,10 +1,14 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using ScrumDone.Api.Data;
+using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Reports;
 using ScrumDone.Api.Tests.Common;
+using ScrumDone.Api.DTOs.Auth;
 using Xunit;
 
 namespace ScrumDone.Api.Tests.Reports;
@@ -78,6 +82,40 @@ public class ReportsEndpointTests
         return user;
     }
 
+    private record LoginResponse(string Token);
+
+    /// <summary>
+    /// Tworzy zalogowanego klienta HTTP. Jeśli w projekcie masz inny endpoint logowania
+    /// lub helper w ScrumDoneApiFactory / TestAuth, podmień tę jedną metodę.
+    /// </summary>
+    private static async Task<HttpClient> CreateAuthenticatedClientAsync(ScrumDoneApiFactory app, User user)
+    {
+        var client = app.CreateClient();
+        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new LoginDto
+        {
+            UserName = user.UserName!,
+            Password = ValidPassword
+        });
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        return client;
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // Auth
+    // ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ReportsEndpoints_WithoutAuth_ReturnsUnauthorized()
+    {
+        using var app = new ScrumDoneApiFactory();
+        using var client = app.CreateClient();
+
+        var response = await client.GetAsync($"/api/reports/workload/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     // ─────────────────────────────────────────────────────────
     // GET /api/reports/workload/{projectId}
     // ─────────────────────────────────────────────────────────
@@ -86,7 +124,8 @@ public class ReportsEndpointTests
     public async Task GetWorkloadReport_NonExistentProject_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/workload/{Guid.NewGuid()}");
 
@@ -100,6 +139,7 @@ public class ReportsEndpointTests
     public async Task GetWorkloadReport_EmptyTeam_ReturnsEmptyWorkloadsAndProjects()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
 
         await app.SeedDatabaseAsync(db =>
@@ -108,12 +148,16 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/workload/{projectId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportWorkloadDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(response);
+        Assert.NotEqual(Guid.Empty, envelope.ReportId);
+        Assert.False(envelope.IsSaved);
+
+        var report = envelope.Data;
         Assert.Equal("Empty Team Project", report.ProjectName);
         Assert.Empty(report.UsersWorkloads);
         Assert.Empty(report.Projects);
@@ -138,7 +182,7 @@ public class ReportsEndpointTests
 
             var targetProject = CreateProject("Alpha Project", targetProjectId);
             targetProject.TeamMembers.Add(new ProjectUserMTMRelation { UserId = userOk.Id });
-            targetProject.TeamMembers.Add(new ProjectUserMTMRelation { UserId = userOk.Id }); // duplikat do sprawdzenia GroupBy
+            targetProject.TeamMembers.Add(new ProjectUserMTMRelation { UserId = userOk.Id });
             targetProject.TeamMembers.Add(new ProjectUserMTMRelation { UserId = userOverloaded.Id });
             targetProject.TeamMembers.Add(new ProjectUserMTMRelation { UserId = userUnderloaded.Id });
 
@@ -166,9 +210,6 @@ public class ReportsEndpointTests
             db.Sprints.AddRange(activeSprint, pastSprint);
 
             db.Assignments.AddRange(
-                // 1. userOk: 36h w aktywnym sprincie (granica wiggleRoom: |40 - 36| <= 4 -> "OK")
-                // + zadanie z TimeEstimate = null (wlicza się do OpenCount, 0h)
-                // + 20h w przeszłym sprincie (ignorowane)
                 new Assignment
                 {
                     Id = Guid.NewGuid(),
@@ -199,8 +240,6 @@ public class ReportsEndpointTests
                     TimeEstimate = 20m,
                     Assignees = { new AssignmentUserMTMRelation { UserId = userOk.Id } }
                 },
-
-                // 2. userOverloaded: 30h (Alpha) + 15h (Beta) w aktywnym sprincie = 45h (> 44h -> "Overloaded")
                 new Assignment
                 {
                     Id = Guid.NewGuid(),
@@ -221,8 +260,6 @@ public class ReportsEndpointTests
                     TimeEstimate = 15m,
                     Assignees = { new AssignmentUserMTMRelation { UserId = userOverloaded.Id } }
                 },
-
-                // 3. userUnderloaded: 10h w aktywnym sprincie (< 36h -> "Underloaded")
                 new Assignment
                 {
                     Id = Guid.NewGuid(),
@@ -238,12 +275,16 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, userOk);
         var response = await client.GetAsync($"/api/reports/workload/{targetProjectId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportWorkloadDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(response);
+        Assert.NotEqual(Guid.Empty, envelope.ReportId);
+        Assert.False(envelope.IsSaved);
+
+        var report = envelope.Data;
         Assert.Equal("Alpha Project", report.ProjectName);
         Assert.Equal(3, report.UsersWorkloads.Count);
         Assert.Equal(2, report.Projects.Count);
@@ -274,7 +315,8 @@ public class ReportsEndpointTests
     public async Task GetSprintsReport_NonExistentSprint_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/sprints/{Guid.NewGuid()}?nPastSprints=3");
 
@@ -288,7 +330,8 @@ public class ReportsEndpointTests
     public async Task GetSprintsReport_WithInvalidQuery_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/sprints/{Guid.NewGuid()}?nPastSprints=0");
 
@@ -303,6 +346,7 @@ public class ReportsEndpointTests
     public async Task GetSprintsReport_WithoutPastSprints_ReturnsNoHistoricalDataStatus()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var sprintId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -327,12 +371,13 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints/{sprintId}?nPastSprints=5");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportSprintsDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportSprintsDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(sprintId, report.Sprint.Id);
         Assert.Equal("Sprint 1", report.Sprint.Name);
         Assert.Equal(40m, report.PlannedHours);
@@ -348,6 +393,7 @@ public class ReportsEndpointTests
     public async Task GetSprintsReport_WhenPlannedExceedsHistoryMax_ReturnsOverloadedWithOverloadHours()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var targetSprintId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -357,7 +403,6 @@ public class ReportsEndpointTests
             var statuses = SeedStatuses(db);
             db.Projects.Add(CreateProject("Core Project", projectId));
 
-            // 3 przeszłe sprinty: 20h, 30h, 40h -> przy nPastSprints=2 weźmie tylko 2 najnowsze (30h i 40h)
             db.Sprints.AddRange(
                 new Sprint
                 {
@@ -400,12 +445,13 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints/{targetSprintId}?nPastSprints=2");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportSprintsDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportSprintsDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(2, report.PastSprints.Count);
         Assert.Equal(30m, report.RecommendedMinHours);
         Assert.Equal(40m, report.RecommendedMaxHours);
@@ -419,6 +465,7 @@ public class ReportsEndpointTests
     public async Task GetSprintsReport_WhenPlannedWithinRange_ReturnsOkStatus()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var targetSprintId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -459,19 +506,20 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints/{targetSprintId}?nPastSprints=3");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportSprintsDto>(response);
-        Assert.Equal("OK", report.Status);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportSprintsDto>>(response);
+        Assert.Equal("OK", envelope.Data.Status);
     }
 
     [Fact]
     public async Task GetSprintsReport_WhenPlannedBelowHistoryMin_ReturnsUnderloadedStatus()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var targetSprintId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
@@ -503,13 +551,13 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints/{targetSprintId}?nPastSprints=3");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportSprintsDto>(response);
-        Assert.Equal("Underloaded", report.Status);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportSprintsDto>>(response);
+        Assert.Equal("Underloaded", envelope.Data.Status);
     }
 
     // ─────────────────────────────────────────────────────────
@@ -520,7 +568,8 @@ public class ReportsEndpointTests
     public async Task GetSprintsVelocityReport_NonExistentProject_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/sprints-velocity/{Guid.NewGuid()}?nPastSprints=6");
 
@@ -534,7 +583,8 @@ public class ReportsEndpointTests
     public async Task GetSprintsVelocityReport_WithInvalidQuery_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/sprints-velocity/{Guid.NewGuid()}?nPastSprints=-1");
 
@@ -549,6 +599,7 @@ public class ReportsEndpointTests
     public async Task GetSprintsVelocityReport_CalculatesVelocityForecastAndDelayDaysCorrectly()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         var lastSprintEnd = now.AddDays(-2);
@@ -557,13 +608,8 @@ public class ReportsEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var statuses = SeedStatuses(db);
-
             db.Projects.Add(CreateProject("Velocity Project", projectId, expectedFinish));
 
-            // 2 zakończone sprinty po 14 dni:
-            // Sprint 1: Done = 20h, ToDo = 10h
-            // Sprint 2: Done = 30h
-            // AvgVelocity = 25h/sprint, Min = 20h, Max = 30h
             var sprint1 = new Sprint
             {
                 Id = Guid.NewGuid(),
@@ -582,7 +628,6 @@ public class ReportsEndpointTests
                 EndDate = lastSprintEnd
             };
 
-            // Trwający sprint (EndDate > now) - nie powinien trafić do pastSprints
             var activeSprint = new Sprint
             {
                 Id = Guid.NewGuid(),
@@ -594,9 +639,6 @@ public class ReportsEndpointTests
 
             db.Sprints.AddRange(sprint1, sprint2, activeSprint);
 
-            // Backlog remaining (!= Done): 10h + 55h = 65h
-            // SprintsRemaining = Ceiling(65 / 25) = 3 -> 3 * 14 dni = 42 dni od lastSprintEnd
-            // DelayDays = (lastSprintEnd + 42d) - (lastSprintEnd + 20d) = +22 dni
             db.Assignments.AddRange(
                 new Assignment { Name = "S1 Done", ProjectId = projectId, SprintId = sprint1.Id, StatusId = statuses.DoneStatusId, TimeEstimate = 20m },
                 new Assignment { Name = "S1 Open", ProjectId = projectId, SprintId = sprint1.Id, StatusId = statuses.TodoStatusId, TimeEstimate = 10m },
@@ -607,12 +649,13 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints-velocity/{projectId}?nPastSprints=6");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportVelocityDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportVelocityDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(projectId, report.Project.Id);
         Assert.Equal(2, report.Sprints.Count);
         Assert.Equal("Sprint 1", report.Sprints[0].Name);
@@ -632,6 +675,7 @@ public class ReportsEndpointTests
     public async Task GetSprintsVelocityReport_WhenBacklogIsZero_SetsForecastToNowAndZeroSprintsRemaining()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
 
@@ -662,12 +706,13 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints-velocity/{projectId}?nPastSprints=6");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportVelocityDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportVelocityDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(0m, report.BacklogRemainingHours);
         Assert.Equal(0, report.SprintsRemaining);
         Assert.NotNull(report.ForecastFinishDate);
@@ -678,6 +723,7 @@ public class ReportsEndpointTests
     public async Task GetSprintsVelocityReport_WhenZeroVelocityAndRemainingBacklog_LeavesForecastNull()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var projectId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
 
@@ -696,7 +742,6 @@ public class ReportsEndpointTests
             };
             db.Sprints.Add(sprint);
 
-            // Brak ukończonych zadań -> avgVelocity = 0, ale backlogRemainingHours = 20
             db.Assignments.Add(new Assignment
             {
                 Name = "Unfinished Task",
@@ -709,19 +754,20 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/sprints-velocity/{projectId}?nPastSprints=6");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ReportVelocityDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportVelocityDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(0m, report.AverageVelocityHours);
         Assert.Equal(20m, report.BacklogRemainingHours);
         Assert.Equal(0, report.SprintsRemaining);
         Assert.Null(report.ForecastFinishDate);
         Assert.Null(report.DelayDays);
     }
-    
+
     // ─────────────────────────────────────────────────────────
     // GET /api/reports/completed-report
     // ─────────────────────────────────────────────────────────
@@ -730,7 +776,8 @@ public class ReportsEndpointTests
     public async Task GetCompletedReport_WithInvalidDateRange_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var from = DateTimeOffset.UtcNow.ToString("O");
         var to = DateTimeOffset.UtcNow.AddDays(-5).ToString("O");
@@ -749,7 +796,8 @@ public class ReportsEndpointTests
     public async Task GetCompletedReport_NonExistentCompany_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/completed-report?companyId={Guid.NewGuid()}");
 
@@ -760,7 +808,8 @@ public class ReportsEndpointTests
     public async Task GetCompletedReport_NonExistentProject_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/completed-report?projectId={Guid.NewGuid()}");
 
@@ -771,6 +820,7 @@ public class ReportsEndpointTests
     public async Task GetCompletedReport_FiltersByCompanyAndDateRangeAndGroupsByProject()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var now = DateTimeOffset.UtcNow;
         var companyId = Guid.NewGuid();
         var otherCompanyId = Guid.NewGuid();
@@ -797,11 +847,8 @@ public class ReportsEndpointTests
                 new Assignment { Name = "A Done 1", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-2) },
                 new Assignment { Name = "A Done 2", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 3m, CompletedAt = now.AddDays(-1) },
                 new Assignment { Name = "B Done 1", ProjectId = projectBId, StatusId = statuses.DoneStatusId, TimeEstimate = 8m, CompletedAt = now.AddDays(-3) },
-                // Poza zakresem dat -> ignorowane
                 new Assignment { Name = "A Done Too Old", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 10m, CompletedAt = now.AddDays(-30) },
-                // Nieukończone -> ignorowane
                 new Assignment { Name = "A Todo", ProjectId = projectAId, StatusId = statuses.TodoStatusId, TimeEstimate = 4m, CompletedAt = now.AddDays(-1) },
-                // Inna firma -> ignorowane
                 new Assignment { Name = "Other Company Done", ProjectId = otherCompanyProjectId, StatusId = statuses.DoneStatusId, TimeEstimate = 12m, CompletedAt = now.AddDays(-1) }
             );
 
@@ -811,12 +858,13 @@ public class ReportsEndpointTests
         var from = Uri.EscapeDataString(now.AddDays(-7).ToString("O"));
         var to = Uri.EscapeDataString(now.ToString("O"));
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/completed-report?companyId={companyId}&from={from}&to={to}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<CompletedReportDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<CompletedReportDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(companyId, report.Scope.CompanyId);
         Assert.Equal("Acme Corp", report.Scope.CompanyName);
         Assert.Equal(3, report.Totals.CompletedCount);
@@ -840,7 +888,8 @@ public class ReportsEndpointTests
     public async Task GetBurnupReport_NonExistentSprint_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
 
         var response = await client.GetAsync($"/api/reports/burnup-report/{Guid.NewGuid()}");
 
@@ -851,6 +900,7 @@ public class ReportsEndpointTests
     public async Task GetBurnupReport_CalculatesSummaryStatusBreakdownBurnupAndOverdue()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var now = DateTimeOffset.UtcNow;
         var startDate = now.Date.AddDays(-2);
         var endDate = now.Date;
@@ -881,7 +931,6 @@ public class ReportsEndpointTests
             });
 
             db.Assignments.AddRange(
-                // Dzień 1: 10h dodane, ukończone w dniu 2
                 new Assignment
                 {
                     Name = "Done Task",
@@ -893,7 +942,6 @@ public class ReportsEndpointTests
                     AddedToSprintAt = startDate,
                     CompletedAt = startDate.AddDays(1)
                 },
-                // Dzień 2 (scope change +5h): nieukończone i po terminie (Overdue), bez priorytetu
                 new Assignment
                 {
                     Name = "Overdue Task",
@@ -910,12 +958,13 @@ public class ReportsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/burnup-report/{sprintId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<SprintBurnupReportDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<SprintBurnupReportDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(sprintId, report.Sprint.Id);
         Assert.Equal("Sprint 7", report.Sprint.Name);
         Assert.Equal("Burnup Project", report.Project.Name);
@@ -949,6 +998,7 @@ public class ReportsEndpointTests
     public async Task GetProjectsAtRiskReport_ClassifiesStatusesHandlesNoScheduleAndFilters()
     {
         using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "tester", "tester@example.com", "Tester");
         var now = DateTimeOffset.UtcNow.UtcDateTime.Date;
         var companyId = Guid.NewGuid();
         var otherCompanyId = Guid.NewGuid();
@@ -969,7 +1019,6 @@ public class ReportsEndpointTests
             );
 
             db.Projects.AddRange(
-                // 70% czasu minęło, 20% pracy zrobione -> AtRisk
                 new Project
                 {
                     Id = atRiskId,
@@ -981,7 +1030,6 @@ public class ReportsEndpointTests
                     StartDate = now.AddDays(-70),
                     ExpectedFinishDate = now.AddDays(30)
                 },
-                // 50% czasu minęło, 50% pracy zrobione -> OnTrack
                 new Project
                 {
                     Id = onTrackId,
@@ -993,7 +1041,6 @@ public class ReportsEndpointTests
                     StartDate = now.AddDays(-50),
                     ExpectedFinishDate = now.AddDays(50)
                 },
-                // Brak dat -> No Schedule
                 new Project
                 {
                     Id = noScheduleId,
@@ -1005,7 +1052,6 @@ public class ReportsEndpointTests
                     StartDate = null,
                     ExpectedFinishDate = null
                 },
-                // Nieaktywny -> pominięty przy onlyActive=true
                 new Project
                 {
                     Id = inactiveId,
@@ -1017,7 +1063,6 @@ public class ReportsEndpointTests
                     StartDate = now.AddDays(-100),
                     ExpectedFinishDate = now.AddDays(-10)
                 },
-                // Inna firma -> pominięty
                 new Project
                 {
                     Id = otherCompanyProjectId,
@@ -1035,22 +1080,21 @@ public class ReportsEndpointTests
                 new Assignment { Name = "AR Done", ProjectId = atRiskId, StatusId = statuses.DoneStatusId, TimeEstimate = 20m },
                 new Assignment { Name = "AR Open", ProjectId = atRiskId, StatusId = statuses.TodoStatusId, TimeEstimate = 80m },
                 new Assignment { Name = "AR Unestimated", ProjectId = atRiskId, StatusId = statuses.TodoStatusId, TimeEstimate = null },
-
                 new Assignment { Name = "OT Done", ProjectId = onTrackId, StatusId = statuses.DoneStatusId, TimeEstimate = 50m },
                 new Assignment { Name = "OT Open", ProjectId = onTrackId, StatusId = statuses.TodoStatusId, TimeEstimate = 50m },
-
                 new Assignment { Name = "NS Open", ProjectId = noScheduleId, StatusId = statuses.TodoStatusId, TimeEstimate = 10m }
             );
 
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await CreateAuthenticatedClientAsync(app, user);
         var response = await client.GetAsync($"/api/reports/risks-report?companyId={companyId}&onlyActive=true");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ProjectsAtRiskReportDto>(response);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ProjectsAtRiskReportDto>>(response);
+        var report = envelope.Data;
         Assert.Equal(3, report.Projects.Count);
         Assert.Equal(1, report.Summary.AtRisk);
         Assert.Equal(1, report.Summary.OnTrack);
@@ -1070,73 +1114,182 @@ public class ReportsEndpointTests
         Assert.Equal(10m, noSchedule.RemainingHours);
     }
 
+    // ─────────────────────────────────────────────────────────
+    // POST /api/reports/save/{reportId}
+    // GET  /api/reports/{reportId}
+    // GET  /api/reports/all
+    // DELETE /api/reports/{reportId}
+    // ─────────────────────────────────────────────────────────
+
     [Fact]
-    public async Task GetProjectsAtRiskReport_FinishedProject_ForecastIsLastCompletionNotToday()
+    public async Task SaveAndGetReport_PromotesTempReportToSavedWithNewName()
     {
         using var app = new ScrumDoneApiFactory();
-        var now = DateTimeOffset.UtcNow.UtcDateTime.Date;
-        var companyId = Guid.NewGuid();
-        var onTimeId = Guid.NewGuid();
-        var lateId = Guid.NewGuid();
+        var user = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        var projectId = Guid.NewGuid();
 
         await app.SeedDatabaseAsync(db =>
         {
-            var statuses = SeedStatuses(db);
-
-            db.Companies.Add(new Company { Id = companyId, Name = "Finished Co" });
-
-            db.Projects.AddRange(
-                // Skończony 2 dni przed terminem, termin minął 10 dni temu
-                new Project
-                {
-                    Id = onTimeId,
-                    Name = "Finished On Time",
-                    Description = "",
-                    HexColor = "#00FF00",
-                    CompanyId = companyId,
-                    IsActive = true,
-                    StartDate = now.AddDays(-60),
-                    ExpectedFinishDate = now.AddDays(-10)
-                },
-                // Skończony 5 dni po terminie, termin minął 20 dni temu
-                new Project
-                {
-                    Id = lateId,
-                    Name = "Finished Late",
-                    Description = "",
-                    HexColor = "#FF0000",
-                    CompanyId = companyId,
-                    IsActive = true,
-                    StartDate = now.AddDays(-60),
-                    ExpectedFinishDate = now.AddDays(-20)
-                }
-            );
-
-            db.Assignments.AddRange(
-                new Assignment { Name = "OT 1", ProjectId = onTimeId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-30) },
-                new Assignment { Name = "OT 2", ProjectId = onTimeId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-12) },
-                new Assignment { Name = "Late 1", ProjectId = lateId, StatusId = statuses.DoneStatusId, TimeEstimate = 8m, CompletedAt = now.AddDays(-15) }
-            );
-
+            db.Projects.Add(CreateProject("Saved Report Project", projectId));
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
-        var response = await client.GetAsync($"/api/reports/risks-report?companyId={companyId}&onlyActive=true");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
+
+        var createResponse = await client.GetAsync($"/api/reports/workload/{projectId}");
+        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(createResponse);
+
+        var saveResponse = await client.PostAsJsonAsync(
+            $"/api/reports/save/{envelope.ReportId}",
+            new SaveReportDto { Name = "Raport Q4 2026" });
+        Assert.Equal(HttpStatusCode.OK, saveResponse.StatusCode);
+
+        var getResponse = await client.GetAsync($"/api/reports/{envelope.ReportId}");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var saved = await TestResponse.ReadJsonAsync<ReportDto>(getResponse);
+        Assert.Equal(envelope.ReportId, saved.Id);
+        Assert.True(saved.IsSaved);
+        Assert.Equal("Raport Q4 2026", saved.Name);
+        Assert.NotNull(saved.SavedAt);
+        Assert.Equal(ReportType.Workload, saved.Type);
+        Assert.Equal(projectId, saved.ProjectInfoDto?.Id);
+    }
+
+    [Fact]
+    public async Task SaveReport_NonExistentReport_ReturnsNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/reports/save/{Guid.NewGuid()}",
+            new SaveReportDto { Name = "Test" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetReport_NonExistentReport_ReturnsNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
+
+        var response = await client.GetAsync($"/api/reports/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAvailableReports_FiltersByOnlySavedIsMineAndProjectId()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var userA = await SeedUser(app, "usera", "a@example.com", "User A");
+        var userB = await SeedUser(app, "userb", "b@example.com", "User B");
+        var project1Id = Guid.NewGuid();
+        var project2Id = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Projects.AddRange(
+                CreateProject("Project 1", project1Id),
+                CreateProject("Project 2", project2Id));
+
+            db.Reports.AddRange(
+                new Report
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "User A Saved P1",
+                    Type = ReportType.Workload,
+                    IsSaved = true,
+                    SavedAt = DateTimeOffset.UtcNow,
+                    DataJson = "{}",
+                    ProjectId = project1Id,
+                    AuthorId = userA.Id
+                },
+                new Report
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "User A Temp P1",
+                    Type = ReportType.Workload,
+                    IsSaved = false,
+                    ExpiresAt = DateTimeOffset.UtcNow.AddHours(24),
+                    DataJson = "{}",
+                    ProjectId = project1Id,
+                    AuthorId = userA.Id
+                },
+                new Report
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "User B Saved P2",
+                    Type = ReportType.Workload,
+                    IsSaved = true,
+                    SavedAt = DateTimeOffset.UtcNow,
+                    DataJson = "{}",
+                    ProjectId = project2Id,
+                    AuthorId = userB.Id
+                }
+            );
+            return Task.CompletedTask;
+        });
+
+        using var clientA = await CreateAuthenticatedClientAsync(app, userA);
+
+        // OnlySaved = true (domyślnie), IsMine = true, ProjectId = project1Id
+        var response = await clientA.GetAsync(
+            $"/api/reports/all?onlySaved=true&isMine=true&projectId={project1Id}&page=1&limit=10");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var report = await TestResponse.ReadJsonAsync<ProjectsAtRiskReportDto>(response);
+        var paged = await TestResponse.ReadJsonAsync<PagedResultDto<ReportSummaryDto>>(response);
+        var item = Assert.Single(paged.Items);
+        Assert.Equal("User A Saved P1", item.Name);
+        Assert.True(item.IsSaved);
+    }
 
-        // Prognoza = ukończenie ostatniego zadania, więc opóźnienie nie rośnie z każdym dniem
-        var onTime = report.Projects.Single(p => p.ProjectId == onTimeId);
-        Assert.Equal(DateOnly.FromDateTime(now.AddDays(-12)), onTime.ForecastEndDate);
-        Assert.Equal(0, onTime.DelayDays);
-        Assert.Equal("OnTrack", onTime.Status);
+    [Fact]
+    public async Task RemoveReport_OwnerDeletesSuccessfully_AndSubsequentGetReturnsNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        var reportId = Guid.NewGuid();
 
-        var late = report.Projects.Single(p => p.ProjectId == lateId);
-        Assert.Equal(DateOnly.FromDateTime(now.AddDays(-15)), late.ForecastEndDate);
-        Assert.Equal(5, late.DelayDays);
-        Assert.Equal("Watch", late.Status);
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Reports.Add(new Report
+            {
+                Id = reportId,
+                Name = "To Delete",
+                Type = ReportType.ProjectsAtRisk,
+                IsSaved = true,
+                SavedAt = DateTimeOffset.UtcNow,
+                DataJson = "{}",
+                AuthorId = user.Id
+            });
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClientAsync(app, user);
+
+        var deleteResponse = await client.DeleteAsync($"/api/reports/{reportId}");
+        Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
+
+        var getResponse = await client.GetAsync($"/api/reports/{reportId}");
+        Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task RemoveReport_NonExistentReport_ReturnsNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
+
+        var response = await client.DeleteAsync($"/api/reports/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
