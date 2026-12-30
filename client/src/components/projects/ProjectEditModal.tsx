@@ -9,6 +9,8 @@ import Avatar from '../common/Avatar';
 import ProjectColorPicker from './ProjectColorPicker';
 import ProjectLabelsEditor from './ProjectLabelsEditor';
 import type { ProjectMethodology } from './ProjectMethodologyChangeDialog';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
+import { getDateRangeError } from '../../utils/dateRange';
 
 export type TeamMemberOption = {
   id: string;
@@ -79,6 +81,11 @@ const ProjectEditModal: React.FC<ProjectEditModalProps> = ({
     return null;
   }
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const dateRangeError = getDateRangeError(draft.startDate, draft.endDate, { allowSameDay: true });
+  const canSave = !isBusy && Boolean(draft.name.trim()) && !dateRangeError;
+  const enterToSubmit = getEnterToSubmitProps(onSave, canSave);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4"
@@ -87,6 +94,7 @@ const ProjectEditModal: React.FC<ProjectEditModalProps> = ({
       <div
         className="flex max-h-[86vh] w-full max-w-190 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between  px-6 pb-4 pt-8">
           <div>
@@ -197,10 +205,13 @@ const ProjectEditModal: React.FC<ProjectEditModalProps> = ({
                 value={draft.endDate}
                 onChange={(event) => onDraftChange((prev) => ({ ...prev, endDate: event.target.value }))}
                 disabled={isBusy}
+                aria-invalid={dateRangeError ? true : undefined}
+                aria-describedby={dateRangeError ? 'edit-project-date-error' : undefined}
                 className="w-full rounded-lg border border-slate-100 bg-slate-100 px-3 py-2.5 font-segoe-ui text-sm text-slate-500 tracking-[-0.15px] outline-none transition-colors focus:border-scrumdone-blue-main disabled:opacity-60"
               />
             </div>
           </div>
+          {dateRangeError ? <p id="edit-project-date-error" role="alert" className="-mt-3 font-segoe-ui text-sm text-red-600">{dateRangeError}</p> : null}
 
           <div>
             <h3 className="mb-2 block font-segoe-ui text-sm leading-3.5 tracking-[-0.15px] font-medium text-slate-800">Członkowie zespołu</h3>
@@ -306,7 +317,7 @@ const ProjectEditModal: React.FC<ProjectEditModalProps> = ({
           <button
             type="button"
             onClick={onSave}
-            disabled={isBusy || !draft.name.trim()}
+            disabled={!canSave}
             className="rounded-lg bg-scrumdone-blue-main px-4 py-2 font-segoe-ui text-sm font-medium text-white hover:bg-[#00A0DD] disabled:opacity-50"
           >
             {isSaving ? 'Zapisywanie…' : 'Zapisz zmiany'}

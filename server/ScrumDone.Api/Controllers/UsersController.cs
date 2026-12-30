@@ -117,8 +117,19 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<UserAddRolesDto> validator)
         {
             await validator.ValidateAndThrowAsync(dto);
-            
-            return Ok(await _usersService.ModifyRolesAsync(id, dto));
+
+            // Kto zmienia role – serwis nie pozwoli odebrać sobie roli Admin.
+            Guid? currentUserId = Guid.TryParse(_userManager.GetUserId(User), out var parsedId) ? parsedId : null;
+
+            return Ok(await _usersService.ModifyRolesAsync(id, dto, currentUserId));
+        }
+
+        [HttpGet("{id:guid}/roles")]
+        [ProducesResponseType(typeof(IEnumerable<RoleDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetRolesOfUser([FromRoute] Guid id)
+        {
+            return Ok(await _usersService.GetRolesOfUserAsync(id));
         }
 
         /*

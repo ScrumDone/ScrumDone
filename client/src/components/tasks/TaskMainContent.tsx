@@ -8,6 +8,10 @@ import {
 } from '@heroicons/react/24/outline'
 import type { Assignment, UpdateAssignmentDto } from '../../types/assignment'
 import { useUpdateAssignment } from '../../hooks/assignments/useUpdateAssignment'
+import {
+  TaskDescriptionFiles,
+  type TaskDescriptionFilesHandle,
+} from './TaskDescriptionFiles'
 
 interface TaskMainContentProps {
   assignment: Assignment
@@ -18,6 +22,7 @@ const DESCRIPTION_MAX_LENGTH = 1000
 
 export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) => {
   const menuRef = useRef<HTMLDivElement>(null)
+  const filesRef = useRef<TaskDescriptionFilesHandle>(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [nameDraft, setNameDraft] = useState(assignment.name)
@@ -25,8 +30,10 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
   const [nameError, setNameError] = useState<string | null>(null)
   const [descriptionError, setDescriptionError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [isSavingAll, setIsSavingAll] = useState(false)
 
-  const { mutate: updateAssignment, isPending: isSaving } = useUpdateAssignment()
+  const { mutateAsync: updateAssignment, isPending: isSavingAssignment } = useUpdateAssignment()
+  const isSaving = isSavingAssignment || isSavingAll
 
   useEffect(() => {
     if (!isEditing) {
@@ -61,6 +68,7 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
   }
 
   const cancelEditing = () => {
+    filesRef.current?.discard()
     setNameDraft(assignment.name)
     setDescriptionDraft(assignment.description ?? '')
     setNameError(null)
@@ -69,7 +77,7 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
     setIsEditing(false)
   }
 
-  const save = () => {
+  const save = async () => {
     const trimmedName = nameDraft.trim()
     let hasError = false
 
@@ -96,32 +104,37 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
 
     const nameChanged = trimmedName !== assignment.name
     const descriptionChanged = descriptionDraft !== (assignment.description ?? '')
+    const filesChanged = filesRef.current?.hasPendingChanges() ?? false
 
-    if (!nameChanged && !descriptionChanged) {
+    if (!nameChanged && !descriptionChanged && !filesChanged) {
       setIsEditing(false)
       setSaveError(null)
       return
     }
 
-    const data: UpdateAssignmentDto = {}
-    if (nameChanged) data.name = trimmedName
-    if (descriptionChanged) data.description = descriptionDraft
-
     setSaveError(null)
-    updateAssignment(
-      { id: assignment.id, data },
-      {
-        onSuccess: () => {
-          setIsEditing(false)
-          setNameError(null)
-          setDescriptionError(null)
-          setSaveError(null)
-        },
-        onError: () => {
-          setSaveError('Nie udało się zapisać zmian. Spróbuj ponownie.')
-        },
-      },
-    )
+    setIsSavingAll(true)
+    try {
+      if (filesChanged) {
+        await filesRef.current?.commit()
+      }
+
+      if (nameChanged || descriptionChanged) {
+        const data: UpdateAssignmentDto = {}
+        if (nameChanged) data.name = trimmedName
+        if (descriptionChanged) data.description = descriptionDraft
+        await updateAssignment({ id: assignment.id, data })
+      }
+
+      setIsEditing(false)
+      setNameError(null)
+      setDescriptionError(null)
+      setSaveError(null)
+    } catch {
+      setSaveError('Nie udało się zapisać zmian. Spróbuj ponownie.')
+    } finally {
+      setIsSavingAll(false)
+    }
   }
 
   return (
@@ -294,28 +307,13 @@ export const TaskMainContent: React.FC<TaskMainContentProps> = ({ assignment }) 
             <div className="mb-6 text-[15px] text-slate-600">{assignment.description}</div>
           )}
 
-          <div className="flex gap-6">
-            <AttachmentCard name="screenshot-1.png" date="05.04.2026" />
-            <AttachmentCard name="screenshot-2.png" date="05.04.2026" />
-          </div>
+          <TaskDescriptionFiles
+            ref={filesRef}
+            assignmentId={assignment.id}
+            isEditing={isEditing}
+          />
         </div>
       </section>
     </div>
   )
 }
-
-const AttachmentCard = ({ name, date }: { name: string; date: string }) => (
-  <div className="group w-24 cursor-pointer">
-    <div className="mb-2 h-24 w-24 overflow-hidden rounded-lg bg-slate-100">
-      <img
-        src="/image17.png"
-        alt={name}
-        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-      />
-    </div>
-    <div className="space-y-0.5">
-      <p className="truncate text-[11px] font-medium text-slate-500">{name}</p>
-      <p className="text-[11px] text-slate-400">{date}</p>
-    </div>
-  </div>
-)

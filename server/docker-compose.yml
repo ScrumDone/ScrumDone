@@ -37,6 +37,13 @@ services:
       AdminCredentials__Email: ${INITIAL_ADMIN_EMAIL}
       AdminCredentials__Username: ${INITIAL_ADMIN_USERNAME}
       AdminCredentials__Name: ${INITIAL_ADMIN_NAME}
+
+      Storage__ServiceUrl: ${STORAGE_SERVICE_URL}
+      Storage__Region: ${STORAGE_REGION}
+      Storage__BucketName: ${STORAGE_BUCKET_NAME}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY}
+      
     ports:
       - "8080:8080"
     networks:

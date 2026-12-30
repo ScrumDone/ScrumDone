@@ -2,6 +2,7 @@ import React from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import type { CompanyContactDraft } from './CompanyContactAddModal';
 import { companyModalOverlayClass, companyModalPanelClass } from './companyModalClasses';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type CompanyContactEditModalProps = {
   isOpen: boolean;
@@ -29,11 +30,15 @@ const CompanyContactEditModal: React.FC<CompanyContactEditModalProps> = ({
     return null;
   }
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, !isSaving);
+
   return (
     <div className={`${companyModalOverlayClass} z-50`} onClick={onClose}>
       <div
         className={`${companyModalPanelClass} overflow-hidden`}
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pb-4 pt-8">
           <div>
@@ -118,8 +123,8 @@ const CompanyContactEditModal: React.FC<CompanyContactEditModalProps> = ({
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4">
-          {errorMessage && <p className="mr-auto text-sm text-red-600">{errorMessage}</p>}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {errorMessage && <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p>}
           <button
             type="button"
             onClick={onClose}

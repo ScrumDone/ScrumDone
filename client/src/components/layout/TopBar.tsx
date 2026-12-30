@@ -5,13 +5,13 @@ import { BellIcon, Cog6ToothIcon, UserPlusIcon } from '@heroicons/react/24/outli
 import Avatar from '../common/Avatar';
 import { STRINGS } from '../../constants/strings';
 import {
-  CURRENT_USER_QUERY_KEY,
   getInitialsFromName,
+  invalidateLocalAuthSession,
+  isAuthSessionError,
   useCurrentUser,
 } from '../../hooks/users/useCurrentUser';
-import { ApiError } from '../../api/client';
+import { showToast } from '../../lib/toast';
 import { logout } from '../../api/auth';
-import { clearAuthSession } from '../../lib/authSession';
 import { useMockProfileAvatar } from '../../lib/mockProfileAvatar';
 import logoutIcon from '../../assets/auth/logout.svg';
 
@@ -22,7 +22,6 @@ const TopBar: React.FC = () => {
   const mockAvatar = useMockProfileAvatar(currentUserId);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const shownName = displayName ?? '';
@@ -30,10 +29,9 @@ const TopBar: React.FC = () => {
 
   useEffect(() => {
     if (!isError) return;
-    if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) return;
+    if (!isAuthSessionError(error)) return;
 
-    clearAuthSession();
-    queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+    invalidateLocalAuthSession(queryClient);
     navigate('/login', { replace: true });
   }, [error, isError, navigate, queryClient]);
 
@@ -41,7 +39,6 @@ const TopBar: React.FC = () => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsOpen(false);
-        setLogoutError(null);
       }
     };
 
@@ -55,19 +52,17 @@ const TopBar: React.FC = () => {
   }, [isOpen]);
 
   const handleLogout = async () => {
-    setLogoutError(null);
     setIsLoggingOut(true);
 
     try {
       await logout();
-      clearAuthSession();
-      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+      invalidateLocalAuthSession(queryClient);
       navigate('/login');
-    } catch (error) {
+    } catch {
       // Sesja UI i tak czyścimy — cookie mogło paść, a TopBar nie powinien pokazywać starego loginu.
-      clearAuthSession();
-      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
-      setLogoutError(error instanceof ApiError ? error.message : 'Nie udało się wylogować.');
+      invalidateLocalAuthSession(queryClient);
+      // Toast, a nie tekst w menu: menu znika razem z TopBarem po przejściu na /login, więc komunikatu nikt by nie zobaczył.
+      showToast('Nie udało się wylogować na serwerze. W tej przeglądarce sesja została zakończona.', 'error');
       navigate('/login');
     } finally {
       setIsLoggingOut(false);
@@ -91,10 +86,7 @@ const TopBar: React.FC = () => {
         <div className="relative" ref={menuRef}>
           <button
             type="button"
-            onClick={() => {
-              setLogoutError(null);
-              setIsOpen((open) => !open);
-            }}
+            onClick={() => setIsOpen((open) => !open)}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-scrumdone-blue-main/30"
             aria-label="Konto"
             aria-haspopup="menu"
@@ -116,7 +108,6 @@ const TopBar: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  setLogoutError(null);
                   navigate('/ustawienia');
                 }}
                 className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
@@ -128,7 +119,6 @@ const TopBar: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  setLogoutError(null);
                   navigate('/panel-administratora');
                 }}
                 className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
@@ -145,11 +135,6 @@ const TopBar: React.FC = () => {
                 <img src={logoutIcon} alt="" width={16} height={16} />
                 Wyloguj
               </button>
-              {logoutError && (
-                <p className="px-4 pb-2 font-segoe-ui text-xs leading-4 text-[#e7000b]" role="alert">
-                  {logoutError}
-                </p>
-              )}
             </div>
           )}
         </div>

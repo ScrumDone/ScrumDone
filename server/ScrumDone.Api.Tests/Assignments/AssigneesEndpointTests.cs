@@ -75,7 +75,7 @@ public class AssigneesEndpointTests
             var seed = SeedBase(db);
             (userA, userB) = await SeedTwoUsers(db);
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Team Task",
@@ -109,7 +109,7 @@ public class AssigneesEndpointTests
             var seed = SeedBase(db);
             userId = (await SeedTwoUsers(db)).User1;
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Solo Task",
@@ -153,7 +153,7 @@ public class AssigneesEndpointTests
             var seed = SeedBase(db);
             userId = (await SeedTwoUsers(db)).User1;
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -181,7 +181,7 @@ public class AssigneesEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -215,7 +215,7 @@ public class AssigneesEndpointTests
         await app.SeedDatabaseAsync(db =>
         {
             var seed = SeedBase(db);
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",
@@ -247,7 +247,7 @@ public class AssigneesEndpointTests
             var seed = SeedBase(db);
             userA = (await SeedTwoUsers(db)).User1;
 
-            db.Assignment.Add(new Assignment
+            db.Assignments.Add(new Assignment
             {
                 Id = assignmentId,
                 Name = "Task",

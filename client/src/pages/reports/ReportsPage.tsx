@@ -1,11 +1,10 @@
 import React, { useState } from 'react'
-import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { PlusIcon } from '@heroicons/react/24/outline'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import ReportGenerateModal from '../../components/reports/ReportGenerateModal'
 import ReportQuickStats from '../../components/reports/ReportQuickStats'
-import ReportsTable from '../../components/reports/ReportsTable'
-import { generatedReports, reportsQuickStats } from '../../data/reports'
+import { reportsQuickStats } from '../../data/reports'
 
 const ReportsPage: React.FC = () => {
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false)
@@ -43,23 +42,13 @@ const ReportsPage: React.FC = () => {
 
                     <ReportQuickStats stats={reportsQuickStats} />
 
-                    <div className="mb-3 mt-7 flex flex-wrap items-center justify-between gap-3">
-                        <h2 className="font-segoe-ui text-[18px] leading-7 font-normal text-slate-900 antialiased">
-                            Wygenerowane raporty
-                        </h2>
+                    <h2 className="mb-3 mt-7 font-segoe-ui text-[18px] leading-7 font-normal text-slate-900 antialiased">
+                        Wygenerowane raporty
+                    </h2>
 
-                        <div className="relative w-full sm:w-60">
-                            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="search"
-                                aria-label="Szukaj raportu"
-                                placeholder="Szukaj raportu"
-                                className="h-9 w-full rounded-lg border border-transparent bg-[#F3F5F5] py-1 pl-9 pr-3 font-segoe-ui text-sm leading-5 tracking-[-0.15px] text-[#0A0A0A] outline-none placeholder:text-slate-500 focus:border-slate-300"
-                            />
-                        </div>
-                    </div>
-
-                    <ReportsTable reports={generatedReports} />
+                    <section className="rounded-[14px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-500">
+                        Raporty nie są jeszcze zapisywane. Kliknij „Wygeneruj raport”, aby zobaczyć aktualne dane.
+                    </section>
                 </div>
             </main>
 

@@ -86,7 +86,7 @@ public class MessagesEndpointTests
             HexColor = "#AAAAAA"
         });
 
-        db.Assignment.Add(new Assignment
+        db.Assignments.Add(new Assignment
         {
             Id = assignmentId,
             Name = "Task for Messages",

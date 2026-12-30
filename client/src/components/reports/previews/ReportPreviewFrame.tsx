@@ -43,8 +43,10 @@ const ReportPreviewFrame: React.FC<ReportPreviewFrameProps> = ({ children, bare 
     }, [designWidth])
 
     return (
-        <div ref={outerRef} className="w-full overflow-hidden" style={{ height }} aria-label="Podgląd raportu z przykładowymi danymi">
-            <div ref={innerRef} style={{ width: designWidth, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+        // W druku bez skalowania: strona A4 poziomo ma ok. 1047 px, więc raport (1032 px) mieści się 1:1.
+        // Wysokość i transform są w style, dlatego klasy print: mają ! (wygrywają z inline style).
+        <div ref={outerRef} className="w-full overflow-hidden print:h-auto! print:overflow-visible" style={{ height }} aria-label="Podgląd raportu">
+            <div ref={innerRef} className="print:transform-none!" style={{ width: designWidth, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
                 <ReportBareContext.Provider value={bare}>{children}</ReportBareContext.Provider>
             </div>
         </div>

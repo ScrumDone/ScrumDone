@@ -41,6 +41,7 @@ import { useAssignmentMoveNotice } from '../../hooks/assignments/useOptimisticAs
 import { useDeleteAssignment } from '../../hooks/assignments/useDeleteAssignment';
 import { assignmentToKanbanCard } from '../../lib/assignmentMappers';
 import { taskDropAnimation } from '../../lib/dndDropAnimation';
+import { toastApiError } from '../../lib/apiErrorMessage';
 import { findKanbanAssignment, findKanbanStatusIdForTask } from '../../utils/kanbanAssignmentCache';
 import type { Assignment, AssignmentPriority } from '../../types/assignment';
 import type { ProjectAssignmentLabel } from '../../types/project';
@@ -103,7 +104,7 @@ const PriorityFilterCard: React.FC<{
     ) : (
       <div className="flex flex-col gap-3">
         {priorities.map((priority) => {
-          const isSelected = selectedPriorities[priority.id] ?? false;
+          const isSelected = selectedPriorities[priority.id] !== false;
 
           return (
             <label key={priority.id} className="flex items-center gap-2 cursor-pointer">
@@ -237,6 +238,8 @@ const ProjectKanbanPage: React.FC = () => {
     [project?.teamMembers],
   );
 
+  // Filtry trzymają tylko zmiany użytkownika: brak klucza = zaznaczone (false = odznaczone).
+  // Dzięki temu nowe priorytety / etykiety / osoby są od razu zaznaczone, bez dopisywania ich w useEffect.
   const [selectedPriorities, setSelectedPriorities] = useState<Record<string, boolean>>({});
   const [selectedLabels, setSelectedLabels] = useState<Record<string, boolean>>({});
   const [selectedPeople, setSelectedPeople] = useState<Record<string, boolean>>({});
@@ -245,20 +248,8 @@ const ProjectKanbanPage: React.FC = () => {
     navigate(`/task/${task.id}`);
   };
 
-  useEffect(() => {
-    if (!priorities?.length) return;
-
-    setSelectedPriorities((current) => {
-      if (priorities.some((priority) => priority.id in current)) {
-        return current;
-      }
-
-      return Object.fromEntries(priorities.map((priority) => [priority.id, true]));
-    });
-  }, [priorities]);
-
   const selectedPriorityIds = useMemo(
-    () => priorities?.filter((priority) => selectedPriorities[priority.id]).map((priority) => priority.id) ?? [],
+    () => priorities?.filter((priority) => selectedPriorities[priority.id] !== false).map((priority) => priority.id) ?? [],
     [priorities, selectedPriorities],
   );
 
@@ -272,8 +263,8 @@ const ProjectKanbanPage: React.FC = () => {
 
   const priorityList = priorities ?? [];
 
-  const allPrioritiesSelected = !priorityList.length || priorityList.every((priority) => selectedPriorities[priority.id]);
-  const noPrioritiesSelected = priorityList.length > 0 && priorityList.every((priority) => !selectedPriorities[priority.id]);
+  const allPrioritiesSelected = !priorityList.length || priorityList.every((priority) => selectedPriorities[priority.id] !== false);
+  const noPrioritiesSelected = priorityList.length > 0 && priorityList.every((priority) => selectedPriorities[priority.id] === false);
 
   const { data: peopleSourceData } = useAssignments({
     ProjectIds: [projectId],
@@ -285,42 +276,14 @@ const ProjectKanbanPage: React.FC = () => {
     [teamMembers, peopleSourceData?.items],
   );
 
-  const peopleFilterIds = useMemo(
-    () => peopleFilterOptions.map((person) => person.id).join('|'),
-    [peopleFilterOptions],
-  );
-
-  useEffect(() => {
-    setSelectedPeople((current) => {
-      let changed = false;
-      const next = { ...current };
-
-      for (const person of peopleFilterOptions) {
-        if (!(person.id in next)) {
-          next[person.id] = true;
-          changed = true;
-        }
-      }
-
-      for (const personId of Object.keys(next)) {
-        if (!peopleFilterOptions.some((person) => person.id === personId)) {
-          delete next[personId];
-          changed = true;
-        }
-      }
-
-      return changed ? next : current;
-    });
-  }, [projectId, peopleFilterIds, peopleFilterOptions]);
-
   const allPeopleSelected = peopleFilterOptions.length === 0
-    || peopleFilterOptions.every((person) => selectedPeople[person.id] === true);
+    || peopleFilterOptions.every((person) => selectedPeople[person.id] !== false);
   const noPeopleSelected = peopleFilterOptions.length > 0
     && peopleFilterOptions.every((person) => selectedPeople[person.id] === false);
 
   const selectedAssigneeIds = useMemo(
     () => peopleFilterOptions
-      .filter((person) => selectedPeople[person.id] === true)
+      .filter((person) => selectedPeople[person.id] !== false)
       .map((person) => person.id),
     [peopleFilterOptions, selectedPeople],
   );
@@ -418,10 +381,7 @@ const ProjectKanbanPage: React.FC = () => {
           console.log('[Kanban] Usuwanie zakończone sukcesem:', task.id);
         }
       },
-      onError: (error) => {
-        console.error('Błąd usuwania zadania:', error);
-        alert('Wystąpił błąd podczas usuwania zadania.');
-      },
+      onError: (error) => toastApiError(error, 'Nie udało się usunąć zadania.'),
     });
   };
 
@@ -488,7 +448,7 @@ const ProjectKanbanPage: React.FC = () => {
   const togglePriority = (priorityId: string) => {
     setSelectedPriorities((current) => ({
       ...current,
-      [priorityId]: !current[priorityId],
+      [priorityId]: current[priorityId] === false,
     }));
   };
 

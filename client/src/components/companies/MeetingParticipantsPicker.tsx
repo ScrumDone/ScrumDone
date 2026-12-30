@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import type { ContactPerson } from '../../types/contact';
 import type { UserSummary } from '../../types/user';
+import { ENTER_SUBMIT_OFF } from '../../utils/enterToSubmit';
 
 type MeetingParticipantsPickerProps = {
   participants: string[];
@@ -116,6 +117,7 @@ const MeetingParticipantsPicker: React.FC<MeetingParticipantsPickerProps> = ({
       <input
         type="text"
         value={search}
+        {...ENTER_SUBMIT_OFF}
         placeholder="Szukaj osoby..."
         onChange={(event) => setSearch(event.target.value)}
         className={inputClassName}

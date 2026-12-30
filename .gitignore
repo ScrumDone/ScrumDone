@@ -59,7 +59,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+# Lock klienta musi być w repo (npm ci w CI); inne locki, np. przypadkowy w katalogu głównym, ignorujemy
 package-lock.json
+!client/package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
@@ -77,3 +79,4 @@ dist-ssr/
 .env
 .env.local
 .env.*.local
+/server/Secrets

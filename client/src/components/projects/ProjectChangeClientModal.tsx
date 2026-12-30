@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BuildingOffice2Icon,
   CheckIcon,
@@ -6,6 +6,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import type { CompanyListItem } from '../../types/company';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type ProjectChangeClientModalProps = {
   isOpen: boolean;
@@ -17,8 +18,7 @@ type ProjectChangeClientModalProps = {
   errorMessage?: string | null;
 };
 
-const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
-  isOpen,
+const ProjectChangeClientModalContent: React.FC<ProjectChangeClientModalProps> = ({
   companies,
   currentCompanyId,
   onClose,
@@ -28,15 +28,6 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
 }) => {
   const [searchValue, setSearchValue] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(currentCompanyId);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    setSearchValue('');
-    setSelectedCompanyId(currentCompanyId);
-  }, [isOpen, currentCompanyId]);
 
   const filteredCompanies = useMemo(() => {
     const normalizedSearch = searchValue.trim().toLocaleLowerCase('pl-PL');
@@ -50,10 +41,6 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
     );
   }, [companies, searchValue]);
 
-  if (!isOpen) {
-    return null;
-  }
-
   const handleSave = () => {
     if (!selectedCompanyId) {
       return;
@@ -61,6 +48,9 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
 
     onSave(selectedCompanyId);
   };
+
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(handleSave, Boolean(selectedCompanyId) && selectedCompanyId !== currentCompanyId && !isSaving);
 
   return (
     <div
@@ -70,6 +60,7 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
       <div
         className="flex max-h-[86vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pb-4 pt-8">
           <div>
@@ -171,5 +162,11 @@ const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = ({
     </div>
   );
 };
+
+/**
+ * Treść modalu istnieje tylko, gdy jest otwarty: każde otwarcie zaczyna ze świeżym stanem
+ * (bez resetowania go w useEffect po zmianie isOpen).
+ */
+const ProjectChangeClientModal: React.FC<ProjectChangeClientModalProps> = (props) => (props.isOpen ? <ProjectChangeClientModalContent {...props} /> : null);
 
 export default ProjectChangeClientModal;

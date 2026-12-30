@@ -53,7 +53,7 @@ function formatValidationMessage(errors: ApiValidationErrors): string {
   
   export type QueryParamValue = string | number | boolean | undefined | null | string[];
 
-  function buildUrl(
+  export function buildUrl(
     path: string,
     params?: Record<string, QueryParamValue>,
   ): string {
@@ -73,39 +73,63 @@ function formatValidationMessage(errors: ApiValidationErrors): string {
   
     return url.toString();
   }
+
+  /** Parse ProblemDetails / validation JSON into ApiError (used by fetch + XHR). */
+  export function apiErrorFromBody(status: number, body: unknown): ApiError {
+    let message = `HTTP ${status}`;
+    let title: string | undefined;
+    let errors: ApiValidationErrors | undefined;
+
+    if (body && typeof body === 'object') {
+      const problem = body as ApiErrorBody;
+      title = problem.title;
+      errors = problem.errors;
+
+      if (errors && Object.keys(errors).length > 0) {
+        message = formatValidationMessage(errors);
+      } else if (problem.detail?.trim()) {
+        message = problem.detail;
+      } else if (title) {
+        message = title;
+      }
+    }
+
+    return new ApiError(message, status, {
+      ...(title ? { title } : {}),
+      ...(errors ? { errors } : {}),
+      ...(body !== undefined ? { body } : {}),
+    });
+  }
+
+  function parseFilenameFromContentDisposition(header: string | null): string | null {
+    if (!header) return null;
+
+    const utf8Match = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+    if (utf8Match?.[1]) {
+      try {
+        return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
+      } catch {
+        return utf8Match[1].trim().replace(/^"|"$/g, '');
+      }
+    }
+
+    const plainMatch = /filename\s*=\s*("?)([^";]+)\1/i.exec(header);
+    if (plainMatch?.[2]) {
+      return plainMatch[2].trim();
+    }
+
+    return null;
+  }
   
   async function parseResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
-      let message = `HTTP ${response.status}`;
-      let title: string | undefined;
-      let errors: ApiValidationErrors | undefined;
       let body: unknown;
-
       try {
         body = await response.json();
-
-        if (body && typeof body === 'object') {
-          const problem = body as ApiErrorBody;
-          title = problem.title;
-          errors = problem.errors;
-
-          if (errors && Object.keys(errors).length > 0) {
-            message = formatValidationMessage(errors);
-          } else if (problem.detail?.trim()) {
-            message = problem.detail;
-          } else if (title) {
-            message = title;
-          }
-        }
       } catch {
-        // brak JSON w błędzie — zostaje message z statusu
+        body = undefined;
       }
-
-      throw new ApiError(message, response.status, {
-        ...(title ? { title } : {}),
-        ...(errors ? { errors } : {}),
-        ...(body !== undefined ? { body } : {}),
-      });
+      throw apiErrorFromBody(response.status, body);
     }
   
     if (response.status === 204) {
@@ -122,6 +146,41 @@ function formatValidationMessage(errors: ApiValidationErrors): string {
     } catch {
       return text as T;
     }
+  }
+
+  export type BlobDownloadResult = {
+    blob: Blob;
+    filename: string | null;
+  };
+
+  export async function apiGetBlob(
+    path: string,
+    params?: Record<string, QueryParamValue>,
+  ): Promise<BlobDownloadResult> {
+    const response = await fetch(buildUrl(path, params), {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: '*/*',
+      },
+    });
+
+    if (!response.ok) {
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch {
+        body = undefined;
+      }
+      throw apiErrorFromBody(response.status, body);
+    }
+
+    const blob = await response.blob();
+    const filename = parseFilenameFromContentDisposition(
+      response.headers.get('Content-Disposition'),
+    );
+
+    return { blob, filename };
   }
   
   export async function apiGet<T>(

@@ -107,6 +107,7 @@ const KanbanTaskCardView: React.FC<KanbanTaskCardViewProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                aria-label="Usuń zadanie"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();

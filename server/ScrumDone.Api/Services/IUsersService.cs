@@ -20,7 +20,14 @@ namespace ScrumDone.Api.Services
 
         Task BlockUserAsync(Guid userId);
 
-        Task<IEnumerable<RoleDto>> ModifyRolesAsync(Guid id, UserAddRolesDto dto);
+        /// <summary>Role użytkownika. Brak użytkownika = NotFoundException (404).</summary>
+        Task<IEnumerable<RoleDto>> GetRolesOfUserAsync(Guid userId);
+
+        /// <summary>
+        /// Zastępuje zestaw ról użytkownika. <paramref name="currentUserId"/> = kto wykonuje zmianę;
+        /// nie może odebrać roli Admin samemu sobie (BadRequestException, 400).
+        /// </summary>
+        Task<IEnumerable<RoleDto>> ModifyRolesAsync(Guid id, UserAddRolesDto dto, Guid? currentUserId);
 
         // Task<UserSummaryDto> GetUserByIdAsync(Guid id); 
         

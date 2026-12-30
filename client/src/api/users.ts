@@ -51,3 +51,8 @@ export function blockUser(id: string) {
 export function setUserRoles(id: string, dto: UserAddRolesDto) {
   return apiPut<RoleSummary[], UserAddRolesDto>(`/api/users/${id}/roles`, dto);
 }
+
+/** Admin: obecne role użytkownika — GET /api/users/{id}/roles */
+export function getUserRoles(id: string) {
+  return apiGet<RoleSummary[]>(`/api/users/${id}/roles`);
+}

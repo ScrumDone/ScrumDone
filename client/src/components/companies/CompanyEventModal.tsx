@@ -7,6 +7,7 @@ import { DEFAULT_MEETING_TITLE } from '../../utils/meetingNote';
 import { canSaveCompanyEventDraft, isMeetingEventDraft, type CompanyEventDraft } from '../../utils/companyEventDraft';
 import MeetingParticipantsPicker from './MeetingParticipantsPicker';
 import { companyModalOverlayClass, companyModalPanelClass } from './companyModalClasses';
+import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 
 type CompanyEventModalProps = {
   isOpen: boolean;
@@ -47,12 +48,16 @@ const CompanyEventModal: React.FC<CompanyEventModalProps> = ({
 
   const isMeeting = isMeetingEventDraft(draft);
 
+  // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
+  const enterToSubmit = getEnterToSubmitProps(onSave, !isSaving && canSaveCompanyEventDraft(draft));
+
   return (
     // z-[60]: okno otwiera się też nad modalem "Edytuj firmę" (z-50)
     <div className={`${companyModalOverlayClass} z-[60]`} onClick={onClose}>
       <div
         className={`${companyModalPanelClass} overflow-hidden`}
         onClick={(event) => event.stopPropagation()}
+        {...enterToSubmit}
       >
         <div className="flex items-start justify-between px-6 pb-4 pt-8">
           <div>
@@ -147,8 +152,8 @@ const CompanyEventModal: React.FC<CompanyEventModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4">
-          {errorMessage && <p className="mr-auto text-sm text-red-600">{errorMessage}</p>}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {errorMessage && <p className="mr-auto min-w-0 flex-1 text-sm text-red-600">{errorMessage}</p>}
           <button
             type="button"
             onClick={onClose}

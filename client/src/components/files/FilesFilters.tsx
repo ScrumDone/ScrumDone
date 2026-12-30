@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { MagnifyingGlassIcon, TagIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { MagnifyingGlassIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 
 export type FileType =
     | 'PDF'
@@ -10,19 +10,23 @@ export type FileType =
     | 'Obrazy (JPG)'
     | 'SVG'
     | 'Archiwa'
+    | 'Inne'
 
 export interface FileItem {
-    id: number
+    id: string
     name: string
     project: string | null
     type: FileType
-    tags: string[]
+    tags?: string[]
     description?: string
     author?: string
     date?: string
     size?: string
     url?: string
-    isPublic?: boolean
+    authorId: string
+    projectId: string | null
+    sizeBytes: number
+    createdAt: string
 }
 
 interface SelectFilterProps {
@@ -52,7 +56,7 @@ const SelectFilter: React.FC<SelectFilterProps> = ({ labelAll, options, selected
             <button
                 type="button"
                 onClick={() => setIsOpen((prev) => !prev)}
-                className="h-9 w-full rounded-lg  bg-[#F3F4F6] px-3 py-2 text-left transition hover:border-slate-300"
+                className="h-9 w-full rounded-lg bg-[#F3F4F6] px-3 py-2 text-left transition hover:border-slate-300"
             >
                 <span className="flex items-center justify-between">
                     <span className="font-segoe-ui text-sm leading-5 tracking-[-0.15px] font-medium text-[#0A0A0A]">
@@ -80,7 +84,9 @@ const SelectFilter: React.FC<SelectFilterProps> = ({ labelAll, options, selected
                             className="mt-1 flex h-10 w-full items-center justify-between rounded-md px-3 py-2 text-left font-segoe-ui text-sm leading-5 tracking-[-0.15px] font-medium text-[#0A0A0A] transition hover:bg-slate-100"
                         >
                             <span>{option}</span>
-                            {selected === option ? <span className="text-sm text-slate-500">✓</span> : null}
+                            {selected === option ? (
+                                <span className="text-sm text-slate-500">✓</span>
+                            ) : null}
                         </button>
                     ))}
                 </div>
@@ -93,45 +99,36 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, onFilteredFilesChang
     const [searchValue, setSearchValue] = useState('')
     const [selectedProject, setSelectedProject] = useState('')
     const [selectedType, setSelectedType] = useState('')
-    const [selectedTags, setSelectedTags] = useState<string[]>([])
 
     const projects = useMemo(
-        () => Array.from(new Set(files.map((file) => file.project ?? 'Bez projektu'))),
+        () => Array.from(new Set(files.map((file) => file.project ?? 'Bez projektu'))).sort((a, b) =>
+            a.localeCompare(b, 'pl-PL'),
+        ),
         [files],
     )
 
-    const fileTypes = useMemo(() => Array.from(new Set(files.map((file) => file.type))), [files])
-
-    const tags = useMemo(() => {
-        const allTags = files.flatMap((file) => file.tags)
-        return Array.from(new Set(allTags)).sort((a, b) => a.localeCompare(b, 'pl-PL'))
-    }, [files])
+    const fileTypes = useMemo(
+        () => Array.from(new Set(files.map((file) => file.type))).sort((a, b) => a.localeCompare(b, 'pl-PL')),
+        [files],
+    )
 
     const filteredFiles = useMemo(() => {
         const normalizedSearch = normalize(searchValue.trim())
 
         return files.filter((file) => {
             const projectName = file.project ?? 'Bez projektu'
-            const matchesSearch = normalizedSearch.length === 0 || normalize(file.name).includes(normalizedSearch)
+            const matchesSearch =
+                normalizedSearch.length === 0 || normalize(file.name).includes(normalizedSearch)
             const matchesProject = selectedProject.length === 0 || projectName === selectedProject
             const matchesType = selectedType.length === 0 || file.type === selectedType
-            const matchesTags = selectedTags.every((tag) => file.tags.includes(tag))
 
-            return matchesSearch && matchesProject && matchesType && matchesTags
+            return matchesSearch && matchesProject && matchesType
         })
-    }, [files, searchValue, selectedProject, selectedType, selectedTags])
+    }, [files, searchValue, selectedProject, selectedType])
 
     useEffect(() => {
         onFilteredFilesChange(filteredFiles)
     }, [filteredFiles, onFilteredFilesChange])
-
-    const toggleTag = (tag: string) => {
-        setSelectedTags((current) =>
-            current.includes(tag)
-                ? current.filter((item) => item !== tag)
-                : [...current, tag],
-        )
-    }
 
     return (
         <section className="rounded-xl border border-slate-200 bg-white p-3">
@@ -142,7 +139,7 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, onFilteredFilesChang
                         value={searchValue}
                         onChange={(event) => setSearchValue(event.target.value)}
                         placeholder="Szukaj plików..."
-                        className="h-9 w-full rounded-lg border border-transparent bg-[#F3F5F5] py-1 pl-9 pr-3 font-segoe-ui text-sm leading-5 tracking-[-0.15px] font-regular text-[#0A0A0A] outline-none placeholder:text-slate-500 focus:border-slate-300 focus:border-2"
+                        className="h-9 w-full rounded-lg border border-transparent bg-[#F3F5F5] py-1 pl-9 pr-3 font-segoe-ui text-sm leading-5 tracking-[-0.15px] font-regular text-[#0A0A0A] outline-none placeholder:text-slate-500 focus:border-2 focus:border-slate-300"
                     />
                 </div>
 
@@ -159,55 +156,6 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, onFilteredFilesChang
                     selected={selectedType}
                     onSelect={setSelectedType}
                 />
-            </div>
-
-            <div className="my-4 border-t border-slate-200" />
-
-            <div>
-                <h2 className="mb-4 flex items-center gap-2 font-segoe-ui text-sm leading-5 font-medium tracking-[-0.15px]  text-slate-700">
-                    <TagIcon className="h-4 w-4 text-slate-500" />
-                    Tagi:
-                </h2>
-
-                <div className="flex flex-wrap gap-3">
-                    {tags.map((tag) => {
-                        const isActive = selectedTags.includes(tag)
-                        return (
-                            <button
-                                key={tag}
-                                type="button"
-                                onClick={() => toggleTag(tag)}
-                                className={`rounded-full  px-3 py-2 text-[12px] leading-4 text-regular transition ${
-                                    isActive
-                                        ? ' bg-scrumdone-blue-main text-white '
-                                        : 'bg-[#F3F4F6] text-slate-700 hover:border-slate-300'
-                                }`}
-                            >
-                                {tag}
-                            </button>
-                        )
-                    })}
-                </div>
-
-                {selectedTags.length > 0 ? (
-                    <div className="mt-6 flex flex-wrap items-center gap-3">
-                        <span className="font-segoe-ui text-sm leading-5 tracking-[-0.15px] text-slate-600">
-                            Wybrane tagi:
-                        </span>
-
-                        {selectedTags.map((tag) => (
-                            <button
-                                key={`selected-${tag}`}
-                                type="button"
-                                onClick={() => toggleTag(tag)}
-                                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-segoe-ui text-sm leading-5 tracking-[-0.15px] text-[#0A0A0A] transition hover:bg-slate-50"
-                            >
-                                <span>{tag}</span>
-                                <XMarkIcon className="h-4 w-4 text-[#0A0A0A]" />
-                            </button>
-                        ))}
-                    </div>
-                ) : null}
             </div>
         </section>
     )
