@@ -518,7 +518,7 @@ const ProjectKanbanPage: React.FC = () => {
           <ProjectTopBar projectId={projectId} />
 
           <section className="mx-6 mt-6 pb-8">
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+                <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
                   <div className="min-w-0">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
                       <div className={isScrumProject ? '' : 'hidden'}>
@@ -554,7 +554,7 @@ const ProjectKanbanPage: React.FC = () => {
                       onDragEnd={handleDragEnd}
                       onDragCancel={resetDragState}
                     >
-                      <div className="grid items-stretch gap-y-4 xl:grid-cols-5 xl:gap-0">
+                      <div className="grid min-w-0 items-stretch gap-y-4 xl:grid-cols-5 xl:gap-0">
                         {(statuses ?? []).map((status) => (
                           <KanbanColumnContainer
                             key={status.id}
@@ -581,7 +581,7 @@ const ProjectKanbanPage: React.FC = () => {
                     )}
                   </div>
 
-                  <aside className="flex flex-col gap-4">
+                  <aside className="flex min-w-0 flex-col gap-4">
                     <PriorityFilterCard
                       priorities={priorities ?? []}
                       selectedPriorities={selectedPriorities}

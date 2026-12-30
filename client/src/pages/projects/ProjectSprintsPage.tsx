@@ -1103,7 +1103,7 @@ const ProjectSprintsPage: React.FC = () => {
           >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="grid min-h-0 flex-1 gap-6 overflow-hidden xl:grid-cols-[minmax(0,1fr)_18rem]">
-            <div className="min-w-0 space-y-6 overscroll-contain pr-1 xl:min-h-0 xl:overflow-y-auto">
+            <div className="min-h-0 min-w-0 space-y-6 overflow-y-auto overscroll-contain pr-1">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-segoe-ui text-[18px] leading-7 font-medium tracking-[-0.44px] text-slate-900 antialiased">
                   Wszystkie sprinty ({sprintCount})
@@ -1124,7 +1124,7 @@ const ProjectSprintsPage: React.FC = () => {
             </div>
 
             {/* Filtry po prawej */}
-            <aside className="flex min-h-0 flex-col gap-4 overscroll-contain pl-1 xl:min-h-0 xl:overflow-y-auto">
+            <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain pl-1">
               {/* Backlog */}
               <BacklogDropZone>
                 <div className="mb-3 flex items-center justify-between">

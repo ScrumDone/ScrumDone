@@ -3,6 +3,7 @@ import { formatCount, PLURALS } from '../../utils/plural';
 import { ArrowLeftIcon, BuildingOffice2Icon, CalendarDaysIcon, PencilSquareIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useProject } from '../../hooks/projects/useProject';
+import { SHORT_VIEWPORT_QUERY, useMediaQuery } from '../../hooks/utils/useMediaQuery';
 import { useUpdateProject } from '../../hooks/projects/useUpdateProject';
 import { useUpdateProjectMembers } from '../../hooks/projects/useUpdateProjectMembers';
 import { useDeleteProject } from '../../hooks/projects/useDeleteProject';
@@ -45,14 +46,14 @@ type TopBarDensity = 'compact' | 'full';
 
 const TOPBAR_DENSITY_STORAGE_KEY = 'scrumdone.projectTopBar.density';
 
-const readStoredDensity = (): TopBarDensity => {
+const readStoredDensity = (): TopBarDensity | null => {
   try {
     const stored = localStorage.getItem(TOPBAR_DENSITY_STORAGE_KEY);
     if (stored === 'compact' || stored === 'full') return stored;
   } catch {
     // ignore storage access errors
   }
-  return 'full';
+  return null;
 };
 
 const segmentButtonClass = (isActive: boolean) =>
@@ -104,11 +105,14 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
   const [isChangingClient, setIsChangingClient] = useState(false);
   const [isChangingMethodology, setIsChangingMethodology] = useState(false);
   const [pendingMethodology, setPendingMethodology] = useState<ProjectMethodology | null>(null);
-  const [density, setDensity] = useState<TopBarDensity>(readStoredDensity);
+  const [userDensity, setUserDensity] = useState<TopBarDensity | null>(readStoredDensity);
+  const isShortViewport = useMediaQuery(SHORT_VIEWPORT_QUERY);
+  // Bez zapisanego wyboru: na niskim oknie Kompaktowy, żeby tablica i kalendarz miały miejsce.
+  const density: TopBarDensity = userDensity ?? (isShortViewport ? 'compact' : 'full');
   const isCompact = density === 'compact';
 
   const handleDensityChange = (next: TopBarDensity) => {
-    setDensity(next);
+    setUserDensity(next);
     try {
       localStorage.setItem(TOPBAR_DENSITY_STORAGE_KEY, next);
     } catch {
