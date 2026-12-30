@@ -178,3 +178,133 @@ describe('Panel admina – role', () => {
         await waitFor(() => expect(requests).toEqual([{ rolesIds: ['r-std'] }]))
     })
 })
+
+describe('Panel admina – stany listy użytkowników', () => {
+    it('ładowanie, a potem komunikat o braku użytkowników', async () => {
+        mockAdminPage([])
+        renderApp('/panel-administratora')
+
+        expect(await screen.findByText('Ładowanie użytkowników...')).toBeInTheDocument()
+        expect(await screen.findByText('Brak użytkowników.')).toBeInTheDocument()
+    })
+
+    it('błąd pobierania: komunikat zamiast tabeli', async () => {
+        mockAdminPage()
+        server.use(http.get(apiUrl('/api/users'), () => problem(500)))
+        renderApp('/panel-administratora')
+
+        expect(await screen.findByText('Nie udało się pobrać listy użytkowników.')).toHaveAttribute('role', 'alert')
+        expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+})
+
+describe('Panel admina – akcje w tabeli', () => {
+    /** Otwiera panel i klika akcję w wierszu Bartka. */
+    async function openAction(action: 'Edytuj' | 'Role' | 'Zablokuj') {
+        const { user } = renderApp('/panel-administratora')
+        const row = (await screen.findByRole('cell', { name: OTHER.name })).closest('tr')!
+        await user.click(within(row).getByRole('button', { name: action }))
+        return user
+    }
+
+    it('udana edycja: wysyła tylko wypełnione pola, zamyka okienko i pokazuje komunikat', async () => {
+        mockAdminPage()
+        const requests = captureRequests('patch', `/api/users/${OTHER.id}`, () => HttpResponse.json(OTHER))
+        const user = await openAction('Edytuj')
+
+        await user.clear(within(dialog()).getByLabelText('Imię'))
+        await user.type(within(dialog()).getByLabelText('Imię'), 'Bartosz Nowak')
+        await user.click(within(dialog()).getByRole('button', { name: 'Zapisz' }))
+
+        expect(await screen.findByText('Zapisano dane użytkownika.')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(requests).toEqual([{ name: 'Bartosz Nowak' }])
+    })
+
+    it('edycja z pustym imieniem: błąd pod polem, bez wysyłania', async () => {
+        mockAdminPage()
+        const requests = captureRequests('patch', `/api/users/${OTHER.id}`)
+        const user = await openAction('Edytuj')
+
+        await user.clear(within(dialog()).getByLabelText('Imię'))
+        await user.click(within(dialog()).getByRole('button', { name: 'Zapisz' }))
+
+        expect(within(dialog()).getByText('Imię jest wymagane.')).toBeInTheDocument()
+        expect(requests).toHaveLength(0)
+    })
+
+    it('zajęty login (409): komunikat z serwera pod polem „Login”', async () => {
+        mockAdminPage()
+        server.use(http.patch(apiUrl(`/api/users/${OTHER.id}`), () => problem(409, 'Username is already taken.')))
+        const user = await openAction('Edytuj')
+
+        await user.type(within(dialog()).getByLabelText('Login'), 'anna')
+        await user.click(within(dialog()).getByRole('button', { name: 'Zapisz' }))
+
+        const error = await within(dialog()).findByText('Username is already taken.')
+        expect(error.parentElement).toContainElement(within(dialog()).getByLabelText('Login'))
+    })
+
+    it('udana blokada: okienko znika i widać, kogo zablokowano', async () => {
+        mockAdminPage()
+        respond('put', `/api/users/${OTHER.id}/block`)
+        const user = await openAction('Zablokuj')
+
+        await user.click(within(dialog()).getByRole('button', { name: 'Zablokuj' }))
+
+        expect(await screen.findByText('Zablokowano użytkownika Bartek Nowak.')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('nieudana blokada: błąd w okienku, które zostaje otwarte', async () => {
+        mockAdminPage()
+        server.use(http.put(apiUrl(`/api/users/${OTHER.id}/block`), () => problem(500)))
+        const user = await openAction('Zablokuj')
+
+        await user.click(within(dialog()).getByRole('button', { name: 'Zablokuj' }))
+
+        expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Nie udało się zapisać zmian.')
+    })
+
+    it('„Anuluj” przy blokadzie zamyka okienko i nic nie wysyła', async () => {
+        mockAdminPage()
+        const requests = captureRequests('put', `/api/users/${OTHER.id}/block`)
+        const user = await openAction('Zablokuj')
+
+        await user.click(within(dialog()).getByRole('button', { name: 'Anuluj' }))
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(requests).toHaveLength(0)
+    })
+
+    it('zapis bez żadnej roli: błąd, bez wysyłania', async () => {
+        mockAdminPage()
+        respond('get', `/api/users/${OTHER.id}/roles`, [{ id: 'r-std', name: 'StandardUser' }])
+        const requests = captureRequests('put', `/api/users/${OTHER.id}/roles`)
+        const user = await openAction('Role')
+
+        await user.click(await within(dialog()).findByRole('button', { name: 'Standard User' }))
+        await user.click(within(dialog()).getByRole('button', { name: 'Zapisz role' }))
+
+        expect(within(dialog()).getByRole('alert')).toHaveTextContent('Wybierz co najmniej jedną rolę.')
+        expect(requests).toHaveLength(0)
+    })
+
+    it('nieudane pobranie ról: zapis zablokowany, a „Spróbuj ponownie” pobiera role jeszcze raz', async () => {
+        mockAdminPage()
+        let fail = true
+        server.use(
+            http.get(apiUrl(`/api/users/${OTHER.id}/roles`), () =>
+                fail ? problem(500) : HttpResponse.json([{ id: 'r-std', name: 'StandardUser' }]),
+            ),
+        )
+        const user = await openAction('Role')
+
+        expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Nie udało się pobrać obecnych ról użytkownika.')
+        expect(within(dialog()).getByRole('button', { name: 'Zapisz role' })).toBeDisabled()
+
+        fail = false
+        await user.click(within(dialog()).getByRole('button', { name: 'Spróbuj ponownie' }))
+        expect(await within(dialog()).findByRole('button', { name: 'Standard User' })).toHaveAttribute('aria-pressed', 'true')
+    })
+})

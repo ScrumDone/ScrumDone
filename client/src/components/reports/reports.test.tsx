@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { apiUrl, problem, respond } from '../../test/api'
-import { makeProjectListItem, paged } from '../../test/fixtures'
+import { makeProjectListItem, makeSprintSummary, makeUserWorkload, makeWorkloadReport, paged } from '../../test/fixtures'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import type { ReportProjectsAtRiskDto } from '../../types/report'
@@ -67,6 +67,107 @@ describe('Popup „Wygeneruj raport”', () => {
         await user.type(screen.getByLabelText('Do'), '2026-05-01')
 
         expect(screen.getByText('Data „od” jest po dacie „do”.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Wygeneruj' })).toBeDisabled()
+    })
+
+    it('„Anuluj” zamyka okno', async () => {
+        mockGenerateModalData()
+        const onClose = vi.fn()
+        const { user } = renderWithProviders(<ReportGenerateModal onClose={onClose} />)
+
+        await user.click(screen.getByRole('button', { name: 'Anuluj' }))
+
+        expect(onClose).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('Popup „Wygeneruj raport” – wybór osób', () => {
+    function mockPeople() {
+        mockGenerateModalData()
+        respond('get', '/api/reports/workload/p1', makeWorkloadReport({
+            usersWorkloads: [makeUserWorkload('u1', 'Anna Testowa'), makeUserWorkload('u2', 'Bartek Nowak')],
+        }))
+    }
+    const generate = () => screen.getByRole('button', { name: 'Wygeneruj' })
+
+    it('domyślnie wszystkie osoby: w adresie nie ma userId', async () => {
+        mockPeople()
+        const { user } = renderModal()
+
+        expect(await screen.findByText('Wszystkie osoby (2)')).toBeInTheDocument()
+        await user.click(generate())
+
+        expect(screen.getByTestId('location').textContent).toBe('/reports/TeamWorkload')
+    })
+
+    it('po odznaczeniu części osób do adresu trafiają tylko wybrane', async () => {
+        mockPeople()
+        const { user } = renderModal()
+
+        await screen.findByText('Wszystkie osoby (2)')
+        await user.click(screen.getByLabelText('Osoby'))
+        await user.click(screen.getByRole('checkbox', { name: 'Anna Testowa' }))
+        await user.click(generate())
+
+        expect(screen.getByTestId('location').textContent).toBe('/reports/TeamWorkload?userId=u2')
+    })
+
+    it('nikt nie jest wybrany: „Wygeneruj” jest zablokowane', async () => {
+        mockPeople()
+        const { user } = renderModal()
+
+        await screen.findByText('Wszystkie osoby (2)')
+        await user.click(screen.getByLabelText('Osoby'))
+        await user.click(screen.getByRole('button', { name: 'Odznacz wszystkie' }))
+
+        expect(screen.getByText('Nie wybrano nikogo')).toBeInTheDocument()
+        expect(generate()).toBeDisabled()
+    })
+})
+
+describe('Popup „Wygeneruj raport” – projekt i sprint', () => {
+    it('wybrany projekt i liczba sprintów trafiają do adresu', async () => {
+        mockGenerateModalData()
+        respond('get', '/api/projects', paged([
+            makeProjectListItem({ id: 'p1', name: 'Sklep' }),
+            makeProjectListItem({ id: 'p2', name: 'CRM' }),
+        ]))
+        respond('get', '/api/reports/workload/p2', makeWorkloadReport())
+        const { user } = renderModal()
+
+        await user.selectOptions(screen.getByLabelText('Typ raportu'), 'TeamVelocity')
+        await screen.findByRole('option', { name: 'CRM' })
+        await user.selectOptions(screen.getByLabelText('Projekt'), 'p2')
+        await user.selectOptions(screen.getByLabelText('Liczba ostatnich sprintów'), '12')
+        await user.click(screen.getByRole('button', { name: 'Wygeneruj' }))
+
+        expect(screen.getByTestId('location').textContent).toBe('/reports/TeamVelocity?projectId=p2&sprints=12')
+    })
+
+    it('wybrany sprint trafia do adresu', async () => {
+        mockGenerateModalData()
+        respond('get', '/api/projects/p1/sprints', paged([
+            makeSprintSummary({ id: 's1', name: 'Pierwszy', startDate: '2020-01-01T00:00:00Z', endDate: '2020-01-14T00:00:00Z' }),
+            makeSprintSummary({ id: 's2', name: 'Drugi', startDate: '2020-01-15T00:00:00Z', endDate: '2020-01-28T00:00:00Z' }),
+        ]))
+        const { user } = renderModal()
+
+        await user.selectOptions(screen.getByLabelText('Typ raportu'), 'SprintSummary')
+        await screen.findByRole('option', { name: /Pierwszy/ })
+        await user.selectOptions(screen.getByLabelText('Sprint'), 's1')
+        await user.click(screen.getByRole('button', { name: 'Wygeneruj' }))
+
+        expect(screen.getByTestId('location').textContent).toBe('/reports/SprintSummary?sprintId=s1')
+    })
+
+    it('projekt bez sprintów: komunikat na liście i zablokowane „Wygeneruj”', async () => {
+        mockGenerateModalData()
+        respond('get', '/api/projects/p1/sprints', paged([]))
+        const { user } = renderModal()
+
+        await user.selectOptions(screen.getByLabelText('Typ raportu'), 'SprintSummary')
+
+        await waitFor(() => expect(screen.getByLabelText('Sprint')).toHaveTextContent('Brak rozpoczętych sprintów'))
         expect(screen.getByRole('button', { name: 'Wygeneruj' })).toBeDisabled()
     })
 })
