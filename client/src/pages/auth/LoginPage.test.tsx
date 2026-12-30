@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { http, HttpResponse, delay } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { apiUrl, captureRequests, problem } from '../../test/api'
 import { renderApp } from '../../test/render'
@@ -64,10 +64,13 @@ describe('Logowanie', () => {
 
     it('w trakcie logowania przycisk jest zablokowany – drugi klik nie wysyła drugiego żądania', async () => {
         let calls = 0
+        // Serwer odpowiada dopiero po drugim kliku, więc wynik nie zależy od szybkości komputera.
+        let sendResponse = () => {}
+        const responseReady = new Promise<void>((resolve) => { sendResponse = resolve })
         server.use(
             http.post(apiUrl('/api/auth/login'), async () => {
                 calls++
-                await delay(50)
+                await responseReady
                 return problem(401, 'Incorrect username or password.')
             }),
         )
@@ -77,6 +80,7 @@ describe('Logowanie', () => {
         const button = screen.getByRole('button', { name: 'Zaloguj się' })
         expect(button).toBeDisabled()
         await user.click(button)
+        sendResponse()
 
         await screen.findByRole('alert')
         expect(button).toBeEnabled()

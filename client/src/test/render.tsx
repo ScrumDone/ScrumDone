@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react'
-import { render } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { render, renderHook } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -85,4 +85,13 @@ export function renderWithProviders(ui: ReactElement, { path = '/', routePath }:
     )
 
     return { ...result, queryClient, user: userEvent.setup() }
+}
+
+/** Sam hook, bez ekranu: React Query działa jak w aplikacji, a wynik jest w `result.current`. */
+export function renderHookWithProviders<Result, Props>(callback: (props: Props) => Result, initialProps: Props) {
+    const queryClient = createTestQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    return renderHook(callback, { initialProps, wrapper })
 }
