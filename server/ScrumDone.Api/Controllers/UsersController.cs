@@ -7,6 +7,8 @@ using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Auth;
+using Microsoft.AspNetCore.Authorization;
+using ScrumDone.Api.Controllers.Consts;
 
 
 
@@ -30,6 +32,7 @@ namespace ScrumDone.Api.Controllers
             _userManager = userManager;
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet]
         [ProducesResponseType(typeof(PagedResultDto<UserSummaryDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUsers(
@@ -40,6 +43,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.GetUsersAsync(query));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUser(
@@ -48,6 +52,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.GetUserAsync(id));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("current")]
         [ProducesResponseType(typeof(PagedResultDto<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -62,6 +67,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.GetUserAsync(userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPatch("current")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -82,6 +88,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // Admin
+        [Authorize(Roles = $"{AppRoles.Admin}")]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -97,6 +104,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // Admin
+        [Authorize(Roles = $"{AppRoles.Admin}")]
         [HttpPut("{id:guid}/block")]
         [ProducesResponseType(typeof(PagedResultDto<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -108,6 +116,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin}")]
         [HttpPut("{id:guid}/roles")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -124,6 +133,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.ModifyRolesAsync(id, dto, currentUserId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}/roles")]
         [ProducesResponseType(typeof(IEnumerable<RoleDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

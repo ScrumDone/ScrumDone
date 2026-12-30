@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Auth;
 using ScrumDone.Api.DTOs.Common;
@@ -20,6 +21,7 @@ namespace ScrumDone.Api.Controllers
             _authService = authService;
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin}")]
         [HttpPost("invite")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -34,6 +36,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // register actually
+        [AllowAnonymous]
         [HttpPost("register/{id:guid}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Register(
@@ -47,6 +50,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }
 
+        [AllowAnonymous]
         [HttpPost("forgot-password")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> ForgotPassword(
@@ -59,6 +63,7 @@ namespace ScrumDone.Api.Controllers
             return Ok("Link temporarily printed to console. Will be moved to mail");
         }
 
+        [AllowAnonymous]
         [HttpPost("reset-password")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> ResetPassword(
@@ -71,6 +76,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         } 
 
+        [AllowAnonymous]
         [HttpPost("login")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Login(
@@ -81,6 +87,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }  
 
+        [Authorize]
         [HttpPost("logout")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Logout()

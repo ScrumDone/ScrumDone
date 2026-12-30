@@ -56,10 +56,13 @@ namespace ScrumDone.Api.Services
 
             if (dto.ProjectId != null && !await _context.Projects.AnyAsync(p => p.Id == dto.ProjectId, ct))
                 throw new NotFoundException(nameof(Project), dto.ProjectId!.Value);
+            else if (dto.ProjectId != null && !await _context.Projects.AnyAsync(p => p.Id == dto.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId), ct))
+                throw new UnauthorizedAccessException();
 
             if (dto.AssignmentId != null && !await _context.Assignments.AnyAsync(a => a.Id == dto.AssignmentId, ct))
                 throw new NotFoundException(nameof(Assignment), dto.AssignmentId!.Value);
-
+            else if (dto.AssignmentId != null && !await _context.Assignments.AnyAsync(a => a.Id == dto.AssignmentId && a.Project.TeamMembers.Any(tm => tm.UserId == userId), ct))
+                throw new UnauthorizedAccessException();
 
             //var attached = dto.ProjectId != null || dto.AssignmentId != null;// || dto.MessageId != null;
 
@@ -103,9 +106,17 @@ namespace ScrumDone.Api.Services
             }
         }
 
-        public async Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId)
+        public async Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId, bool isStandardUser)
         {
             var files = _context.Files.AsNoTracking().AsQueryable();
+
+            if (isStandardUser)
+            {
+                files = files.Where(f =>
+                    f.AuthorId == userId ||
+                    (f.ProjectId != null && f.Project!.TeamMembers.Any(tm => tm.UserId == userId)) ||
+                    (f.AssignmentId != null && f.Assignment!.Project.TeamMembers.Any(tm => tm.UserId == userId)));
+            }
 
             if (query.ProjectIds?.Any() == true)
                 files = files.Where(f => f.ProjectId != null && query.ProjectIds.Contains(f.ProjectId.Value));
@@ -132,29 +143,40 @@ namespace ScrumDone.Api.Services
             return new PagedResultDto<FileDto>(items, query.Page, query.Limit, total);
         }
 
-        public async Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, CancellationToken ct)
+        public async Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, bool isStandardUser, CancellationToken ct)
         {
-        var file = await _context.Files.AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == id && f.AuthorId == userId, ct)
-            ?? throw new NotFoundException(nameof(StoredFile), id);
+            var file = await _context.Files.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == id, ct)
+                ?? throw new NotFoundException(nameof(StoredFile), id);
 
-        var response = await _s3.GetObjectAsync(_options.BucketName, file.FilePath, ct);
-        return (response, file.OldFileName);
+            if (isStandardUser)
+            {
+                var hasAccess = file.AuthorId == userId
+                    || (file.ProjectId != null && await _context.Projects.AnyAsync(p => p.Id == file.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId), ct))
+                    || (file.AssignmentId != null && await _context.Assignments.AnyAsync(a => a.Id == file.AssignmentId && a.Project.TeamMembers.Any(tm => tm.UserId == userId), ct));
+
+                if (!hasAccess)
+                    throw new UnauthorizedAccessException();
+            }
+
+            var response = await _s3.GetObjectAsync(_options.BucketName, file.FilePath, ct);
+            return (response, file.OldFileName);
         }
 
-        public async Task RemoveAsync(Guid id, Guid userId, CancellationToken ct)
+        public async Task RemoveAsync(Guid id, Guid userId, bool isAdmin, CancellationToken ct)
         {
             var file = await _context.Files
-                .FirstOrDefaultAsync(f => f.Id == id && f.AuthorId == userId, ct)
+                .FirstOrDefaultAsync(f => f.Id == id, ct)
                 ?? throw new NotFoundException(nameof(StoredFile), id);
+
+            if (!isAdmin && file.AuthorId != userId)
+                throw new UnauthorizedAccessException();
 
             _context.Files.Remove(file);
             await _context.SaveChangesAsync(ct);
             
             try { await _s3.DeleteObjectAsync(_options.BucketName, file.FilePath, ct); }
-            catch  {}
-
-            return;
+            catch { }
         }
     }
 }

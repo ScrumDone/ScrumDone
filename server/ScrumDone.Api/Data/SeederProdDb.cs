@@ -2,11 +2,12 @@ using Bogus;
 using ScrumDone.Api.Data;
 using AssignmentStatus = ScrumDone.Api.Data.AssignmentStatus;
 using Microsoft.AspNetCore.Identity;
+using ScrumDone.Api.Controllers.Consts;
 public class DatabaseProdSeeder
 {
     public static async Task Seed(AppDbContext context, UserManager<User> userManager, RoleManager<IdentityRole<Guid>> roleManager, User startAdmin, string startAdminPassword)
     {
-        foreach (var roleName in new[] { "Admin", "ProjectManager", "StandardUser" })
+        foreach (var roleName in new[] { $"{AppRoles.Admin}", $"{AppRoles.Manager}", $"{AppRoles.Standard}"})
         {
             if (!await roleManager.RoleExistsAsync(roleName))
             {
@@ -52,7 +53,7 @@ public class DatabaseProdSeeder
         await context.SaveChangesAsync();
 
         await userManager.CreateAsync(startAdmin, startAdminPassword);
-        await userManager.AddToRoleAsync(startAdmin, "Admin");
+        await userManager.AddToRoleAsync(startAdmin, $"{AppRoles.Admin}");
 
         context.SaveChanges();
     }

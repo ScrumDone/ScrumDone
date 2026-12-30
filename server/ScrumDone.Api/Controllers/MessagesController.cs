@@ -1,7 +1,9 @@
 ﻿using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
@@ -23,6 +25,7 @@ namespace ScrumDone.Api.Controllers
             _messagesService = messagesService;
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -42,15 +45,22 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _messagesService.UpdateMessageAsync(id, dto, userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> RemoveMessage([FromRoute] Guid id)
         {
-            await _messagesService.RemoveMessageAsync(id);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }   
+
+            await _messagesService.RemoveMessageAsync(id, userId, User.IsInRole(AppRoles.Admin));
             return NoContent();
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPost("{id:guid}/reactions")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -70,6 +80,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _messagesService.PostReactionAsync(id, authorId, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpDelete("{id:guid}/reactions")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Reports;
@@ -26,6 +27,7 @@ namespace ScrumDone.Api.Controllers
             _reportsService = reportsService;
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPost("save/{reportId:guid}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -46,6 +48,7 @@ namespace ScrumDone.Api.Controllers
             return Ok();
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("{reportId:guid}")]
         [ProducesResponseType(typeof(ReportDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -60,6 +63,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.GetReportAsync(reportId));
         }
         
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("all")]
         [ProducesResponseType(typeof(PagedResultDto<ReportSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -77,6 +81,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.GetAvailableReportsAsync(query, userId));
         } 
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpDelete("{reportId:guid}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -96,6 +101,7 @@ namespace ScrumDone.Api.Controllers
         /// <summary>
         /// Workload of people from all projects. No userIds = everyone.
         /// </summary>
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("workload")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetTeamWorkloadReport([FromQuery] Guid[]? userIds)
@@ -108,6 +114,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateWorkloadReportAsync(null, userIds ?? [], userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("workload/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -121,6 +128,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateWorkloadReportAsync(projectId, [], userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("sprints/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportSprintsDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -140,6 +148,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateSprintReportAsync(projectId, query.nPastSprints, userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("sprints-velocity/{projectId:guid}")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportVelocityDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -159,6 +168,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateVelocityReportAsync(projectId, query.nPastSprints, userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("completed-report")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<CompletedReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -177,6 +187,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateCompletedReportAsync(query, userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("burnup-report/{sprintId:guid}")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<SprintBurnupReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -190,6 +201,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _reportsService.CreateSprintBurnupReportAsync(sprintId, userId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("risks-report")]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ProjectsAtRiskReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

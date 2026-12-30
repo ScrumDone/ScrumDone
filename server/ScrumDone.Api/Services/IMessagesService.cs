@@ -7,7 +7,7 @@ namespace ScrumDone.Api.Services
     {
         Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto, Guid userId);
         
-        Task RemoveMessageAsync(Guid id);
+        Task RemoveMessageAsync(Guid id, Guid userId, bool isAdmin);
  
         Task<MessageDto> PostReactionAsync(Guid messageId, Guid authorId, ReactionCreateDto dto);
 

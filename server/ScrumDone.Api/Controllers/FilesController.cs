@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.Services;
@@ -21,6 +22,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // (multipart/form-data with one field named "file")
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPost]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(FilesService.MaxFileSizeBytes + 1024 * 1024)]   // a little extra for multipart overhead
@@ -39,6 +41,7 @@ namespace ScrumDone.Api.Controllers
             return StatusCode(StatusCodes.Status201Created, await _filesService.UploadAsync(dto, authorId, ct));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet]
         [ProducesResponseType(typeof(PagedResultDto<FileDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> List(
@@ -51,10 +54,11 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            return Ok(await _filesService.ListAsync(query, userId));
+            return Ok(await _filesService.ListAsync(query, userId, User.IsInRole(AppRoles.Standard)));
         }
 
         // (the file itself, as a download)
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -65,12 +69,13 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            var (response, name) = await _filesService.DownloadAsync(id, userId, ct);
+            var (response, name) = await _filesService.DownloadAsync(id, userId, User.IsInRole(AppRoles.Standard), ct);
 
             Response.RegisterForDispose(response);                       // releases the bucket connection when done
             return File(response.ResponseStream, "application/octet-stream", name);   // a name makes it an attachment
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -81,7 +86,7 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            await _filesService.RemoveAsync(id, userId, ct);
+            await _filesService.RemoveAsync(id, userId, User.IsInRole(AppRoles.Admin), ct);
             return NoContent();
         }
 
