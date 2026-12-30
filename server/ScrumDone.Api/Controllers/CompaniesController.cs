@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Companies;
 using ScrumDone.Api.Services;
@@ -30,6 +31,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // /companies
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet]
         [ProducesResponseType(typeof(PagedResultDto<CompanyListItemDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -42,6 +44,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompaniesAsync(query));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(CompanyDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -51,6 +54,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyByIdAsync(id));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPost]
         [ProducesResponseType(typeof(CompanyDetailDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -64,6 +68,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetCompanyById), new { id = result.Id }, result);
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(CompanyDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -77,6 +82,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyAsync(id, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin}")]
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -88,7 +94,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // /companies/{id:guid}/notes
-
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("{id:guid}/notes")]
         [ProducesResponseType(typeof(PagedResultDto<CompanyNoteDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -102,6 +108,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyNotesAsync(id, query));
         }
         
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPost("{id:guid}/notes")]
         [ProducesResponseType(typeof(CompanyNoteDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -121,6 +128,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.CreateCompanyNoteAsync(id, dto, authorId));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPatch("{id:guid}/notes/{noteId:guid}")]
         [ProducesResponseType(typeof(CompanyNoteDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -135,6 +143,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyNoteAsync(id, noteId, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpDelete("{id:guid}/notes/{noteId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -148,7 +157,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // /companies/{id:guid}/contacts
-
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("{id:guid}/contacts")]
         [ProducesResponseType(typeof(PagedResultDto<ContactPersonDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -162,6 +171,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyContactsAsync(id, query));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPost("{id:guid}/contacts")]
         [ProducesResponseType(typeof(ContactPersonDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -175,6 +185,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.CreateCompanyContactAsync(id, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPatch("{id:guid}/contacts/{contactId:guid}")]
         [ProducesResponseType(typeof(ContactPersonDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -189,6 +200,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyContactAsync(id, contactId, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpDelete("{id:guid}/contacts/{contactId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -204,6 +216,7 @@ namespace ScrumDone.Api.Controllers
 
         // /companies/{id:guid}/logs
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("{id:guid}/logs")]
         [ProducesResponseType(typeof(PagedResultDto<CooperationLogDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -217,6 +230,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.GetCompanyLogsAsync(id, query));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPost("{id:guid}/logs")]
         [ProducesResponseType(typeof(CooperationLogDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -237,6 +251,7 @@ namespace ScrumDone.Api.Controllers
             return CreatedAtAction(nameof(GetCompanyLogs), new { id = result.Id }, result);
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPatch("{id:guid}/logs/{logId:guid}")]
         [ProducesResponseType(typeof(CooperationLogDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -251,6 +266,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _companiesService.UpdateCompanyLogAsync(id, logId, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpDelete("{id:guid}/logs/{logId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]

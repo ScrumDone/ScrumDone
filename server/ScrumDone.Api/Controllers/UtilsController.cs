@@ -14,6 +14,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(new { status = "Healthy" });
         }
 
+
         [HttpGet("default-colors")]
         public async Task<IActionResult> GetDefaultColors()
         {

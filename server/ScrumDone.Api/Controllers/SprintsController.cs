@@ -1,8 +1,7 @@
 ﻿using FluentValidation;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ScrumDone.Api.DTOs.Assignments;
-using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Sprints;
 using ScrumDone.Api.Services;
 
@@ -26,7 +25,7 @@ namespace ScrumDone.Api.Controllers
         }
 
         // /sprints/{id:guid}
-
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(SprintDetailDto), StatusCodes.Status200OK)]  // ← Detail
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -36,6 +35,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _sprintsService.GetSprintByIdAsync(id));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(SprintDetailDto), StatusCodes.Status200OK)]  // ← Detail
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -50,6 +50,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

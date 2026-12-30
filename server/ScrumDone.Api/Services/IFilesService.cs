@@ -11,8 +11,8 @@ namespace ScrumDone.Api.Services
     public interface IFilesService
     {
         Task<FileDto> UploadAsync(FileUploadDto dto, Guid userId, CancellationToken ct);
-        Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId);
-        Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, CancellationToken ct);
-        Task RemoveAsync(Guid id, Guid userId, CancellationToken ct);
+        Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId, bool isStandardUser);
+        Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, bool isStandardUser, CancellationToken ct);
+        Task RemoveAsync(Guid id, Guid userId, bool isAdmin, CancellationToken ct);
     }
 }
