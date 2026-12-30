@@ -7,6 +7,7 @@ import CompanyDetailsPage from './pages/companies/CompanyDetailsPage'
 import CalendarPage from './pages/calendar/CalendarPage'
 import ReportsPage from './pages/reports/ReportsPage'
 import ReportDetailsPage from './pages/reports/ReportDetailsPage'
+import SavedReportPage from './pages/reports/SavedReportPage'
 import TaskPage from './pages/tasks/TaskPage'
 import FilesPage from './pages/files/FilesPage'
 import ProjectDetailsPage from './pages/projects/ProjectDetailsPage'
@@ -54,6 +55,7 @@ const App: React.FC = () => {
         <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/reports/saved/:reportId" element={<SavedReportPage />} />
         <Route path="/reports/:reportType" element={<ReportDetailsPage />} />
         <Route path="/task/:assignmentId" element={<TaskPage />} />
         <Route path="/files" element={<FilesPage />} />

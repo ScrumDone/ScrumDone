@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { apiUrl, problem, respond } from '../../test/api'
-import { makeProjectListItem, makeSprintSummary, makeUserWorkload, makeWorkloadReport, paged } from '../../test/fixtures'
+import { envelope, makeProjectListItem, makeSprintSummary, paged } from '../../test/fixtures'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import type { ReportProjectsAtRiskDto } from '../../types/report'
@@ -11,13 +11,6 @@ import ReportGenerateModal from './ReportGenerateModal'
 
 function mockGenerateModalData() {
     respond('get', '/api/projects', paged([makeProjectListItem({ id: 'p1', name: 'Sklep' })]))
-    respond('get', '/api/reports/workload/p1', {
-        generatedAt: '2026-05-20T10:00:00Z',
-        capacityHours: 40,
-        projectName: 'Sklep',
-        projects: [],
-        usersWorkloads: [],
-    })
     respond('get', '/api/companies', paged([]))
     respond('get', '/api/users', paged([]))
 }
@@ -84,9 +77,7 @@ describe('Popup „Wygeneruj raport”', () => {
 describe('Popup „Wygeneruj raport” – wybór osób', () => {
     function mockPeople() {
         mockGenerateModalData()
-        respond('get', '/api/reports/workload/p1', makeWorkloadReport({
-            usersWorkloads: [makeUserWorkload('u1', 'Anna Testowa'), makeUserWorkload('u2', 'Bartek Nowak')],
-        }))
+        respond('get', '/api/users', paged([{ id: 'u1', name: 'Anna Testowa' }, { id: 'u2', name: 'Bartek Nowak' }]))
     }
     const generate = () => screen.getByRole('button', { name: 'Wygeneruj' })
 
@@ -132,7 +123,6 @@ describe('Popup „Wygeneruj raport” – projekt i sprint', () => {
             makeProjectListItem({ id: 'p1', name: 'Sklep' }),
             makeProjectListItem({ id: 'p2', name: 'CRM' }),
         ]))
-        respond('get', '/api/reports/workload/p2', makeWorkloadReport())
         const { user } = renderModal()
 
         await user.selectOptions(screen.getByLabelText('Typ raportu'), 'TeamVelocity')
@@ -191,7 +181,7 @@ describe('Raport „Projekty zagrożone opóźnieniem”', () => {
     }
 
     it('dane z API są widoczne: liczniki statusów i każdy projekt', async () => {
-        respond('get', '/api/reports/risks-report', report)
+        respond('get', '/api/reports/risks-report', envelope(report))
         renderWithProviders(<ProjectsAtRiskReport />)
 
         expect(await screen.findByText('Sklep')).toBeInTheDocument()
@@ -202,7 +192,7 @@ describe('Raport „Projekty zagrożone opóźnieniem”', () => {
 
     it('ładowanie, potem błąd z „Spróbuj ponownie”, które pobiera raport jeszcze raz', async () => {
         let fail = true
-        server.use(http.get(apiUrl('/api/reports/risks-report'), () => (fail ? problem(500) : HttpResponse.json(report))))
+        server.use(http.get(apiUrl('/api/reports/risks-report'), () => (fail ? problem(500) : HttpResponse.json(envelope(report)))))
         const { user } = renderWithProviders(<ProjectsAtRiskReport />)
 
         expect(screen.getByRole('status')).toHaveTextContent('Ładowanie raportu...')
@@ -214,7 +204,7 @@ describe('Raport „Projekty zagrożone opóźnieniem”', () => {
     })
 
     it('brak aktywnych projektów: komunikat zamiast pustej tabeli', async () => {
-        respond('get', '/api/reports/risks-report', { ...report, projects: [] })
+        respond('get', '/api/reports/risks-report', envelope({ ...report, projects: [] }))
         renderWithProviders(<ProjectsAtRiskReport />)
 
         expect(await screen.findByText('Nie ma żadnego aktywnego projektu.')).toBeInTheDocument()

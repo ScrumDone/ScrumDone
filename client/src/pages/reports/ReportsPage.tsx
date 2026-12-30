@@ -4,6 +4,7 @@ import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import ReportGenerateModal from '../../components/reports/ReportGenerateModal'
 import ReportQuickStats from '../../components/reports/ReportQuickStats'
+import SavedReportsList from '../../components/reports/SavedReportsList'
 import { reportsQuickStats } from '../../data/reports'
 
 const ReportsPage: React.FC = () => {
@@ -43,12 +44,10 @@ const ReportsPage: React.FC = () => {
                     <ReportQuickStats stats={reportsQuickStats} />
 
                     <h2 className="mb-3 mt-7 font-segoe-ui text-[18px] leading-7 font-normal text-slate-900 antialiased">
-                        Wygenerowane raporty
+                        Zapisane raporty
                     </h2>
 
-                    <section className="rounded-[14px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-500">
-                        Raporty nie są jeszcze zapisywane. Kliknij „Wygeneruj raport”, aby zobaczyć aktualne dane.
-                    </section>
+                    <SavedReportsList />
                 </div>
             </main>
 

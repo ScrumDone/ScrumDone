@@ -13,6 +13,15 @@ export type ReportExport = {
     name: string
     /** Sekcje CSV z aktualnych danych raportu. Null, dopóki raport się nie wczytał. */
     getSections: (() => CsvSection[]) | null
+    /** Id świeżego raportu do „Zapisz”. Null, dopóki raport się nie wczytał albo gdy jest już zapisany. */
+    reportId: string | null
+}
+
+/** Propsy treści raportu, wspólnej dla świeżego i zapisanego. */
+export type ReportContentProps<T> = {
+    report: T
+    /** Podany tylko przy świeżym raporcie – pokazuje „Zapisz”. */
+    reportId?: string | undefined
 }
 
 export const ReportExportContext = createContext<ReportExport | null>(null)

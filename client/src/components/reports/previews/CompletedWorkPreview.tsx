@@ -29,7 +29,7 @@ const task = (name: string, person: keyof typeof people, day: string, hours: num
 const sampleReport: ReportCompletedDto = {
     createdAt: '2026-10-28T12:00:00Z',
     period: { from: '2026-10-01T00:00:00', to: '2026-10-28T23:59:59' },
-    scope: { companyId: 'acme', companyName: 'Acme sp. z o.o.', projectId: null, projectName: null },
+    scope: { companyId: 'acme', companyName: 'Acme sp. z o.o.', projectId: null, projectName: null, userId: null, userName: null },
     totals: { completedCount: 46, estimateHours: 118, projectCount: 2 },
     // W podglądzie są tylko zadania widoczne przed „Pokaż wszystkie”, liczby obejmują wszystkie.
     projects: [

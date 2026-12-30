@@ -1292,4 +1292,111 @@ public class ReportsEndpointTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task GetTeamWorkloadReport_CoversAllProjectsAndCanBeNarrowedToSelectedUsers()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var anna = await SeedUser(app, "anna", "anna@example.com", "Anna");
+        var bartek = await SeedUser(app, "bartek", "bartek@example.com", "Bartek");
+        await SeedUser(app, "outsider", "outsider@example.com", "Outsider");
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var alpha = CreateProject("Alpha", Guid.NewGuid());
+            alpha.TeamMembers.Add(new ProjectUserMTMRelation { UserId = anna.Id });
+            var beta = CreateProject("Beta", Guid.NewGuid());
+            beta.TeamMembers.Add(new ProjectUserMTMRelation { UserId = anna.Id });
+            beta.TeamMembers.Add(new ProjectUserMTMRelation { UserId = bartek.Id });
+            db.Projects.AddRange(alpha, beta);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClientAsync(app, anna);
+
+        var all = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(
+            await client.GetAsync("/api/reports/workload"));
+        Assert.Null(all.Data.ProjectName);
+        Assert.Equal(["Anna", "Bartek"], all.Data.UsersWorkloads.Select(u => u.UserSummary.Name).Order());
+
+        var selected = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(
+            await client.GetAsync($"/api/reports/workload?userIds={bartek.Id}"));
+        Assert.Equal("Bartek", Assert.Single(selected.Data.UsersWorkloads).UserSummary.Name);
+    }
+
+    [Fact]
+    public async Task GetCompletedReport_WithUser_ReturnsOnlyTheirAssignmentsAndTheirName()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var anna = await SeedUser(app, "anna", "anna@example.com", "Anna");
+        var bartek = await SeedUser(app, "bartek", "bartek@example.com", "Bartek");
+        var projectId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var statuses = SeedStatuses(db);
+            db.Projects.Add(CreateProject("Alpha", projectId));
+            db.Assignments.AddRange(
+                new Assignment
+                {
+                    Name = "Shared", ProjectId = projectId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = DateTimeOffset.UtcNow,
+                    Assignees = { new AssignmentUserMTMRelation { UserId = anna.Id }, new AssignmentUserMTMRelation { UserId = bartek.Id } }
+                },
+                new Assignment
+                {
+                    Name = "Only Bartek", ProjectId = projectId, StatusId = statuses.DoneStatusId, TimeEstimate = 8m, CompletedAt = DateTimeOffset.UtcNow,
+                    Assignees = { new AssignmentUserMTMRelation { UserId = bartek.Id } }
+                });
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClientAsync(app, anna);
+
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<CompletedReportDto>>(
+            await client.GetAsync($"/api/reports/completed-report?userId={anna.Id}"));
+        Assert.Equal("Anna", envelope.Data.Scope.UserName);
+        Assert.Equal(1, envelope.Data.Totals.CompletedCount);
+        Assert.Equal(5m, envelope.Data.Totals.EstimateHours);
+
+        var unknown = await client.GetAsync($"/api/reports/completed-report?userId={Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
+    public async Task SavedReport_KeepsApiCasingAndExposesAuthor()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        using var client = await CreateAuthenticatedClientAsync(app, user);
+
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(
+            await client.GetAsync("/api/reports/workload"));
+        await client.PostAsJsonAsync($"/api/reports/save/{envelope.ReportId}", new SaveReportDto { Name = "Zespol" });
+
+        var saved = await TestResponse.ReadJsonAsync<ReportDto>(await client.GetAsync($"/api/reports/{envelope.ReportId}"));
+        Assert.Contains("\"usersWorkloads\"", saved.DataJson);
+        Assert.Equal("Owner", saved.Author?.Name);
+
+        var list = await TestResponse.ReadJsonAsync<PagedResultDto<ReportSummaryDto>>(await client.GetAsync("/api/reports/all"));
+        Assert.Equal(user.Id, Assert.Single(list.Items).Author?.Id);
+    }
+
+    [Fact]
+    public async Task SaveAndRemoveReport_ByAnotherUser_ReturnForbidden()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var owner = await SeedUser(app, "owner", "owner@example.com", "Owner");
+        var other = await SeedUser(app, "other", "other@example.com", "Other");
+        using var ownerClient = await CreateAuthenticatedClientAsync(app, owner);
+        using var otherClient = await CreateAuthenticatedClientAsync(app, other);
+
+        var envelope = await TestResponse.ReadJsonAsync<ReportEnvelopeDto<ReportWorkloadDto>>(
+            await ownerClient.GetAsync("/api/reports/workload"));
+
+        var save = await otherClient.PostAsJsonAsync($"/api/reports/save/{envelope.ReportId}", new SaveReportDto { Name = "X" });
+        var remove = await otherClient.DeleteAsync($"/api/reports/{envelope.ReportId}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, save.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, remove.StatusCode);
+    }
 }

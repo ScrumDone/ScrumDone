@@ -49,7 +49,7 @@ const ReportPeopleMultiSelect: React.FC<ReportPeopleMultiSelectProps> = ({
     const getLabel = () => {
         if (isLoading) return 'Ładowanie osób...'
         if (isError) return 'Nie udało się wczytać osób'
-        if (people.length === 0) return 'Brak osób w projektach'
+        if (people.length === 0) return 'Brak osób'
         if (selectedIds.length === 0) return 'Nie wybrano nikogo'
         if (selectedIds.length === people.length) return `Wszystkie osoby (${people.length})`
         if (selectedIds.length === 1) return people.find((person) => person.id === selectedIds[0])?.name

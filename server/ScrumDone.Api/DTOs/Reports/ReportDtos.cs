@@ -30,6 +30,7 @@ namespace ScrumDone.Api.DTOs.Reports
         public string? Name { get; set; }
         public bool IsSaved { get; set; }
         public ProjectInfoDto? ProjectInfoDto { get; set; }
+        public UserSummaryDto? Author { get; set; }
         public ReportType Type { get; set; }
         public string DataJson { get; set; }
         public string? ParametersJson { get; set; }
@@ -43,6 +44,7 @@ namespace ScrumDone.Api.DTOs.Reports
         public string? Name { get; set; }
         public bool IsSaved { get; set; }
         public ProjectInfoDto? ProjectInfoDto { get; set; }
+        public UserSummaryDto? Author { get; set; }
         public ReportType Type { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? SavedAt { get; set; }
@@ -180,7 +182,7 @@ namespace ScrumDone.Api.DTOs.Reports
     public class ReportWorkloadDto{
         public DateTimeOffset GeneratedAt { get; set; } = DateTimeOffset.UtcNow;
         public decimal CapacityHours { get; set; } = 40;
-        public string ProjectName { get; set; }
+        public string? ProjectName { get; set; } // null = all projects
         public List<ProjectsBasics> Projects { get; set; }
         public List<UserWorkload> UsersWorkloads { get; set; } = new List<UserWorkload>();
     };
@@ -287,6 +289,7 @@ namespace ScrumDone.Api.DTOs.Reports
         public DateTimeOffset? To { get; set; }
         public Guid? ProjectId { get; set; }
         public Guid? CompanyId { get; set; }
+        public Guid? UserId { get; set; }
     }
 
     public class CompletedReportDto
@@ -310,6 +313,8 @@ namespace ScrumDone.Api.DTOs.Reports
         public string? CompanyName { get; set; }
         public Guid? ProjectId { get; set; }
         public string? ProjectName { get; set; }
+        public Guid? UserId { get; set; }
+        public string? UserName { get; set; }
     }
 
     public class ReportTotalsDto

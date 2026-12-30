@@ -4,6 +4,7 @@ import { http, HttpResponse, type JsonBodyType } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiUrl, problem, respond } from '../../../test/api'
 import {
+    envelope,
     makeBurnupReport,
     makeCompletedAssignment,
     makeCompletedReport,
@@ -186,13 +187,13 @@ describe('Co zostało zrobione', () => {
 describe('Obciążenie zespołu', () => {
     function mockWorkload() {
         respond('get', '/api/projects', paged([makeProjectListItem({ id: 'p1', name: 'Sklep' })]))
-        respond('get', '/api/reports/workload/p1', makeWorkloadReport({
+        respond('get', '/api/reports/workload', envelope(makeWorkloadReport({
             usersWorkloads: [
                 makeUserWorkload('u1', 'Anna Testowa', { openHours: 10, userStatus: 'Underloaded' }),
                 makeUserWorkload('u2', 'Bartek Nowak', { openHours: 52, userStatus: 'Overloaded' }),
                 makeUserWorkload('u3', 'Celina Lis', { openHours: 38 }),
             ],
-        }))
+        })))
     }
     // Wiersz osoby poznajemy po pasku z godzinami w projektach (role="img").
     const rows = () => screen.getAllByRole('img', { name: /Sklep/ }).map((bar) => bar.closest('li')!)
@@ -209,20 +210,12 @@ describe('Obciążenie zespołu', () => {
         expect(third).toHaveTextContent('Anna Testowa')
     })
 
-    it('wybrane osoby: raport pokazuje tylko je', async () => {
-        mockWorkload()
-        renderWithProviders(<TeamWorkloadReport userIds={['u3']} />)
-
-        expect(await screen.findByText('Celina Lis')).toBeInTheDocument()
-        expect(rows()).toHaveLength(1)
-        expect(screen.queryByText(/Bartek Nowak/)).not.toBeInTheDocument()
-    })
-
-    it('brak projektów: komunikat', async () => {
+    it('wybrane osoby nie należą do projektu: komunikat', async () => {
         respond('get', '/api/projects', paged([]))
-        renderWithProviders(<TeamWorkloadReport userIds={[]} />)
+        respond('get', '/api/reports/workload', envelope(makeWorkloadReport()))
+        renderWithProviders(<TeamWorkloadReport userIds={['u9']} />)
 
-        expect(await screen.findByText('Nie ma jeszcze żadnego projektu.')).toBeInTheDocument()
+        expect(await screen.findByText('Żadna z wybranych osób nie należy do projektu.')).toBeInTheDocument()
     })
 })
 
@@ -232,43 +225,42 @@ describe('Ładowanie i błąd raportu', () => {
             name: 'Podsumowanie sprintu',
             ui: <SprintSummaryReport sprintId="s1" />,
             path: '/api/reports/burnup-report/s1',
-            report: makeBurnupReport(),
+            report: envelope(makeBurnupReport()),
             loaded: 'Realizacja planu',
         },
         {
             name: 'Tempo zespołu',
             ui: <TeamVelocityReport projectId="p1" sprintCount={6} />,
             path: '/api/reports/sprints-velocity/p1',
-            report: makeVelocityReport(),
+            report: envelope(makeVelocityReport()),
             loaded: 'Prognoza końca',
         },
         {
             name: 'Planowanie sprintu',
             ui: <SprintPlanningReport sprintId="s3" sprintCount={6} />,
             path: '/api/reports/sprints/s3',
-            report: makePlanningReport(),
+            report: envelope(makePlanningReport()),
             loaded: 'Zalecany zakres',
         },
         {
             name: 'Co zostało zrobione',
             ui: <CompletedWorkReport from="" to="" companyId="" projectId="" userId="" />,
             path: '/api/reports/completed-report',
-            report: makeCompletedReport([]),
+            report: envelope(makeCompletedReport([])),
             loaded: 'Ukończone zadania',
         },
         {
             name: 'Obciążenie zespołu',
             ui: <TeamWorkloadReport userIds={[]} />,
-            path: '/api/reports/workload/p1',
-            report: makeWorkloadReport({ usersWorkloads: [makeUserWorkload('u1', 'Anna Testowa')] }),
+            path: '/api/reports/workload',
+            report: envelope(makeWorkloadReport({ usersWorkloads: [makeUserWorkload('u1', 'Anna Testowa')] })),
             loaded: 'Anna Testowa',
         },
     ]
 
     it.each(cases)('$name: ładowanie, błąd, a „Spróbuj ponownie” wczytuje raport', async ({ ui, path, report, loaded }) => {
-        // Listy pomocnicze: projekty dla obciążenia, osoby dla „Co zostało zrobione”.
+        // Kolory projektów w obciążeniu.
         respond('get', '/api/projects', paged([makeProjectListItem({ id: 'p1' })]))
-        respond('get', '/api/users', paged([]))
         let fail = true
         server.use(http.get(apiUrl(path), () => (fail ? problem(500) : HttpResponse.json(report))))
         const { user } = renderWithProviders(ui)
