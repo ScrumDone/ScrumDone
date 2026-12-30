@@ -183,7 +183,7 @@ const ProjectFilesPage: React.FC = () => {
       <main className="ml-64 pt-(--app-header-h)">
         <ProjectTopBar projectId={projectId} />
 
-        <div className="mx-auto w-full px-6 py-6">
+        <div className="mx-auto w-full max-w-work px-6 py-6">
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="font-segoe-ui text-2xl tracking-[-0.44px] text-black">Pliki projektu</h2>
             <button

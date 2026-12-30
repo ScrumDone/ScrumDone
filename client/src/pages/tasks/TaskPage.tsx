@@ -189,7 +189,7 @@ const TaskPage: React.FC = () => {
             <TopBar />
 
             <main className="ml-64 pt-(--app-header-h)">
-                <div className="w-full px-4 py-6 sm:px-8">
+                <div className="mx-auto w-full max-w-work px-4 py-6 sm:px-8">
                     {assignmentId && isLoading ? (
                         <TaskPageSkeleton />
                     ) : isForbiddenError(error) ? (

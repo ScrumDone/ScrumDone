@@ -799,7 +799,7 @@ const CompanyDetailsContent: React.FC = () => {
       <TopBar />
 
       <main className="ml-64 pt-(--app-header-h)">
-        <div className="flex w-full flex-col">
+        <div className="mx-auto flex w-full max-w-work flex-col">
           <>
             <div className="mx-4 sm:mx-8 mt-6">
               <button className="flex items-center text-gray-500 hover:text-gray-900 text-sm font-medium" onClick={() => window.history.back()}>

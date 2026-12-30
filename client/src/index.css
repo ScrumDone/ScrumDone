@@ -6,6 +6,13 @@
 
 
 @theme {
+  /* Formularz, lista i widok roboczy: wspólne limity szerokości treści */
+  --container-form: 55rem;
+  --container-list: 87.5rem;
+  --container-list-wide: 110rem;
+  --container-work: 120rem;
+  --breakpoint-3xl: 120rem;
+
   --font-segoe-ui: 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif;
   --font-segoe-emoji: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
   --color-scrumdone-blue-main: #00BFFF;

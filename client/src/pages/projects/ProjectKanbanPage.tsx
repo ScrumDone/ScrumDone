@@ -517,7 +517,7 @@ const ProjectKanbanPage: React.FC = () => {
         <div className="flex w-full flex-col">
           <ProjectTopBar projectId={projectId} />
 
-          <section className="mx-6 mt-6 pb-8">
+          <section className="mx-auto mt-6 w-full max-w-work px-6 pb-8">
                 <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
                   <div className="min-w-0">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">

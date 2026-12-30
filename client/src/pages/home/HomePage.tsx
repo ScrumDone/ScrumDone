@@ -46,7 +46,7 @@ const HomePage: React.FC = () => {
             <TopBar />
 
             <main className="ml-64 pt-(--app-header-h)">
-                <div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-350 flex-col px-4 py-4 sm:px-8 sm:py-6">
+                <div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-list 3xl:max-w-list-wide flex-col px-4 py-4 sm:px-8 sm:py-6">
                     <h1 className="font-segoe-ui text-black text-[1.5rem] leading-8 font-normal tracking-[0em] antialiased mb-4 sm:mb-6">Strona Główna</h1>
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">

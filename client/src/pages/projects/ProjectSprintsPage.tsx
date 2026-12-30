@@ -1087,7 +1087,7 @@ const ProjectSprintsPage: React.FC = () => {
       <main className="ml-64 flex h-screen flex-col overflow-hidden pt-(--app-header-h)">
         <ProjectTopBar projectId={projectId} />
 
-        <section className="mx-6 mt-6 mb-6 flex min-h-0 flex-1 flex-col overflow-y-auto xl:overflow-hidden">
+        <section className="mx-auto mt-6 mb-6 flex min-h-0 w-full max-w-work flex-1 flex-col overflow-y-auto px-6 xl:overflow-hidden">
           <AssignmentMoveErrorBanner message={moveError} />
           <DndContext
             sensors={sensors}
