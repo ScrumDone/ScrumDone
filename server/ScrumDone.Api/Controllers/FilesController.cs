@@ -32,6 +32,7 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<FileUploadDto> validator,
             CancellationToken ct)
         {
+            BindUploadLabelIds(dto);
             await validator.ValidateAndThrowAsync(dto);
             if (User.GetUserId() is not Guid authorId)
             {
@@ -88,6 +89,50 @@ namespace ScrumDone.Api.Controllers
 
             await _filesService.RemoveAsync(id, userId, User.IsInRole(AppRoles.Admin), ct);
             return NoContent();
+        }
+
+        [HttpPut("{id:guid}/labels")]
+        [ProducesResponseType(typeof(IEnumerable<FileLabelDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateLabels(
+            [FromRoute] Guid id,
+            [FromBody] FileLabelsUpdateDto dto,
+            [FromServices] IValidator<FileLabelsUpdateDto> validator)
+        {
+            await validator.ValidateAndThrowAsync(dto);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _filesService.UpdateLabelsAsync(id, dto, userId));
+        }
+
+        // multipart clients send LabelIds as repeated form fields; the default binder
+        // often leaves the collection empty, so we read the raw form values here
+        private void BindUploadLabelIds(FileUploadDto dto)
+        {
+            if (!Request.HasFormContentType) return;
+
+            var raw = Request.Form["LabelIds"];
+            if (raw.Count == 0)
+                raw = Request.Form["labelIds"];
+            if (raw.Count == 0) return;
+
+            var ids = new List<Guid>();
+            foreach (var value in raw)
+            {
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!Guid.TryParse(part, out var id))
+                        throw new BadHttpRequestException($"Invalid label id '{part}'.");
+                    ids.Add(id);
+                }
+            }
+
+            dto.LabelIds = ids;
         }
 
     }

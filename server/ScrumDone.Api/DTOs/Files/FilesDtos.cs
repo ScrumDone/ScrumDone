@@ -9,6 +9,7 @@ namespace ScrumDone.Api.DTOs.Files
     {
         public IEnumerable<Guid>? ProjectIds { get; set; }
         public IEnumerable<Guid>? AssignmentIds { get; set; }
+        public IEnumerable<Guid>? LabelIds { get; set; }
         public bool? Standalone { get; set; } = false;
         
         public int Page { get; set; } = 1;
@@ -22,7 +23,13 @@ namespace ScrumDone.Api.DTOs.Files
         //public bool? IsPublic { get; set; } 
         public Guid? ProjectId { get; set; }
         public Guid? AssignmentId { get; set; }
+        public List<Guid> LabelIds { get; set; } = [];
         //public Guid? MessageId { get; set; }
+    }
+
+    public class FileLabelsUpdateDto
+    {
+        public List<Guid> LabelIds { get; set; } = [];
     }
 
     public record FileDto(
@@ -35,6 +42,7 @@ namespace ScrumDone.Api.DTOs.Files
         string? Description, 
         Guid? ProjectId, 
         Guid? AssignmentId, 
-        Guid? MessageId
+        Guid? MessageId,
+        IEnumerable<FileLabelDto> Labels
     );
 }

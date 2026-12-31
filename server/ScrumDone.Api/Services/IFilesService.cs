@@ -14,5 +14,6 @@ namespace ScrumDone.Api.Services
         Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId, bool isStandardUser);
         Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, bool isStandardUser, CancellationToken ct);
         Task RemoveAsync(Guid id, Guid userId, bool isAdmin, CancellationToken ct);
+        Task<IEnumerable<FileLabelDto>> UpdateLabelsAsync(Guid id, FileLabelsUpdateDto dto, Guid userId);
     }
 }

@@ -78,6 +78,8 @@ namespace ScrumDone.Api.Services
             if (projectId != null && !await _context.Projects.AnyAsync(p => p.Id == projectId && p.TeamMembers.Any(tm => tm.UserId == userId), ct))
                 throw new UnauthorizedAccessException();
 
+            var labels = await ResolveLabelsAsync(dto.LabelIds, ct);
+
             //var attached = dto.ProjectId != null || dto.AssignmentId != null;// || dto.MessageId != null;
 
             await using (var stream = file.OpenReadStream())
@@ -106,13 +108,16 @@ namespace ScrumDone.Api.Services
                     Description = dto.Description,
                     ProjectId = projectId,
                     AssignmentId = dto.AssignmentId,
+                    Labels = labels.Select(l => new FileFileLabelMTMRelation
+                    {
+                        FileLabelId = l.Id
+                    }).ToList()
                     //MessageId = dto.MessageId
                 };
                 _context.Files.Add(entity);
                 await _context.SaveChangesAsync(ct);
 
-                return new FileDto(id, name, file.Length, entity.CreatedAt, userId,
-                entity.IsPublic, entity.Description, entity.ProjectId, entity.AssignmentId, entity.MessageId);
+                return ToDto(entity, labels);
             }
             catch
             {
@@ -144,6 +149,12 @@ namespace ScrumDone.Api.Services
             if (query.AssignmentIds?.Any() == true)
                 files = files.Where(f => f.AssignmentId != null && query.AssignmentIds.Contains(f.AssignmentId.Value));
 
+            if (query.LabelIds?.Any() == true)
+            {
+                var labelIds = query.LabelIds;
+                files = files.Where(f => f.Labels.Any(l => labelIds.Contains(l.FileLabelId)));
+            }
+
             if (query.Standalone.HasValue && query.Standalone.Value)
                 files = files.Where(f => f.ProjectId == null && f.AssignmentId == null && f.MessageId == null);
 
@@ -159,7 +170,8 @@ namespace ScrumDone.Api.Services
                 .Select(f => new FileDto(f.Id, f.OldFileName, f.SizeBytes, f.CreatedAt, f.AuthorId,
                         f.IsPublic, f.Description,
                         f.ProjectId ?? (f.AssignmentId != null ? f.Assignment!.ProjectId : null),
-                        f.AssignmentId, f.MessageId))
+                        f.AssignmentId, f.MessageId,
+                        f.Labels.Select(l => new FileLabelDto(l.FileLabel.Id, l.FileLabel.Name, l.FileLabel.HexColor))))
                 .ToListAsync();
 
             return new PagedResultDto<FileDto>(items, query.Page, query.Limit, total);
@@ -200,5 +212,61 @@ namespace ScrumDone.Api.Services
             try { await _s3.DeleteObjectAsync(_options.BucketName, file.FilePath, ct); }
             catch { }
         }
+
+        public async Task<IEnumerable<FileLabelDto>> UpdateLabelsAsync(Guid id, FileLabelsUpdateDto dto, Guid userId)
+        {
+            var file = await _context.Files
+                .Include(f => f.Labels)
+                .FirstOrDefaultAsync(f => f.Id == id && f.AuthorId == userId)
+                ?? throw new NotFoundException(nameof(StoredFile), id);
+
+            var labels = await ResolveLabelsAsync(dto.LabelIds);
+
+            var toRemove = file.Labels
+                .Where(r => !dto.LabelIds.Contains(r.FileLabelId))
+                .ToList();
+            _context.FileFileLabelMTMTable.RemoveRange(toRemove);
+
+            var existingIds = file.Labels.Select(r => r.FileLabelId).ToHashSet();
+            foreach (var label in labels.Where(l => !existingIds.Contains(l.Id)))
+            {
+                file.Labels.Add(new FileFileLabelMTMRelation { FileLabelId = label.Id });
+            }
+
+            await _context.SaveChangesAsync();
+            return labels.Select(l => new FileLabelDto(l.Id, l.Name, l.HexColor));
+        }
+
+        private async Task<List<FileLabel>> ResolveLabelsAsync(IEnumerable<Guid>? labelIds, CancellationToken ct = default)
+        {
+            var ids = labelIds?.Distinct().ToList() ?? [];
+            if (ids.Count == 0) return [];
+
+            var labels = await _context.FileLabels
+                .Where(l => ids.Contains(l.Id))
+                .ToListAsync(ct);
+
+            if (labels.Count != ids.Count)
+            {
+                var missing = ids.Except(labels.Select(l => l.Id)).First();
+                throw new NotFoundException(nameof(FileLabel), missing);
+            }
+
+            return labels;
+        }
+
+        private static FileDto ToDto(StoredFile file, IEnumerable<FileLabel> labels) =>
+            new(
+                file.Id,
+                file.OldFileName,
+                file.SizeBytes,
+                file.CreatedAt,
+                file.AuthorId,
+                file.IsPublic,
+                file.Description,
+                file.ProjectId,
+                file.AssignmentId,
+                file.MessageId,
+                labels.Select(l => new FileLabelDto(l.Id, l.Name, l.HexColor)));
     }
 }
