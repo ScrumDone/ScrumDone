@@ -25,6 +25,9 @@ namespace ScrumDone.Api.Services
             .FirstOrDefaultAsync(m => m.Id == id)
             ?? throw new NotFoundException(nameof(Message), id);
 
+            if (message.AuthorId != userId)
+                throw new UnauthorizedAccessException();
+
             message.Text = dto.Text;
             message.IsEdited = true;
 
@@ -33,10 +36,15 @@ namespace ScrumDone.Api.Services
             return message.ToDto(userId);
         }
 
-        public async Task RemoveMessageAsync(Guid id)
+        public async Task RemoveMessageAsync(Guid id, Guid userId, bool isAdmin)
         {
             var message = await _context.Messages.FirstOrDefaultAsync(m => m.Id == id)
             ?? throw new NotFoundException(nameof(Message), id);
+
+            if (message.AuthorId != userId && !isAdmin)
+            {
+                throw new UnauthorizedAccessException();
+            }
 
             _context.Messages.Remove(message);
             await _context.SaveChangesAsync();
@@ -48,6 +56,11 @@ namespace ScrumDone.Api.Services
             if (!await _context.Messages.AnyAsync(m => m.Id == messageId))
             {
                 throw new NotFoundException(nameof(Message), messageId);
+            }
+
+            if (!await _context.Messages.AnyAsync(m => m.Id == messageId && m.Assignment.Project.TeamMembers.Any(tm => tm.UserId == authorId)))
+            {
+                throw new UnauthorizedAccessException();
             }
 
             var exists = await _context.Reactions.AnyAsync(r =>

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Sprints;
@@ -40,7 +41,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/sprints/{sprintId}");
 
@@ -58,7 +59,7 @@ public class SprintsEndpointTests
     public async Task GetSprintById_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/sprints/{Guid.NewGuid()}");
 
@@ -66,6 +67,44 @@ public class SprintsEndpointTests
 
         var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
         Assert.Equal(404, problem.Status);
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task GetSprintById_AsStandardUser_RequiresProjectMembership(bool isMember, HttpStatusCode expectedStatus)
+    {
+        using var app = new ScrumDoneApiFactory();
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "standard", "Standard User", AppRoles.Standard);
+        var projectId = Guid.NewGuid();
+        var sprintId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Projects.Add(new Project
+            {
+                Id = projectId,
+                Name = "Project",
+                Description = "",
+                HexColor = "#0072B2",
+                TeamMembers = isMember ? [new ProjectUserMTMRelation { UserId = userId }] : []
+            });
+            db.Sprints.Add(new Sprint
+            {
+                Id = sprintId,
+                ProjectId = projectId,
+                Name = "Sprint 1",
+                StartDate = DateTimeOffset.UtcNow,
+                EndDate = DateTimeOffset.UtcNow.AddDays(14)
+            });
+            return Task.CompletedTask;
+        });
+
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "standard");
+
+        var response = await client.GetAsync($"/api/sprints/{sprintId}");
+
+        Assert.Equal(expectedStatus, response.StatusCode);
     }
 
     // PATCH /api/sprints/{id}
@@ -92,7 +131,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var newEndDate = originalStartDate.AddDays(14);
 
@@ -126,7 +165,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/sprints/{sprintId}", new { });
 
@@ -157,7 +196,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/sprints/{sprintId}",
             new { startDate = (DateTimeOffset?)null });
@@ -172,7 +211,7 @@ public class SprintsEndpointTests
     public async Task UpdateSprint_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/sprints/{Guid.NewGuid()}",
             new { name = "New Name" });
@@ -197,7 +236,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/sprints/{sprintId}",
             new { name = new string('A', 201) });
@@ -229,7 +268,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/sprints/{sprintId}",
             new { startDate = startDate, endDate = startDate.AddDays(-1) });
@@ -253,7 +292,7 @@ public class SprintsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/sprints/{sprintId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -266,7 +305,7 @@ public class SprintsEndpointTests
     public async Task DeleteSprint_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/sprints/{Guid.NewGuid()}");
 

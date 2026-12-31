@@ -12,12 +12,13 @@ using Bogus.DataSets;
 using Bogus.Extensions.Extras;
 using Microsoft.AspNetCore.Identity;
 using ScrumDone.Api.DTOs.Auth;
+using ScrumDone.Api.Controllers.Consts;
 
 namespace ScrumDone.Api.Services
 {
     public class UsersService : IUsersService
     {
-        public const string AdminRole = "Admin";
+        public const string AdminRole = AppRoles.Admin;
 
         private readonly AppDbContext _context;
         private RoleManager<IdentityRole<Guid>> _roleManager;

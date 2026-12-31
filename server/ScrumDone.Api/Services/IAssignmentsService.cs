@@ -11,21 +11,22 @@ namespace ScrumDone.Api.Services
     public interface IAssignmentsService
     {
         //Assignments
-        Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto query);
+        Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto query, Guid? userId = null);
 
-        Task<AssignmentDetailDto> GetAssignmentByIdAsync(Guid id);
+        Task<AssignmentDetailDto> GetAssignmentByIdAsync(Guid id, Guid? userId = null);
 
 
         Task<AssignmentDetailDto> CreateAssignmentAsync(AssignmentCreateDto dto);
 
         Task<AssignmentDetailDto> UpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto);
+        Task<AssignmentDetailDto> MinimalUpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto, Guid userId);
 
         Task DeleteAssignmentAsync(Guid id);
 
         Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto);
-        Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto);
+        Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto, Guid? userId = null);
 
-        Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId);
+        Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId, bool isStandardUser);
         Task<MessageDto> CreateMessageForAssignmentAsync(Guid id, MessageCreateDto dto, Guid authorId);
 
         Task<IEnumerable<AssignmentStatusDto>> GetStatusesAsync();

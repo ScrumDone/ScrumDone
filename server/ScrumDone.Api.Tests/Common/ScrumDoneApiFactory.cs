@@ -1,3 +1,4 @@
+using Amazon.S3;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,9 @@ internal sealed class ScrumDoneApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<AppDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName)
                        .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+
+            services.RemoveAll<IAmazonS3>();
+            services.AddSingleton<IAmazonS3, FakeS3Client>();
         });
 
         builder.ConfigureLogging(logging =>

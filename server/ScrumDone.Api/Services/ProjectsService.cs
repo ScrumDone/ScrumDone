@@ -21,7 +21,7 @@ namespace ScrumDone.Api.Services
         {
             _context = context;
         }
-        public async Task<PagedResultDto<ProjectListItemDto>> GetProjectsAsync(ProjectQueryDto query)
+        public async Task<PagedResultDto<ProjectListItemDto>> GetProjectsAsync(ProjectQueryDto query, Guid userId, bool isStandardUser) // I could add Guid? standardUserGuid and then filter only their projects
         {
             var baseQuery = _context.Projects
                 .AsNoTracking()
@@ -32,6 +32,11 @@ namespace ScrumDone.Api.Services
                     .ThenInclude(a => a.Status)
                 .Include(p => p.Company)
                 .AsQueryable();
+
+            if (isStandardUser)
+            {
+                baseQuery = baseQuery.Where(p => p.TeamMembers.Any(tm => tm.UserId == userId));
+            }
 
             if (query.CompanyId.HasValue)
             {
@@ -70,8 +75,16 @@ namespace ScrumDone.Api.Services
             return ProjectsPaginated;
         }
 
-        public async Task<ProjectDetailDto> GetProjectByIdAsync(Guid id)
+        public async Task<ProjectDetailDto> GetProjectByIdAsync(Guid id, Guid userId, bool isStandardUser)
         {
+            if (isStandardUser)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+            
             var project = await _context.Projects
                 .Include(p => p.Sprints)
                 .Include(p => p.Assignments)
@@ -157,8 +170,16 @@ namespace ScrumDone.Api.Services
             return createdProject.ToDetailDto();
         }
 
-        public async Task<ProjectDetailDto> UpdateProjectAsync(Guid id, ProjectUpdateDto dto)
+        public async Task<ProjectDetailDto> UpdateProjectAsync(Guid id, ProjectUpdateDto dto, Guid userId, bool isManager)
         {
+            if (isManager)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var projectToUpdate = await _context.Projects
                 .Include(p => p.Company)
                 .Include(p => p.Sprints)
@@ -265,8 +286,16 @@ namespace ScrumDone.Api.Services
         }
 
         // team members
-        public async Task<PagedResultDto<UserSummaryDto>> GetProjectMembersAsync(Guid id, TeamMembersQueryDto query)
+        public async Task<PagedResultDto<UserSummaryDto>> GetProjectMembersAsync(Guid id, TeamMembersQueryDto query, Guid userId, bool isStandardUser)
         {
+            if (isStandardUser)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var project = await _context.Projects
                 .Include(p => p.TeamMembers)
                     .ThenInclude(tm => tm.User)
@@ -286,36 +315,52 @@ namespace ScrumDone.Api.Services
             return new PagedResultDto<UserSummaryDto>(team, query.Page, query.Limit, total);
 
         }
-        public async Task<UserSummaryDto> AddUserToProjectAsync(Guid id, Guid userId)
+        public async Task<UserSummaryDto> AddUserToProjectAsync(Guid id, Guid addedUserId, Guid userId, bool isManager)
         {
+            if (isManager)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var project = await _context.Projects
                 .Include(p => p.TeamMembers)
                 .FirstOrDefaultAsync(p => p.Id == id)
                 ?? throw new NotFoundException(nameof(Project), id);
 
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId)
-                ?? throw new NotFoundException(nameof(User), userId);
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == addedUserId)
+                ?? throw new NotFoundException(nameof(User), addedUserId);
 
-            if (project.TeamMembers.Any(tm => tm.UserId == userId))
+            if (project.TeamMembers.Any(tm => tm.UserId == addedUserId))
                 throw new ConflictException("User is already a member of this project");
 
-            project.TeamMembers.Add(new ProjectUserMTMRelation {ProjectId = id, UserId = userId});
+            project.TeamMembers.Add(new ProjectUserMTMRelation {ProjectId = id, UserId = addedUserId});
             await _context.SaveChangesAsync();
 
             return user.ToSummaryDto();
         }
 
-        public async Task RemoveUserFromProjectAsync(Guid id, Guid userId)
+        public async Task RemoveUserFromProjectAsync(Guid id, Guid removedUserId, Guid userId, bool isManager)
         {
+            if (isManager)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var project = await _context.Projects
                 .Include(p => p.TeamMembers)
                 .FirstOrDefaultAsync(p => p.Id == id)
                 ?? throw new NotFoundException(nameof(Project), id);
 
-            if (! await _context.Users.AnyAsync(u => u.Id == userId))
-                throw new NotFoundException(nameof(User), userId);
+            if (! await _context.Users.AnyAsync(u => u.Id == removedUserId))
+                throw new NotFoundException(nameof(User), removedUserId);
 
-            if (!project.TeamMembers.Any(tm => tm.UserId == userId))
+            if (!project.TeamMembers.Any(tm => tm.UserId == removedUserId))
                 throw new ConflictException("User is not a member of this project");
 
             if (project.TeamMembers.Count() == 1)
@@ -323,17 +368,17 @@ namespace ScrumDone.Api.Services
                 throw new ConflictException("Cannot remove the only user");
             }
 
-            var member = project.TeamMembers.FirstOrDefault(m => m.UserId == userId)
-                ?? throw new NotFoundException(nameof(User), userId);
+            var member = project.TeamMembers.FirstOrDefault(m => m.UserId == removedUserId)
+                ?? throw new NotFoundException(nameof(User), removedUserId);
 
             var assignments = await _context.Assignments
                 .Include(a => a.Assignees)
-                .Where(a => a.ProjectId == id && a.Assignees.Any(au => au.UserId == userId))
+                .Where(a => a.ProjectId == id && a.Assignees.Any(au => au.UserId == removedUserId))
                 .ToListAsync();
             
             foreach (var assignment in assignments)
             {
-                var assigneeLink = assignment.Assignees.First(au => au.UserId == userId);
+                var assigneeLink = assignment.Assignees.First(au => au.UserId == removedUserId);
                 assignment.Assignees.Remove(assigneeLink);
             }
 
@@ -345,8 +390,16 @@ namespace ScrumDone.Api.Services
 
         // sprints
 
-        public async Task<SprintDetailDto?> GetCurrentSprintAsync(Guid id)
+        public async Task<SprintDetailDto?> GetCurrentSprintAsync(Guid id, Guid userId, bool isStandardUser)
         {
+            if (isStandardUser)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == id)
                 ?? throw new NotFoundException(nameof(Project), id);
 
@@ -382,8 +435,16 @@ namespace ScrumDone.Api.Services
 
             return currentSprint?.ToDetailDto();
         }
-        public async Task<PagedResultDto<SprintSummaryDto>> GetSprintsAsync(Guid id, SprintQueryDto query)
+        public async Task<PagedResultDto<SprintSummaryDto>> GetSprintsAsync(Guid id, SprintQueryDto query, Guid userId, bool isStandardUser)
         {
+            if (isStandardUser)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var project = await _context.Projects
                 .Where(p => p.Id == id)
                 .Select(p => new { p.Id, p.IsSetToScrum })
@@ -451,10 +512,15 @@ namespace ScrumDone.Api.Services
 
         // assignments-labels
         // consider adding label counts in the future
-        public async Task<IEnumerable<AssignmentLabelDto>> GetAssignmentLabelsAsync(Guid id)
+        public async Task<IEnumerable<AssignmentLabelDto>> GetAssignmentLabelsAsync(Guid id, Guid? userId = null)
         {
            if (! await _context.Projects.AnyAsync(p => p.Id == id))
                 throw new NotFoundException(nameof(Project), id); 
+
+            if (userId is not null && !await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
 
             var labels = await _context.AssignmentLabels
                 .OrderBy(l => l.Name)
@@ -463,8 +529,16 @@ namespace ScrumDone.Api.Services
 
             return labels.Select(l => l.ToDto());
         }
-        public async Task<AssignmentLabelDto> CreateAssignmentLabelAsync(Guid id, AssignmentLabelCreateDto dto)
+        public async Task<AssignmentLabelDto> CreateAssignmentLabelAsync(Guid id, AssignmentLabelCreateDto dto, Guid userId, bool isManager)
         {
+            if (isManager)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             if (! await _context.Projects.AnyAsync(p => p.Id == id))
                 throw new NotFoundException(nameof(Project), id);
 
@@ -505,8 +579,16 @@ namespace ScrumDone.Api.Services
 
             return label.ToDto();
         }
-        public async Task<AssignmentLabelDto> UpdateAssignmentLabelAsync(Guid id, Guid labelId, AssignmentLabelUpdateDto dto)
+        public async Task<AssignmentLabelDto> UpdateAssignmentLabelAsync(Guid id, Guid labelId, AssignmentLabelUpdateDto dto, Guid userId, bool isManager)
         {
+            if (isManager)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             if (! await _context.Projects.AnyAsync(p => p.Id == id))
                 throw new NotFoundException(nameof(Project), id); 
             
@@ -530,8 +612,16 @@ namespace ScrumDone.Api.Services
         
             return label.ToDto();
         }
-        public async Task DeleteAssignmentLabelAsync(Guid id, Guid labelId)
+        public async Task DeleteAssignmentLabelAsync(Guid id, Guid labelId, Guid userId, bool isManager)
         {
+            if (isManager)
+            {
+                if (!await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             if (! await _context.Projects.AnyAsync(p => p.Id == id))
                 throw new NotFoundException(nameof(Project), id); 
             

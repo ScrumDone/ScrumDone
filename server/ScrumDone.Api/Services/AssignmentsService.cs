@@ -26,12 +26,16 @@ namespace ScrumDone.Api.Services
             _context = context;
         }
 
-
-        public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto)
+        public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto, Guid? userId = null)
         {
             var q = _context.Assignments
                 .AsNoTracking()
                 .AsQueryable();
+
+            if (userId is not null)
+            {
+                q = q.Where(a => a.Project.TeamMembers.Any(tm => tm.UserId == userId));
+            }
 
             if (dto.ProjectIds?.Any() == true)
             {
@@ -146,8 +150,16 @@ namespace ScrumDone.Api.Services
             return results;
         }
 
-        public async Task<AssignmentDetailDto> GetAssignmentByIdAsync(Guid id)
+        public async Task<AssignmentDetailDto> GetAssignmentByIdAsync(Guid id, Guid? userId = null)
         {
+            if (userId is not null)
+            {
+                if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var assignment = await _context.Assignments
                 .Where(t => t.Id == id)
                 .Select(t => new AssignmentDetailDto
@@ -285,6 +297,54 @@ namespace ScrumDone.Api.Services
 
             return await GetAssignmentByIdAsync(assignment.Id);
         }
+
+        // Only for StandardUser
+        public async Task<AssignmentDetailDto> MinimalUpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto, Guid userId)
+        {
+            var now = DateTimeOffset.UtcNow;
+            
+            if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
+
+            var assignment = await _context.Assignments
+                .FirstOrDefaultAsync(t => t.Id == id)
+                ?? throw new NotFoundException(nameof(Assignment), id);
+
+            if (dto.SetProperties.Contains(nameof(dto.Name))) throw new UnauthorizedAccessException();
+            if (dto.SetProperties.Contains(nameof(dto.Description))) throw new UnauthorizedAccessException();
+            if (dto.SetProperties.Contains(nameof(dto.DueDate))) throw new UnauthorizedAccessException();
+            if (dto.SetProperties.Contains(nameof(dto.TimeEstimate))) throw new UnauthorizedAccessException();
+            if (dto.SetProperties.Contains(nameof(dto.PriorityId))) throw new UnauthorizedAccessException();
+            if (dto.SetProperties.Contains(nameof(dto.SprintId))) throw new UnauthorizedAccessException();
+
+            if (dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId)
+            {
+                assignment.StatusId = dto.StatusId!.Value;
+
+                var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == dto.StatusId.Value);
+                if (status == null)
+                {
+                    throw new NotFoundException(nameof(AssignmentStatus), dto.StatusId.Value);
+                }
+                
+                if (status.Name == "Done")
+                {
+                    assignment.CompletedAt = now;
+                }
+                else
+                {
+                    assignment.CompletedAt = null;
+                }
+            } 
+            //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
+
+            await _context.SaveChangesAsync();
+
+            return await GetAssignmentByIdAsync(assignment.Id);
+        }
+
         public async Task DeleteAssignmentAsync(Guid id)
         {
             var assignment = await _context.Assignments
@@ -331,12 +391,17 @@ namespace ScrumDone.Api.Services
                 u.Name));
         }
 
-        public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto)
+        public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto, Guid? userId = null)
         {
             var assignment = await _context.Assignments
                 .Include(t => t.Labels)
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
+
+            if (userId is not null && !await _context.Projects.AnyAsync(p => p.Id == assignment.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
 
             var toRemove = assignment.Labels
                 .Where(a => !dto.LabelIds.Contains(a.AssignmentLabelId))
@@ -369,8 +434,21 @@ namespace ScrumDone.Api.Services
 
         // messages
 
-        public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId)
+        public async Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId, bool isStandardUser)
         {
+            if (!await _context.Assignments.AnyAsync(a => a.Id == id))
+            {
+                throw new NotFoundException(nameof(Assignment), id);
+            }
+
+            if (isStandardUser)
+            {
+               if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                } 
+            }
+            
             var messagesFromDb = await _context.Messages
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -428,6 +506,11 @@ namespace ScrumDone.Api.Services
             if (!assignmentExist)
             {
                 throw new NotFoundException(nameof(Assignment), id);
+            }
+
+            if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == authorId)))
+            {
+                throw new UnauthorizedAccessException();
             }
 
             if (dto.ParentMessageId.HasValue)

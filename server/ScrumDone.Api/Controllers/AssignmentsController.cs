@@ -1,7 +1,9 @@
 ﻿using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
@@ -39,6 +41,7 @@ namespace ScrumDone.Api.Controllers
         // cross-project: home page (onlyMine=true&dueOn=today) and calendar (dueFrom+dueTo)
         // requires at least one scope filter — returns 400 if neither onlyMine nor date range provided
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet]
         [ProducesResponseType(typeof(PagedResultDto<AssignmentListItemDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -47,18 +50,47 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<AssignmentQueryDto> validator)
         {
             await validator.ValidateAndThrowAsync(query);
-            return Ok(await _assignmentsService.GetAssignmentsAsync(query));
+
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+            
+            if (User.IsInRole(AppRoles.Standard))
+            {
+                return Ok(await _assignmentsService.GetAssignmentsAsync(query, userId));
+            }
+        
+            else
+            {
+                return Ok(await _assignmentsService.GetAssignmentsAsync(query));
+            }
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(AssignmentDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAssignment([FromRoute] Guid id)
         {
-            return Ok(await _assignmentsService.GetAssignmentByIdAsync(id));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+            
+            if (User.IsInRole(AppRoles.Standard))
+            {
+                return Ok(await _assignmentsService.GetAssignmentByIdAsync(id, userId));
+            }
+        
+            else
+            {
+                return Ok(await _assignmentsService.GetAssignmentByIdAsync(id));
+            }
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPost]
         [ProducesResponseType(typeof(AssignmentDetailDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -78,6 +110,7 @@ namespace ScrumDone.Api.Controllers
 
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(AssignmentDetailDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -88,9 +121,24 @@ namespace ScrumDone.Api.Controllers
             [FromServices] IValidator<AssignmentUpdateDto> validator)
         {
             await validator.ValidateAndThrowAsync(dto);
-            return Ok(await _assignmentsService.UpdateAssignmentAsync(id, dto));
+
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+            
+            if (User.IsInRole(AppRoles.Standard))
+            {
+                return Ok(await _assignmentsService.MinimalUpdateAssignmentAsync(id, dto, userId));
+            }
+        
+            else
+            {
+                return Ok(await _assignmentsService.UpdateAssignmentAsync(id, dto));
+            }
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -117,6 +165,7 @@ namespace ScrumDone.Api.Controllers
         // attach/detach users — TaskUserMTMTable
         // no GET: current assignees are embedded in AssignmentListItemDto and AssignmentDetailDto
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpPut("{id:guid}/assignees")]
         [ProducesResponseType(typeof(IEnumerable<UserSummaryDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -135,6 +184,7 @@ namespace ScrumDone.Api.Controllers
         // attach/detach project-scoped labels — TaskTaskLabelMTMTable
         // no GET: current labels embedded in AssignmentListItemDto and AssignmentDetailDto
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPut("{id:guid}/labels")]
         [ProducesResponseType(typeof(IEnumerable<AssignmentLabelDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -146,7 +196,12 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(dto);
 
-            return Ok(await _assignmentsService.UpdateLabelsAsync(id, dto));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _assignmentsService.UpdateLabelsAsync(id, dto, User.IsInRole(AppRoles.Standard) ? userId : null));
         }
 
         // /assignment-statuses
@@ -161,6 +216,7 @@ namespace ScrumDone.Api.Controllers
 
         // /assignment-messages
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}/messages")]
         [ProducesResponseType(typeof(PagedResultDto<MessageDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -176,9 +232,10 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query, userId));
+            return Ok(await _assignmentsService.GetMessagesForAssignmentAsync(id, query, userId, User.IsInRole(AppRoles.Standard)));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPost("{id:guid}/messages")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -204,6 +261,7 @@ namespace ScrumDone.Api.Controllers
 
         // /assignment-priorities
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("priorities")]
         [ProducesResponseType(typeof(IEnumerable<AssignmentPriorityDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetPriorities()
@@ -213,6 +271,7 @@ namespace ScrumDone.Api.Controllers
 
         // statuses
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("statuses")]
         [ProducesResponseType(typeof(IEnumerable<AssignmentStatusDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetStatuses()

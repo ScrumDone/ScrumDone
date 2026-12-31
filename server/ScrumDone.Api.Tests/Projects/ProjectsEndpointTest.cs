@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
@@ -31,7 +32,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var request = new ProjectCreateDto
         {
@@ -68,7 +69,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto { Name = "Minimal Project", TeamMemberIds = new List<Guid> { userId } });
@@ -93,7 +94,7 @@ public class ProjectsEndpointTests
     public async Task CreateProject_WithEmptyTeamMembers_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto { Name = "No Members Project", TeamMemberIds = new List<Guid>() });
@@ -116,7 +117,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto { Name = "", TeamMemberIds = new List<Guid> { userId } });
@@ -139,7 +140,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto { Name = new string('A', 201), TeamMemberIds = new List<Guid> { userId } });
@@ -154,7 +155,7 @@ public class ProjectsEndpointTests
     public async Task CreateProject_WithNonExistentTeamMember_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto
@@ -178,7 +179,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto
@@ -207,7 +208,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto { Name = "No Color", TeamMemberIds = new List<Guid> { userId } });
@@ -240,7 +241,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/projects",
             new ProjectCreateDto { Name = "Overflow", TeamMemberIds = new List<Guid> { userId } });
@@ -256,7 +257,7 @@ public class ProjectsEndpointTests
     public async Task GetProjects_EmptyDatabase_ReturnsEmptyPagedResult()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/projects");
 
@@ -283,7 +284,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/projects?page=1&limit=1");
 
@@ -312,7 +313,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/projects?page=2&limit=1");
 
@@ -335,7 +336,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/projects?isActive=true");
 
@@ -360,7 +361,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects?companyId={companyId}");
 
@@ -373,7 +374,7 @@ public class ProjectsEndpointTests
     public async Task GetProjects_FilterByNonExistentCompany_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects?companyId={Guid.NewGuid()}");
 
@@ -384,7 +385,7 @@ public class ProjectsEndpointTests
     public async Task GetProjects_WithInvalidPaging_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/projects?page=0&limit=101");
 
@@ -418,7 +419,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}");
 
@@ -437,7 +438,7 @@ public class ProjectsEndpointTests
     public async Task GetProject_NonExistentId_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{Guid.NewGuid()}");
 
@@ -468,7 +469,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new { name = "New Name" });
@@ -499,7 +500,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new { isActive = false });
@@ -516,7 +517,7 @@ public class ProjectsEndpointTests
     public async Task UpdateProject_NonExistentId_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/projects/{Guid.NewGuid()}",
             new { name = "New Name" });
@@ -539,7 +540,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new ProjectUpdateDto { Name = new string('A', 201) });
@@ -562,7 +563,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new ProjectUpdateDto { Name = "" });
@@ -587,7 +588,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/projects/{projectId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -600,7 +601,7 @@ public class ProjectsEndpointTests
     public async Task DeleteProject_NonExistentId_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/projects/{Guid.NewGuid()}");
 
@@ -629,7 +630,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsync($"/api/projects/{projectId}/members/{userId}", null);
 
@@ -654,7 +655,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsync($"/api/projects/{Guid.NewGuid()}/members/{userId}", null);
 
@@ -673,7 +674,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsync($"/api/projects/{projectId}/members/{Guid.NewGuid()}", null);
 
@@ -704,7 +705,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsync($"/api/projects/{projectId}/members/{userId}", null);
 
@@ -767,7 +768,7 @@ public class ProjectsEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/projects/{projectId}/members/{userToRemoveId}");
 
@@ -820,7 +821,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/projects/{projectId}/members/{userId}");
 
@@ -831,7 +832,7 @@ public class ProjectsEndpointTests
     public async Task RemoveMember_NonExistentProject_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/projects/{Guid.NewGuid()}/members/{Guid.NewGuid()}");
 
@@ -850,7 +851,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/projects/{projectId}/members/{Guid.NewGuid()}");
 
@@ -875,7 +876,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
 
@@ -905,7 +906,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
 
@@ -917,7 +918,7 @@ public class ProjectsEndpointTests
     public async Task GetSprints_NonExistentProject_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{Guid.NewGuid()}/sprints");
 
@@ -938,7 +939,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto { Name = "Sprint 1", StartDate = DateTimeOffset.UtcNow, EndDate = DateTimeOffset.UtcNow.AddDays(14) });
@@ -955,7 +956,7 @@ public class ProjectsEndpointTests
     public async Task CreateSprint_NonExistentProject_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{Guid.NewGuid()}/sprints",
             new SprintCreateDto { Name = "Sprint 1", StartDate = DateTimeOffset.UtcNow, EndDate = DateTimeOffset.UtcNow.AddDays(14) });
@@ -975,7 +976,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto
@@ -1010,7 +1011,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/assignment-labels");
 
@@ -1040,7 +1041,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/assignment-labels");
 
@@ -1053,11 +1054,41 @@ public class ProjectsEndpointTests
     public async Task GetAssignmentLabels_NonExistentProject_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{Guid.NewGuid()}/assignment-labels");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task GetAssignmentLabels_AsStandardUser_RequiresProjectMembership(bool isMember, HttpStatusCode expectedStatus)
+    {
+        using var app = new ScrumDoneApiFactory();
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "standard", "Standard User", AppRoles.Standard);
+        var projectId = Guid.NewGuid();
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            db.Projects.Add(new Project
+            {
+                Id = projectId,
+                Name = "Project",
+                Description = "",
+                HexColor = "#0072B2",
+                TeamMembers = isMember ? [new ProjectUserMTMRelation { UserId = userId }] : []
+            });
+            db.AssignmentLabels.Add(new AssignmentLabel { ProjectId = projectId, Name = "Frontend", HexColor = "#FF0000" });
+            return Task.CompletedTask;
+        });
+
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "standard");
+
+        var response = await client.GetAsync($"/api/projects/{projectId}/assignment-labels");
+
+        Assert.Equal(expectedStatus, response.StatusCode);
     }
 
     // POST /api/projects/{id}/assignment-labels
@@ -1074,7 +1105,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "Bug", HexColor = "#FF0000" });
@@ -1099,7 +1130,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "Bug", HexColor = "#F00" });
@@ -1119,7 +1150,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "Bug", HexColor = "not-a-color" });
@@ -1134,7 +1165,7 @@ public class ProjectsEndpointTests
     public async Task CreateAssignmentLabel_NonExistentProject_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{Guid.NewGuid()}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "Bug", HexColor = "#FF0000" });
@@ -1162,7 +1193,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = existingLabelName, HexColor = "#00FF00" });
@@ -1192,7 +1223,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "Extra Label", HexColor = "#00FF00" });
@@ -1219,7 +1250,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "  Bug  ", HexColor = "#00FF00" });
@@ -1239,7 +1270,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "   Clean   ", HexColor = "#0000FF" });
@@ -1264,7 +1295,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "AutoColor" });
@@ -1298,7 +1329,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/assignment-labels",
             new AssignmentLabelCreateDto { Name = "Overflow" });
@@ -1321,7 +1352,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync(
             $"/api/projects/{projectId}/assignment-labels/{Guid.NewGuid()}",
@@ -1354,7 +1385,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync(
             $"/api/projects/{projectId}/assignment-labels/{labelId}",
@@ -1385,7 +1416,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync(
             $"/api/projects/{projectId}/assignment-labels/{labelId}");
@@ -1408,7 +1439,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync(
             $"/api/projects/{projectId}/assignment-labels/{Guid.NewGuid()}");
@@ -1420,7 +1451,7 @@ public class ProjectsEndpointTests
     public async Task DeleteAssignmentLabel_NonExistentProject_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync(
             $"/api/projects/{Guid.NewGuid()}/assignment-labels/{Guid.NewGuid()}");
@@ -1447,7 +1478,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var patchResponse = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new { isSetToScrum = false });
@@ -1479,7 +1510,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var patchResponse = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new { IsSetToScrum = false });
@@ -1516,7 +1547,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var patchResponse = await client.PatchAsJsonAsync($"/api/projects/{projectId}",
             new { isSetToScrum = true });
@@ -1546,7 +1577,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<SprintSummaryDto>>(response);
@@ -1572,7 +1603,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<SprintSummaryDto>>(response);
@@ -1600,7 +1631,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints/current");
 
@@ -1622,7 +1653,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints/current");
 
@@ -1643,7 +1674,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var first = await client.PostAsync($"/api/projects/{projectId}/members/{userId}", null);
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
@@ -1666,7 +1697,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         await client.PostAsync($"/api/projects/{projectId}/members/{userId}", null);
         await client.PostAsync($"/api/projects/{projectId}/members/{userId}", null);
@@ -1703,7 +1734,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}");
         var project = await TestResponse.ReadJsonAsync<ProjectDetailDto>(response);
@@ -1737,7 +1768,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}");
         var project = await TestResponse.ReadJsonAsync<ProjectDetailDto>(response);
@@ -1769,7 +1800,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var detailResponse = await client.GetAsync($"/api/projects/{projectId}");
         var detail = await TestResponse.ReadJsonAsync<ProjectDetailDto>(detailResponse);
@@ -1808,7 +1839,7 @@ public class ProjectsEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<SprintSummaryDto>>(response);
@@ -1837,7 +1868,7 @@ public class ProjectsEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<SprintSummaryDto>>(response);
@@ -1867,7 +1898,7 @@ public class ProjectsEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/projects/{projectId}/sprints");
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<SprintSummaryDto>>(response);
@@ -1896,7 +1927,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto
@@ -1929,7 +1960,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto
@@ -1962,7 +1993,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto
@@ -1995,7 +2026,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto
@@ -2028,7 +2059,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto
@@ -2053,7 +2084,7 @@ public class ProjectsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync($"/api/projects/{projectId}/sprints",
             new SprintCreateDto

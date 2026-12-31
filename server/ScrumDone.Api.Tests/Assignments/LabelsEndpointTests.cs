@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.Tests.Common;
@@ -96,7 +97,7 @@ public class LabelsEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid> { labelB } };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/labels", dto);
@@ -106,6 +107,50 @@ public class LabelsEndpointTests
         Assert.Single(labels);
         Assert.Equal(labelB, labels[0].Id);
         Assert.Equal("Feature", labels[0].Name);
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task UpdateLabels_AsStandardUser_RequiresProjectMembership(bool isMember, HttpStatusCode expectedStatus)
+    {
+        using var app = new ScrumDoneApiFactory();
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "standard", "Standard User", AppRoles.Standard);
+        var assignmentId = Guid.NewGuid();
+        Guid labelA = Guid.Empty, labelB = Guid.Empty;
+
+        await app.SeedDatabaseAsync(async db =>
+        {
+            var seed = SeedBase(db);
+            (labelA, labelB) = await SeedTwoLabels(db);
+
+            if (isMember)
+            {
+                db.Add(new ProjectUserMTMRelation { ProjectId = seed.ProjectId, UserId = userId });
+            }
+
+            db.Assignments.Add(new Assignment
+            {
+                Id = assignmentId,
+                Name = "Task",
+                ProjectId = seed.ProjectId,
+                StatusId = seed.StatusId,
+                Labels = { new AssignmentAssignmentLabelMTMRelation { AssignmentLabelId = labelA } }
+            });
+        });
+
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "standard");
+
+        var dto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid> { labelB } };
+        var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/labels", dto);
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+
+        // A rejected request must not change the labels
+        using var adminClient = await TestAuth.CreateAdminClientAsync(app);
+        var assignment = await TestResponse.ReadJsonAsync<AssignmentDetailDto>(
+            await adminClient.GetAsync($"/api/assignments/{assignmentId}"));
+        Assert.Equal(isMember ? labelB : labelA, Assert.Single(assignment.Labels).Id);
     }
 
     [Fact]
@@ -130,7 +175,7 @@ public class LabelsEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid>() };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/labels", dto);
@@ -144,7 +189,7 @@ public class LabelsEndpointTests
     public async Task UpdateLabels_NotFound_Returns404()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid> { Guid.NewGuid() } };
         var response = await client.PutAsJsonAsync($"/api/assignments/{Guid.NewGuid()}/labels", dto);
@@ -173,7 +218,7 @@ public class LabelsEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid> { labelId, labelId } };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/labels", dto);
@@ -202,7 +247,7 @@ public class LabelsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentLabelsUpdateDto
         {
             LabelIds = Enumerable.Range(0, AssignmentLabelsUpdateDtoValidator.MaxLabels + 1)
@@ -236,7 +281,7 @@ public class LabelsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid> { Guid.Empty } };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/labels", dto);
@@ -268,7 +313,7 @@ public class LabelsEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Remove the label (clear all)
         var removeDto = new AssignmentLabelsUpdateDto { LabelIds = new List<Guid>() };

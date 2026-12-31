@@ -13,7 +13,7 @@ public class PrioritiesEndpointTests
     public async Task GetPriorities_EmptyDatabase_ReturnsEmptyList()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/assignments/priorities");
 
@@ -39,7 +39,7 @@ public class PrioritiesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments/priorities");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -70,7 +70,7 @@ public class PrioritiesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments/priorities");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

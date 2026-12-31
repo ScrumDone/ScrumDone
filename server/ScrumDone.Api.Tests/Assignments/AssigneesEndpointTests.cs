@@ -85,7 +85,7 @@ public class AssigneesEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentAssigneesUpdateDto { UserIds = new List<Guid> { userB } };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/assignees", dto);
@@ -119,7 +119,7 @@ public class AssigneesEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentAssigneesUpdateDto { UserIds = new List<Guid>() };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/assignees", dto);
@@ -133,7 +133,7 @@ public class AssigneesEndpointTests
     public async Task UpdateAssignees_NotFound_Returns404()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new AssignmentAssigneesUpdateDto { UserIds = new List<Guid> { Guid.NewGuid() } };
         var response = await client.PutAsJsonAsync($"/api/assignments/{Guid.NewGuid()}/assignees", dto);
@@ -162,7 +162,7 @@ public class AssigneesEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentAssigneesUpdateDto { UserIds = new List<Guid> { userId, userId } };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/assignees", dto);
@@ -191,7 +191,7 @@ public class AssigneesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentAssigneesUpdateDto
         {
             UserIds = Enumerable.Range(0, AssignmentAssigneesUpdateDtoValidator.MaxAssignees + 1)
@@ -225,7 +225,7 @@ public class AssigneesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new AssignmentAssigneesUpdateDto { UserIds = new List<Guid> { Guid.Empty } };
 
         var response = await client.PutAsJsonAsync($"/api/assignments/{assignmentId}/assignees", dto);
@@ -257,7 +257,7 @@ public class AssigneesEndpointTests
             });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Remove the user (clear all)
         var removeDto = new AssignmentAssigneesUpdateDto { UserIds = new List<Guid>() };

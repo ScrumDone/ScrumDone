@@ -5,7 +5,7 @@ namespace ScrumDone.Api.Services
 {
     public interface ISprintsService
     {
-        Task<SprintDetailDto> GetSprintByIdAsync(Guid id);
+        Task<SprintDetailDto> GetSprintByIdAsync(Guid id, Guid? userId = null);
         Task<SprintDetailDto> UpdateSprintAsync(Guid id, SprintUpdateDto dto);
         Task DeleteSprintAsync(Guid id);
     }

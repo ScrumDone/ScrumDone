@@ -17,7 +17,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithValidData_ReturnsCreatedCompany()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var request = new CompanyCreateDto
         {
@@ -48,7 +48,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithNullOptionalFields_ReturnsCreatedCompany()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var request = new CompanyCreateDto { Name = "Minimal Company" };
 
@@ -68,7 +68,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithInvalidData_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var request = new CompanyCreateDto { Name = "", Nip = "too-short" };
 
@@ -86,7 +86,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithEmptyName_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "" });
@@ -101,7 +101,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithNameTooLong_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = new string('A', 201) });
@@ -116,7 +116,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithInvalidNip_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "Valid Name", Nip = "123" });
@@ -131,7 +131,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithInvalidKrs_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "Valid Name", Krs = "123" });
@@ -146,7 +146,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithInvalidRegon_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "Valid Name", Regon = "123" });
@@ -161,7 +161,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithValidNineCharRegon_ReturnsCreated()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "Valid Name", Regon = "123456789" });
@@ -173,7 +173,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithValidFourteenCharRegon_ReturnsCreated()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "Valid Name", Regon = "12345678901234" });
@@ -185,7 +185,7 @@ public class CompaniesEndpointTests
     public async Task CreateCompany_WithAddressTooLong_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PostAsJsonAsync("/api/companies",
             new CompanyCreateDto { Name = "Valid Name", Address = new string('A', 501) });
@@ -202,7 +202,7 @@ public class CompaniesEndpointTests
     public async Task GetCompanies_EmptyDatabase_ReturnsEmptyPagedResult()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/companies");
 
@@ -241,7 +241,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/companies?page=1&limit=1");
 
@@ -271,7 +271,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/companies?page=2&limit=1");
 
@@ -284,7 +284,7 @@ public class CompaniesEndpointTests
     public async Task GetCompanies_WithInvalidPaging_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/companies?page=0&limit=101");
 
@@ -328,7 +328,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/companies/{companyId}");
 
@@ -345,7 +345,7 @@ public class CompaniesEndpointTests
     public async Task GetCompanyById_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/companies/{Guid.NewGuid()}");
 
@@ -375,7 +375,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}",
             new { name = "New Name", address = "New Address" });
@@ -405,7 +405,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Only send Address — Nip and Name should be untouched
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}",
@@ -436,7 +436,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Explicitly send null for Nip — should clear it
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}",
@@ -453,7 +453,7 @@ public class CompaniesEndpointTests
     public async Task UpdateCompany_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/companies/{Guid.NewGuid()}",
             new CompanyUpdateDto { Name = "New Name" });
@@ -476,7 +476,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}",
             new CompanyUpdateDto { Name = new string('A', 201) });
@@ -501,7 +501,7 @@ public class CompaniesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/companies/{companyId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -519,7 +519,7 @@ public class CompaniesEndpointTests
     public async Task DeleteCompany_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/companies/{Guid.NewGuid()}");
 
