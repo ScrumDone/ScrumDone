@@ -154,7 +154,8 @@ namespace ScrumDone.Api.Services
                 files = files.Where(f =>
                     f.AuthorId == userId ||
                     (f.ProjectId != null && f.Project!.TeamMembers.Any(tm => tm.UserId == userId)) ||
-                    (f.AssignmentId != null && f.Assignment!.Project.TeamMembers.Any(tm => tm.UserId == userId)));
+                    (f.AssignmentId != null && f.Assignment!.Project.TeamMembers.Any(tm => tm.UserId == userId)) ||
+                    (f.MessageId != null && f.Message!.Assignment.Project.TeamMembers.Any(tm => tm.UserId == userId)));
             }
 
             if (query.ProjectIds?.Any() == true)
@@ -162,7 +163,8 @@ namespace ScrumDone.Api.Services
                 var projectIds = query.ProjectIds;
                 files = files.Where(f =>
                     (f.ProjectId != null && projectIds.Contains(f.ProjectId.Value))
-                    || (f.AssignmentId != null && projectIds.Contains(f.Assignment!.ProjectId)));
+                    || (f.AssignmentId != null && projectIds.Contains(f.Assignment!.ProjectId))
+                    || (f.MessageId != null && projectIds.Contains(f.Message!.Assignment.ProjectId)));
             }
             
             if (query.AssignmentIds?.Any() == true)
@@ -211,7 +213,8 @@ namespace ScrumDone.Api.Services
             {
                 var hasAccess = file.AuthorId == userId
                     || (file.ProjectId != null && await _context.Projects.AnyAsync(p => p.Id == file.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId), ct))
-                    || (file.AssignmentId != null && await _context.Assignments.AnyAsync(a => a.Id == file.AssignmentId && a.Project.TeamMembers.Any(tm => tm.UserId == userId), ct));
+                    || (file.AssignmentId != null && await _context.Assignments.AnyAsync(a => a.Id == file.AssignmentId && a.Project.TeamMembers.Any(tm => tm.UserId == userId), ct))
+                    || (file.MessageId != null && await _context.Messages.AnyAsync(m => m.Id == file.MessageId && m.Assignment.Project.TeamMembers.Any(tm => tm.UserId == userId), ct));
 
                 if (!hasAccess)
                     throw new UnauthorizedAccessException();

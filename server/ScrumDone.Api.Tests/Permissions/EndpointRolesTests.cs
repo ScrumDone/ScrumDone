@@ -38,6 +38,9 @@ public class EndpointRolesTests
         new("GET", "api/users/{id}/roles", Access.Everyone),
         new("GET", "api/users/current", Access.Everyone),
         new("PATCH", "api/users/current", Access.Everyone),
+        new("PUT", "api/users/current/profile-picture", Access.Everyone),
+        new("DELETE", "api/users/current/profile-picture", Access.Everyone),
+        new("GET", "api/users/{id}/profile-picture", Access.Everyone),
         new("PATCH", "api/users/{id}", Access.AdminOnly),
         new("PUT", "api/users/{id}/block", Access.AdminOnly),
         new("PUT", "api/users/{id}/roles", Access.AdminOnly),
@@ -100,7 +103,14 @@ public class EndpointRolesTests
         new("POST", "api/files", Access.Everyone),
         new("GET", "api/files", Access.Everyone),
         new("GET", "api/files/{id}", Access.Everyone),
+        new("PATCH", "api/files/{id}", Access.Everyone),
         new("DELETE", "api/files/{id}", Access.Everyone),
+        new("PUT", "api/files/{id}/labels", Access.Everyone),
+
+        new("GET", "api/file-labels", Access.Everyone),
+        new("POST", "api/file-labels", Access.Everyone),
+        new("PATCH", "api/file-labels/{id}", Access.Everyone),
+        new("DELETE", "api/file-labels/{id}", Access.Everyone),
 
         new("POST", "api/reports/save/{reportId}", Access.Managers),
         new("GET", "api/reports/{reportId}", Access.Managers),
@@ -131,7 +141,7 @@ public class EndpointRolesTests
         // Random ids: the role is checked before anything is looked up
         var url = Regex.Replace(rule.Route, @"\{\w+\}", _ => Guid.NewGuid().ToString());
         var request = new HttpRequestMessage(new HttpMethod(rule.Method), "/" + url);
-        if (rule.Key == "POST api/files")
+        if (rule.Key is "POST api/files" or "PUT api/users/current/profile-picture")
         {
             request.Content = new MultipartFormDataContent { { new StringContent("x"), "description" } };
         }

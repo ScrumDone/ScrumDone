@@ -92,6 +92,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _usersService.EditUserAsync(userId, dto));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPut("current/profile-picture")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(ProfilePicturesService.MaxFileSizeBytes + 1024 * 1024)]
@@ -114,6 +115,7 @@ namespace ScrumDone.Api.Controllers
             return Ok(await _profilePicturesService.UploadAsync(userId, dto, ct));
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpDelete("current/profile-picture")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -129,6 +131,7 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet("{id:guid}/profile-picture")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

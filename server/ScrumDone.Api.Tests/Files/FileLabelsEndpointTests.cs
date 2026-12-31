@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.Tests.Common;
 using Xunit;
@@ -12,7 +13,7 @@ public class FileLabelsEndpointTests
     public async Task CreateAndList_ValidLabel_ReturnsCreatedLabel()
     {
         using var app = new ScrumDoneApiFactory();
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var create = await client.PostAsJsonAsync("/api/file-labels", new FileLabelCreateDto
@@ -36,7 +37,7 @@ public class FileLabelsEndpointTests
     public async Task Create_DuplicateName_ReturnsConflict()
     {
         using var app = new ScrumDoneApiFactory();
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var dto = new FileLabelCreateDto { Name = "Dup", HexColor = "#abcdef" };
@@ -50,7 +51,7 @@ public class FileLabelsEndpointTests
     public async Task UpdateAndDelete_ExistingLabel_Succeeds()
     {
         using var app = new ScrumDoneApiFactory();
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var createdResponse = await client.PostAsJsonAsync("/api/file-labels", new FileLabelCreateDto

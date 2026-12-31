@@ -2,12 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Files;
-using ScrumDone.Api.Services;
 using ScrumDone.Api.Tests.Common;
 using Xunit;
 
@@ -125,7 +123,7 @@ public class FilesEndpointTests
     }
 
     [Fact]
-    public async Task Download_ProjectMember_ReturnsFile_OutsiderGetsNotFound()
+    public async Task Download_ProjectMember_ReturnsFile_OutsiderGetsForbidden()
     {
         using var app = new ScrumDoneApiFactory();
         var world = await SeedWorldAsync(app);
@@ -139,7 +137,7 @@ public class FilesEndpointTests
         Assert.Equal("project-bytes", await download.Content.ReadAsStringAsync());
 
         var denied = await outsider.GetAsync($"/api/files/{uploaded.Id}");
-        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
 
         var outsiderList = await ListAsync(outsider, $"/api/files?projectIds={world.ProjectId}");
         Assert.DoesNotContain(outsiderList.Items, f => f.Id == uploaded.Id);
@@ -160,7 +158,30 @@ public class FilesEndpointTests
         Assert.Equal("task-bytes", await download.Content.ReadAsStringAsync());
 
         var denied = await outsider.GetAsync($"/api/files/{uploaded.Id}");
-        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    }
+
+    [Fact]
+    public async Task Download_MessageFile_ProjectMemberSucceeds()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var world = await SeedWorldAsync(app);
+        using var member = await LoginAsync(app, "member");
+        using var outsider = await LoginAsync(app, "outsider");
+
+        var uploaded = await UploadAsync(member, "chat.txt", "chat-bytes", messageId: world.MessageId);
+
+        var download = await member.GetAsync($"/api/files/{uploaded.Id}");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("chat-bytes", await download.Content.ReadAsStringAsync());
+
+        var denied = await outsider.GetAsync($"/api/files/{uploaded.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using var content = FileContent("nope.txt", "nope");
+        content.Add(new StringContent(world.MessageId.ToString()), "MessageId");
+        var uploadDenied = await outsider.PostAsync("/api/files", content);
+        Assert.Equal(HttpStatusCode.Forbidden, uploadDenied.StatusCode);
     }
 
     [Fact]
@@ -199,7 +220,7 @@ public class FilesEndpointTests
     }
 
     [Fact]
-    public async Task Upload_OutsiderToProject_ReturnsNotFound()
+    public async Task Upload_OutsiderToProject_ReturnsForbidden()
     {
         using var app = new ScrumDoneApiFactory();
         var world = await SeedWorldAsync(app);
@@ -208,7 +229,7 @@ public class FilesEndpointTests
         using var content = FileContent("nope.txt", "nope");
         content.Add(new StringContent(world.ProjectId.ToString()), "ProjectId");
         var response = await outsider.PostAsync("/api/files", content);
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -240,8 +261,8 @@ public class FilesEndpointTests
 
     private static async Task<SeedWorld> SeedWorldAsync(ScrumDoneApiFactory app)
     {
-        var memberId = await TestAuth.SeedUserWithPasswordAsync(app, "member", "Member");
-        await TestAuth.SeedUserWithPasswordAsync(app, "outsider", "Outsider");
+        var memberId = await TestAuth.SeedUserWithPasswordAsync(app, "member", "Member", AppRoles.Standard);
+        await TestAuth.SeedUserWithPasswordAsync(app, "outsider", "Outsider", AppRoles.Standard);
         var adminId = await SeedAdminAsync(app);
 
         var world = new SeedWorld(Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty, Guid.Empty);
@@ -292,21 +313,8 @@ public class FilesEndpointTests
         return world;
     }
 
-    private static async Task<Guid> SeedAdminAsync(ScrumDoneApiFactory app)
-    {
-        using var scope = app.Services.CreateScope();
-        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-
-        if (!await roles.RoleExistsAsync(UsersService.AdminRole))
-            Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(UsersService.AdminRole))).Succeeded);
-
-        var adminId = await TestAuth.SeedUserWithPasswordAsync(app, "admin", "Admin");
-        var admin = await users.FindByIdAsync(adminId.ToString());
-        Assert.NotNull(admin);
-        Assert.True((await users.AddToRoleAsync(admin, UsersService.AdminRole)).Succeeded);
-        return adminId;
-    }
+    private static Task<Guid> SeedAdminAsync(ScrumDoneApiFactory app) =>
+        TestAuth.SeedUserWithPasswordAsync(app, "admin", "Admin", AppRoles.Admin);
 
     private static async Task<HttpClient> LoginAsync(ScrumDoneApiFactory app, string userName) =>
         await TestAuth.CreateLoggedInClientAsync(app, userName);

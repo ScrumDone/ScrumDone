@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Tests.Common;
 using Xunit;
@@ -27,7 +28,7 @@ public class ProfilePicturesEndpointTests
     public async Task UploadAndDownloadProfilePicture_AuthenticatedUser_StoresImageAndReturnsUrl()
     {
         using var app = new ScrumDoneApiFactory();
-        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "alice", "Alice");
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "alice", "Alice", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "alice");
 
         var upload = await client.PutAsync("/api/users/current/profile-picture", PngContent());
@@ -52,8 +53,8 @@ public class ProfilePicturesEndpointTests
     public async Task GetProfilePicture_OtherAuthenticatedUser_CanReadImage()
     {
         using var app = new ScrumDoneApiFactory();
-        var ownerId = await TestAuth.SeedUserWithPasswordAsync(app, "owner", "Owner");
-        await TestAuth.SeedUserWithPasswordAsync(app, "viewer", "Viewer");
+        var ownerId = await TestAuth.SeedUserWithPasswordAsync(app, "owner", "Owner", AppRoles.Standard);
+        await TestAuth.SeedUserWithPasswordAsync(app, "viewer", "Viewer", AppRoles.Standard);
         using var owner = await TestAuth.CreateLoggedInClientAsync(app, "owner");
         using var viewer = await TestAuth.CreateLoggedInClientAsync(app, "viewer");
 
@@ -69,7 +70,7 @@ public class ProfilePicturesEndpointTests
     public async Task UploadProfilePicture_NonImage_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        await TestAuth.SeedUserWithPasswordAsync(app, "bob", "Bob");
+        await TestAuth.SeedUserWithPasswordAsync(app, "bob", "Bob", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "bob");
 
         using var content = new MultipartFormDataContent();
@@ -86,7 +87,7 @@ public class ProfilePicturesEndpointTests
     public async Task DeleteProfilePicture_RemovesImageAndClearsUrl()
     {
         using var app = new ScrumDoneApiFactory();
-        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "carol", "Carol");
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "carol", "Carol", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "carol");
 
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsync("/api/users/current/profile-picture", PngContent())).StatusCode);
@@ -106,7 +107,7 @@ public class ProfilePicturesEndpointTests
     public async Task GetProfilePicture_WhenMissing_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "dave", "Dave");
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "dave", "Dave", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "dave");
 
         var download = await client.GetAsync($"/api/users/{userId}/profile-picture");
@@ -117,7 +118,7 @@ public class ProfilePicturesEndpointTests
     public async Task UploadProfilePicture_ReplacesPreviousImage()
     {
         using var app = new ScrumDoneApiFactory();
-        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "erin", "Erin");
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "erin", "Erin", AppRoles.Standard);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "erin");
 
         var first = await TestResponse.ReadJsonAsync<UserSummaryDto>(
