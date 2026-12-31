@@ -77,6 +77,25 @@ namespace ScrumDone.Api.Controllers
         }
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpPatch("{id:guid}")]
+        [ProducesResponseType(typeof(FileDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Update(
+            [FromRoute] Guid id,
+            [FromBody] FileUpdateDto dto,
+            [FromServices] IValidator<FileUpdateDto> validator)
+        {
+            await validator.ValidateAndThrowAsync(dto);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _filesService.UpdateAsync(id, dto, userId, User.IsInRole(AppRoles.Admin)));
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -91,6 +110,7 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPut("{id:guid}/labels")]
         [ProducesResponseType(typeof(IEnumerable<FileLabelDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -106,7 +126,7 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            return Ok(await _filesService.UpdateLabelsAsync(id, dto, userId));
+            return Ok(await _filesService.UpdateLabelsAsync(id, dto, userId, User.IsInRole(AppRoles.Admin)));
         }
 
         // multipart clients send LabelIds as repeated form fields; the default binder

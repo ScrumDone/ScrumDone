@@ -80,8 +80,6 @@ namespace ScrumDone.Api.Services
 
             var labels = await ResolveLabelsAsync(dto.LabelIds, ct);
 
-            //var attached = dto.ProjectId != null || dto.AssignmentId != null;// || dto.MessageId != null;
-
             await using (var stream = file.OpenReadStream())
             {
                 await _s3.PutObjectAsync(new PutObjectRequest
@@ -103,8 +101,7 @@ namespace ScrumDone.Api.Services
                     SizeBytes = file.Length, 
                     FilePath = key, 
                     AuthorId = userId,
-                    IsPublic = true,
-                    //IsPublic = dto.IsPublic ?? attached,
+                    IsPublic = dto.IsPublic ?? true,
                     Description = dto.Description,
                     ProjectId = projectId,
                     AssignmentId = dto.AssignmentId,
@@ -197,6 +194,31 @@ namespace ScrumDone.Api.Services
             return (response, file.OldFileName);
         }
 
+        public async Task<FileDto> UpdateAsync(Guid id, FileUpdateDto dto, Guid userId, bool isAdmin)
+        {
+            var file = await _context.Files
+                .Include(f => f.Assignment)
+                .Include(f => f.Labels)
+                    .ThenInclude(l => l.FileLabel)
+                .FirstOrDefaultAsync(f => f.Id == id)
+                ?? throw new NotFoundException(nameof(StoredFile), id);
+
+            if (!isAdmin && file.AuthorId != userId)
+                throw new UnauthorizedAccessException();
+
+            if (dto.SetProperties.Contains(nameof(dto.Description)))
+                file.Description = dto.Description;
+
+            if (dto.SetProperties.Contains(nameof(dto.IsPublic)))
+                file.IsPublic = dto.IsPublic!.Value;
+
+            file.UpdatedAt = DateTimeOffset.UtcNow;
+            await _context.SaveChangesAsync();
+
+            var labels = file.Labels.Select(l => l.FileLabel);
+            return ToDto(file, labels);
+        }
+
         public async Task RemoveAsync(Guid id, Guid userId, bool isAdmin, CancellationToken ct)
         {
             var file = await _context.Files
@@ -213,12 +235,15 @@ namespace ScrumDone.Api.Services
             catch { }
         }
 
-        public async Task<IEnumerable<FileLabelDto>> UpdateLabelsAsync(Guid id, FileLabelsUpdateDto dto, Guid userId)
+        public async Task<IEnumerable<FileLabelDto>> UpdateLabelsAsync(Guid id, FileLabelsUpdateDto dto, Guid userId, bool isAdmin)
         {
             var file = await _context.Files
                 .Include(f => f.Labels)
-                .FirstOrDefaultAsync(f => f.Id == id && f.AuthorId == userId)
+                .FirstOrDefaultAsync(f => f.Id == id)
                 ?? throw new NotFoundException(nameof(StoredFile), id);
+
+            if (!isAdmin && file.AuthorId != userId)
+                throw new UnauthorizedAccessException();
 
             var labels = await ResolveLabelsAsync(dto.LabelIds);
 
@@ -264,7 +289,7 @@ namespace ScrumDone.Api.Services
                 file.AuthorId,
                 file.IsPublic,
                 file.Description,
-                file.ProjectId,
+                file.ProjectId ?? file.Assignment?.ProjectId,
                 file.AssignmentId,
                 file.MessageId,
                 labels.Select(l => new FileLabelDto(l.Id, l.Name, l.HexColor)));

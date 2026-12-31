@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace ScrumDone.Api.DTOs.Files
@@ -20,7 +21,7 @@ namespace ScrumDone.Api.DTOs.Files
     {
         public required IFormFile File { get; set; }
         public string? Description { get; set; }
-        //public bool? IsPublic { get; set; } 
+        public bool? IsPublic { get; set; }
         public Guid? ProjectId { get; set; }
         public Guid? AssignmentId { get; set; }
         public List<Guid> LabelIds { get; set; } = [];
@@ -30,6 +31,24 @@ namespace ScrumDone.Api.DTOs.Files
     public class FileLabelsUpdateDto
     {
         public List<Guid> LabelIds { get; set; } = [];
+    }
+
+    public class FileUpdateDto
+    {
+        private readonly HashSet<string> _setProperties = new();
+        [JsonIgnore]
+        public IReadOnlySet<string> SetProperties => _setProperties;
+
+        public string? Description
+        {
+            get => field;
+            set { field = value; _setProperties.Add(nameof(Description)); }
+        }
+        public bool? IsPublic
+        {
+            get => field;
+            set { field = value; _setProperties.Add(nameof(IsPublic)); }
+        }
     }
 
     public record FileDto(
