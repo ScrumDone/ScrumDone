@@ -12,14 +12,12 @@ import {
 } from '../../hooks/users/useCurrentUser';
 import { showToast } from '../../lib/toast';
 import { logout } from '../../api/auth';
-import { useMockProfileAvatar } from '../../lib/mockProfileAvatar';
 import logoutIcon from '../../assets/auth/logout.svg';
 
 const TopBar: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { currentUserId, displayName, isLoading, isError, error } = useCurrentUser();
-  const mockAvatar = useMockProfileAvatar(currentUserId);
+  const { currentUser, displayName, isLoading, isError, error } = useCurrentUser();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -92,7 +90,7 @@ const TopBar: React.FC = () => {
             aria-haspopup="menu"
             aria-expanded={isOpen}
           >
-            <Avatar initials={displayInitials} size="md" imageSrc={mockAvatar} />
+            <Avatar initials={displayInitials} size="md" imageSrc={currentUser?.profilePictureUrl ?? null} />
 
             <div className="leading-tight">
               <p className="font-segoe-ui text-sm font-medium text-slate-800">

@@ -99,7 +99,7 @@ const TaskRow: React.FC<{ assignment: CompletedAssignment; hiddenOnScreen: boole
             <span className="flex min-w-0 items-center gap-2 text-slate-700">
                 {first ? (
                     <>
-                        <Avatar initials={getInitialsFromName(first.name)} size="xs" className="shrink-0" />
+                        <Avatar initials={getInitialsFromName(first.name)} size="xs" className="shrink-0" imageSrc={first.profilePictureUrl ?? null} />
                         <span className="min-w-0 truncate" title={assignment.assignees.map((p) => p.name).join(', ')}>
                             {first.name}
                             {others.length > 0 && <span className="text-slate-500"> +{others.length}</span>}

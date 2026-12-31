@@ -3,6 +3,7 @@ import { EllipsisVerticalIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { useDraggable } from '@dnd-kit/core';
 import Avatar from '../common/Avatar';
 import { assignmentToKanbanCard } from '../../lib/assignmentMappers';
+import { getInitialsFromName } from '../../hooks/users/useCurrentUser';
 import { DRAG_GHOST } from '../../lib/dndStyles';
 import { ASSIGNMENT_CARD_ATTRIBUTE } from '../../utils/kanbanAssignmentCache';
 import { LabelChip } from '../tasks/LabelChip';
@@ -144,21 +145,22 @@ const KanbanTaskCardView: React.FC<KanbanTaskCardViewProps> = ({
         <div className="flex gap-2 items-center">
           <span className="font-segoe-ui text-[12px] leading-4 text-slate-500 antialiased">{task.formattedDueDate}</span>
           <div className="flex -space-x-1">
-            {task.assigneesInitials.slice(0, 2).map((initials, index) => (
+            {task.assignees.slice(0, 2).map((person) => (
               <Avatar
-                key={`${task.id}-${initials}-${index}`}
-                initials={initials}
+                key={`${task.id}-${person.id}`}
+                initials={getInitialsFromName(person.name)}
                 size="xs"
                 bgClassName="bg-scrumdone-blue-main ring-2 ring-white"
                 textClassName="text-white"
+                imageSrc={person.profilePictureUrl ?? null}
               />
             ))}
-            {task.assigneesInitials.length > 2 && (
+            {task.assignees.length > 2 && (
               <div
                 className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 font-segoe-ui text-[10px] font-medium text-slate-600 ring-2 ring-white"
-                aria-label={`+${task.assigneesInitials.length - 2}`}
+                aria-label={`+${task.assignees.length - 2}`}
               >
-                +{task.assigneesInitials.length - 2}
+                +{task.assignees.length - 2}
               </div>
             )}
           </div>

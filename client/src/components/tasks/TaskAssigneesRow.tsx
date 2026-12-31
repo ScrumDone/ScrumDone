@@ -93,6 +93,7 @@ export const TaskAssigneesRow: React.FC<TaskAssigneesRowProps> = ({
                     className="ring-2 ring-white"
                     bgClassName="bg-scrumdone-blue-main"
                     textClassName="text-white"
+                    imageSrc={person.profilePictureUrl ?? null}
                   />
                   <span className="sr-only">{person.name}</span>
                   {isEditing ? (
@@ -170,6 +171,7 @@ export const TaskAssigneesRow: React.FC<TaskAssigneesRowProps> = ({
                       size="xs"
                       bgClassName={isSelected ? 'bg-scrumdone-blue-main' : 'bg-slate-300'}
                       textClassName="text-white"
+                      imageSrc={person.profilePictureUrl ?? null}
                     />
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800">
                       {person.name}

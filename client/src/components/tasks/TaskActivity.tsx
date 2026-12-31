@@ -96,7 +96,7 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
-  const { displayName } = useCurrentUser();
+  const { currentUser, displayName } = useCurrentUser();
   const { addMessage } = useAssignmentMessages(assignmentId);
 
   const text = comment.trim();
@@ -170,7 +170,7 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
       </div>
 
       <div className="flex items-start gap-3">
-        <Avatar initials={getInitialsFromName(displayName ?? '')} size="md" className="shrink-0" bgClassName="bg-sky-500" />
+        <Avatar initials={getInitialsFromName(displayName ?? '')} size="md" className="shrink-0" bgClassName="bg-sky-500" imageSrc={currentUser?.profilePictureUrl ?? null} />
 
         <div className="min-w-0 flex-1">
           <form
@@ -489,6 +489,7 @@ const MessageBlock = ({
         className="shrink-0"
         bgClassName="bg-slate-100"
         textClassName="text-slate-700"
+        imageSrc={message.authorProfile.profilePictureUrl ?? null}
       />
 
       <div className="min-w-0 flex-1">

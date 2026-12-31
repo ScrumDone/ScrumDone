@@ -1,6 +1,7 @@
 export type UserSummary = {
   id: string;
   name: string;
+  profilePictureUrl?: string | null;
 };
 
 export type UserQueryParams = {

@@ -2,6 +2,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { getCurrentUser } from '../../api/users';
 import { clearAuthSession, useAuthUserName } from '../../lib/authSession';
+import { clearProfilePictureCache } from '../../lib/profilePictureCache';
 
 export const CURRENT_USER_QUERY_KEY = ['users', 'current'] as const;
 
@@ -16,6 +17,7 @@ export function isAuthSessionError(error: unknown): boolean {
 
 export function invalidateLocalAuthSession(queryClient: QueryClient) {
     clearAuthSession();
+    clearProfilePictureCache();
     queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
 }
 

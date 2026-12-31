@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { clearProfilePictureCache } from '../lib/profilePictureCache'
 import { dismissToast, getToasts } from '../lib/toast'
 import { server } from './server'
 
@@ -23,6 +24,7 @@ afterEach(() => {
     server.resetHandlers()
     localStorage.clear()
     sessionStorage.clear()
+    clearProfilePictureCache()
     // Toasty i ich timery żyją w module – czyścimy, żeby nie przeciekały do następnego testu.
     getToasts().forEach((toast) => dismissToast(toast.id))
     vi.useRealTimers()
