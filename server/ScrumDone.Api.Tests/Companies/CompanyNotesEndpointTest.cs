@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Companies;
@@ -24,7 +25,7 @@ public class CompanyNotesEndpointTests
             db.Companies.Add(new Company { Id = companyId, Name = "Target Company" });
             return Task.CompletedTask;
         });
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User", AppRoles.Manager);
 
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
@@ -52,7 +53,7 @@ public class CompanyNotesEndpointTests
         });
         // Najpierw inny użytkownik - wcześniej to on zostawał autorem (Users.FirstAsync())
         await TestAuth.SeedUserWithPasswordAsync(app, "first", "First User");
-        var authorId = await TestAuth.SeedUserWithPasswordAsync(app, "author", "Logged In User");
+        var authorId = await TestAuth.SeedUserWithPasswordAsync(app, "author", "Logged In User", AppRoles.Manager);
 
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
@@ -98,7 +99,7 @@ public class CompanyNotesEndpointTests
             db.Companies.Add(new Company { Id = companyId, Name = "Target Company" });
             return Task.CompletedTask;
         });
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User", AppRoles.Manager);
 
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
@@ -113,7 +114,7 @@ public class CompanyNotesEndpointTests
     public async Task CreateCompanyNote_NonExistentCompany_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Test User", AppRoles.Manager);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var request = new CompanyNoteCreateDto { Content = "Note for missing company" };
@@ -143,7 +144,7 @@ public class CompanyNotesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/companies/{companyId}/notes?page=1&limit=10");
 
@@ -172,7 +173,7 @@ public class CompanyNotesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/notes/{noteId}", 
             new CompanyNoteUpdateDto { Content = "New Content" });
@@ -201,7 +202,7 @@ public class CompanyNotesEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/companies/{companyId}/notes/{noteId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);

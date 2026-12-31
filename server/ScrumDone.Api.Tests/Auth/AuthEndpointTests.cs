@@ -109,7 +109,7 @@ public class AuthEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserInvitationDto
         {
             UserName = "newuser",
@@ -143,7 +143,7 @@ public class AuthEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/auth/invite", new UserInvitationDto
         {
             UserName = "newuser",
@@ -174,7 +174,7 @@ public class AuthEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserInvitationDto
         {
             UserName = "someone",
@@ -199,7 +199,7 @@ public class AuthEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserInvitationDto
         {
             UserName = "Taken", // different casing on purpose
@@ -224,7 +224,7 @@ public class AuthEndpointTests
             await SeedInvitation(db, new[] { roleId }, email: "first@example.com", userName: "reserved");
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserInvitationDto
         {
             UserName = "Reserved",
@@ -248,7 +248,7 @@ public class AuthEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserInvitationDto
         {
             UserName = "newuser",
@@ -283,7 +283,7 @@ public class AuthEndpointTests
             (oldId, oldToken) = await SeedInvitation(db, new[] { roleId });
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var invite = await client.PostAsJsonAsync("/api/auth/invite", new UserInvitationDto
         {
             UserName = "newuser",
@@ -304,7 +304,7 @@ public class AuthEndpointTests
     public async Task Invite_UnknownRole_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new UserInvitationDto
         {
@@ -321,7 +321,7 @@ public class AuthEndpointTests
     public async Task Invite_EmptyRoles_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new UserInvitationDto
         {
@@ -644,14 +644,14 @@ public class AuthEndpointTests
     // ─────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Logout_WithoutSession_StillSucceeds()
+    public async Task Logout_WithoutSession_ReturnsUnauthorized()
     {
         using var app = new ScrumDoneApiFactory();
         using var client = app.CreateClient();
 
         var response = await client.PostAsync("/api/auth/logout", null);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode); // NoContent if you switch
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

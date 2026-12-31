@@ -58,6 +58,11 @@ namespace ScrumDone.Api.Services
                 throw new NotFoundException(nameof(Message), messageId);
             }
 
+            if (!await _context.Messages.AnyAsync(m => m.Id == messageId && m.Assignment.Project.TeamMembers.Any(tm => tm.UserId == authorId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
+
             var exists = await _context.Reactions.AnyAsync(r =>
                 r.MessageId == messageId && r.AuthorId == authorId && r.Emoji == dto.Emoji);
 

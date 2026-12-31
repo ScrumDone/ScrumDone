@@ -196,7 +196,12 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(dto);
 
-            return Ok(await _assignmentsService.UpdateLabelsAsync(id, dto));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _assignmentsService.UpdateLabelsAsync(id, dto, User.IsInRole(AppRoles.Standard) ? userId : null));
         }
 
         // /assignment-statuses

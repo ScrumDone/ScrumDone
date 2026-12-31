@@ -146,7 +146,7 @@ namespace ScrumDone.Api.Controllers
             }
 
             var user = await _projectsService.AddUserToProjectAsync(id, addedUserId, userId, User.IsInRole(AppRoles.Manager));
-            return CreatedAtAction(nameof(AddMember), new {id = id, userId = userId}, user);
+            return CreatedAtAction(nameof(AddMember), new {id = id, addedUserId = addedUserId}, user);
         }
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
@@ -227,7 +227,12 @@ namespace ScrumDone.Api.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAssignmentLabels([FromRoute] Guid id)
         {
-            var result = await _projectsService.GetAssignmentLabelsAsync(id);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _projectsService.GetAssignmentLabelsAsync(id, User.IsInRole(AppRoles.Standard) ? userId : null);
             return Ok(result);
         }
 

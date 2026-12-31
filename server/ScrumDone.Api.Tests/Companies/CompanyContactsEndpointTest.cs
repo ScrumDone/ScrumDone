@@ -25,7 +25,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var request = new ContactPersonCreateDto
         {
@@ -51,7 +51,7 @@ public class CompanyContactsEndpointTests
     public async Task CreateCompanyContact_NonExistentCompany_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var request = new ContactPersonCreateDto { Name = "Jane Doe" };
         var response = await client.PostAsJsonAsync($"/api/companies/{Guid.NewGuid()}/contacts", request);
@@ -77,7 +77,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/companies/{companyId}/contacts?page=1&limit=5");
 
@@ -111,7 +111,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Wysyłamy tylko Name i Email (Role powinno zostać nieruszone)
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/contacts/{contactId}", 
@@ -139,7 +139,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Wysyłamy nulla jawnie dla pola Email, aby upewnić się, że zostanie wyczyszczone
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/contacts/{contactId}", 
@@ -168,7 +168,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var createResponse = await client.PostAsJsonAsync($"/api/companies/{companyId}/contacts",
             new ContactPersonCreateDto { Name = "New Primary", IsPrimary = true });
@@ -206,7 +206,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/contacts/{otherId}",
             new { isPrimary = true });
@@ -236,7 +236,7 @@ public class CompanyContactsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/companies/{companyId}/contacts/{contactId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);

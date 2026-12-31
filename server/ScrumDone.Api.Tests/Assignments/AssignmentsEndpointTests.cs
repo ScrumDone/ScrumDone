@@ -59,7 +59,7 @@ public class AssignmentsEndpointTests
     public async Task GetAssignments_EmptyDatabase_ReturnsEmptyPage()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/assignments");
 
@@ -91,7 +91,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -120,7 +120,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments?projectIds={targetProjectId}");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -153,7 +153,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments?projectIds={projectA}&projectIds={projectB}");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -180,7 +180,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments?sprintIds={targetSprintId}");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -206,7 +206,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments?backlog=true");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -236,7 +236,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments?backlog=true&sprintIds={sprintId}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -270,7 +270,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments?statusIds={doneStatusId}");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -304,7 +304,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments?statusIds={inProgressId}&statusIds={doneId}");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -329,7 +329,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var from = Uri.EscapeDataString(now.ToString("o"));
         var to = Uri.EscapeDataString(now.AddDays(7).ToString("o"));
         var response = await client.GetAsync($"/api/assignments?dueOnOrAfter={from}&dueOnOrBefore={to}");
@@ -356,7 +356,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments?excludeNoDeadline=true");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -381,7 +381,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var from = Uri.EscapeDataString(now.ToString("o"));
         var to = Uri.EscapeDataString(now.AddDays(7).ToString("o"));
         var response = await client.GetAsync($"/api/assignments?dueOnOrAfter={from}&dueOnOrBefore={to}&excludeNoDeadline=true");
@@ -404,7 +404,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments?page=2&limit=2");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -429,7 +429,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         // page=1, limit=10 → single page covering all 3 items
         var response = await client.GetAsync("/api/assignments?page=1&limit=10");
 
@@ -443,7 +443,7 @@ public class AssignmentsEndpointTests
     public async Task GetAssignments_InvalidPagination_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // page=0 is below minimum (1); limit=101 is above maximum (100)
         var response = await client.GetAsync("/api/assignments?page=0&limit=101");
@@ -460,7 +460,7 @@ public class AssignmentsEndpointTests
     public async Task GetAssignments_InvalidDateRange_ReturnsBadRequest()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // DueOnOrAfter > DueOnOrBefore is invalid
         var after = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(7).ToString("o"));
@@ -508,7 +508,7 @@ public class AssignmentsEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync("/api/assignments");
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(response);
@@ -542,7 +542,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments/{assignmentId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -578,7 +578,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments/{assignmentId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -592,7 +592,7 @@ public class AssignmentsEndpointTests
     public async Task GetAssignmentById_NonExistentId_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/assignments/{Guid.NewGuid()}");
 
@@ -625,7 +625,7 @@ public class AssignmentsEndpointTests
             assignment.DeletedAt = DateTimeOffset.UtcNow;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/assignments/{assignmentId}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -648,7 +648,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments", new AssignmentCreateDto
         {
             Name = "New Assignment",
@@ -679,7 +679,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments", new AssignmentCreateDto
         {
             Name = "With Location Header",
@@ -708,7 +708,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments",
             new AssignmentCreateDto { Name = "No Status", ProjectId = projectId });
 
@@ -731,7 +731,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments",
             new AssignmentCreateDto { Name = "", ProjectId = projectId });
 
@@ -754,7 +754,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments",
             new AssignmentCreateDto { Name = new string('A', 101), ProjectId = projectId });
 
@@ -777,7 +777,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments", new AssignmentCreateDto
         {
             Name = "Past Due",
@@ -801,7 +801,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments", new AssignmentCreateDto
         {
             Name = "Overcrowded",
@@ -828,7 +828,7 @@ public class AssignmentsEndpointTests
         });
 
         var duplicateUserId = Guid.NewGuid();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.PostAsJsonAsync("/api/assignments", new AssignmentCreateDto
         {
             Name = "Duplicate Assignees",
@@ -863,7 +863,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Only send Name as JSON — Description should be unchanged
         var payload = new StringContent("{\"Name\":\"Updated Name\"}", System.Text.Encoding.UTF8, "application/json");
@@ -899,7 +899,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Send only Description as anonymous object — Name must not be touched
         var response = await client.PatchAsJsonAsync($"/api/assignments/{assignmentId}",
@@ -932,7 +932,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Explicitly send null for DueDate — should clear it
         var payload = new StringContent("{\"DueDate\":null}", System.Text.Encoding.UTF8, "application/json");
@@ -949,7 +949,7 @@ public class AssignmentsEndpointTests
     public async Task UpdateAssignment_NonExistentId_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Send only Name to avoid validation errors on missing fields
         var payload = new StringContent("{\"Name\":\"Anything\"}", System.Text.Encoding.UTF8, "application/json");
@@ -980,7 +980,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var payload = new StringContent("{\"Name\":\"\"}", System.Text.Encoding.UTF8, "application/json");
         var response = await client.PatchAsync($"/api/assignments/{assignmentId}", payload);
@@ -1010,7 +1010,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var payload = new StringContent(
             $"{{\"Name\":\"{new string('A', 101)}\"}}",
@@ -1047,7 +1047,7 @@ public class AssignmentsEndpointTests
             assignment.DeletedAt = DateTimeOffset.UtcNow;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var payload = new StringContent("{\"Name\":\"Should Fail\"}", System.Text.Encoding.UTF8, "application/json");
         var response = await client.PatchAsync($"/api/assignments/{assignmentId}", payload);
@@ -1078,7 +1078,7 @@ public class AssignmentsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/assignments/{assignmentId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -1104,7 +1104,7 @@ public class AssignmentsEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/assignments/{assignmentId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -1119,7 +1119,7 @@ public class AssignmentsEndpointTests
     public async Task DeleteAssignment_NonExistentId_ReturnsNotFound()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.DeleteAsync($"/api/assignments/{Guid.NewGuid()}");
 
@@ -1152,7 +1152,7 @@ public class AssignmentsEndpointTests
             assignment.DeletedAt = DateTimeOffset.UtcNow;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.DeleteAsync($"/api/assignments/{assignmentId}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);

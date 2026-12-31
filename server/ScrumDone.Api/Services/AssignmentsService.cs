@@ -391,12 +391,17 @@ namespace ScrumDone.Api.Services
                 u.Name));
         }
 
-        public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto)
+        public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto, Guid? userId = null)
         {
             var assignment = await _context.Assignments
                 .Include(t => t.Labels)
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
+
+            if (userId is not null && !await _context.Projects.AnyAsync(p => p.Id == assignment.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
 
             var toRemove = assignment.Labels
                 .Where(a => !dto.LabelIds.Contains(a.AssignmentLabelId))

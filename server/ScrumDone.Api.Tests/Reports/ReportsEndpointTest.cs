@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Reports;
@@ -78,6 +79,9 @@ public class ReportsEndpointTests
 
         var result = await userManager.CreateAsync(user, ValidPassword);
         Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
+
+        // Raporty są dostępne tylko dla Admina i ProjectManagera
+        await TestAuth.AddToRoleAsync(app, user.Id, AppRoles.Manager);
 
         return user;
     }

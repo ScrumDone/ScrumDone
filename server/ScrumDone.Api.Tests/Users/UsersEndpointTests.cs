@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Auth;
 using ScrumDone.Api.DTOs.Common;
@@ -92,18 +93,19 @@ public class UsersEndpointTests
     // ─────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task GetUsers_EmptyDatabase_ReturnsEmptyPagedResult()
+    public async Task GetUsers_OnlyCallerInDatabase_ReturnsOnlyCaller()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/users");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<UserSummaryDto>>(response);
-        Assert.Empty(page.Items);
-        Assert.Equal(0, page.TotalCount);
+        var user = Assert.Single(page.Items);
+        Assert.Equal("Test Admin", user.Name);
+        Assert.Equal(1, page.TotalCount);
         Assert.False(page.HasNextPage);
         Assert.False(page.HasPreviousPage);
     }
@@ -124,7 +126,7 @@ public class UsersEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/users?page=1&limit=1");
 
@@ -133,8 +135,8 @@ public class UsersEndpointTests
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<UserSummaryDto>>(response);
         Assert.Equal(1, page.Page);
         Assert.Equal(1, page.PageSize);
-        Assert.Equal(2, page.TotalCount);
-        Assert.Equal(2, page.TotalPages);
+        Assert.Equal(3, page.TotalCount); // two seeded users + the logged-in admin
+        Assert.Equal(3, page.TotalPages);
         Assert.True(page.HasNextPage);
         Assert.False(page.HasPreviousPage);
 
@@ -157,23 +159,23 @@ public class UsersEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
-        var response = await client.GetAsync("/api/users?page=2&limit=1");
+        var response = await client.GetAsync("/api/users?page=2&limit=2");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var page = await TestResponse.ReadJsonAsync<PagedResultDto<UserSummaryDto>>(response);
         Assert.True(page.HasPreviousPage);
         Assert.False(page.HasNextPage);
-        Assert.Single(page.Items);
+        Assert.Single(page.Items); // third of three users (two seeded + the logged-in admin)
     }
 
     [Fact]
     public async Task GetUsers_WithInvalidPaging_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync("/api/users?page=0&limit=101");
 
@@ -196,7 +198,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var user = await SeedUser(app, userName: "targetuser", email: "target@example.com", name: "Target User");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/users/{user.Id}");
 
@@ -212,7 +214,7 @@ public class UsersEndpointTests
     public async Task GetUser_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/users/{Guid.NewGuid()}");
 
@@ -242,6 +244,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var user = await SeedUser(app, userName: "alice", email: "alice@example.com", name: "Alice Wonderland");
+        await TestAuth.AddToRoleAsync(app, user.Id, AppRoles.Standard);
         using var client = await CreateAuthenticatedClient(app, "alice");
 
         var response = await client.GetAsync("/api/users/current");
@@ -274,6 +277,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var user = await SeedUser(app, userName: "bob", name: "Original Bob");
+        await TestAuth.AddToRoleAsync(app, user.Id, AppRoles.Standard);
         using var client = await CreateAuthenticatedClient(app, "bob");
 
         var response = await client.PatchAsync("/api/users/current", Json("{\"Name\":\"Updated Bob\"}"));
@@ -294,7 +298,8 @@ public class UsersEndpointTests
     public async Task EditCurrentUser_EmptyName_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        await SeedUser(app, userName: "eve", name: "Eve");
+        var user = await SeedUser(app, userName: "eve", name: "Eve");
+        await TestAuth.AddToRoleAsync(app, user.Id, AppRoles.Standard);
         using var client = await CreateAuthenticatedClient(app, "eve");
 
         var response = await client.PatchAsync("/api/users/current", Json("{\"Name\":\"\"}"));
@@ -315,7 +320,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "employee", email: "emp@example.com", name: "Old Name");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"Name\":\"Admin Updated Name\"}"));
 
@@ -338,7 +343,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "oldusername", email: "emp@example.com", name: "Emp Name");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"UserName\":\"newusername\"}"));
 
@@ -357,7 +362,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "empid", email: "old@example.com", name: "Emp Name");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"Email\":\"new@example.com\"}"));
 
@@ -376,7 +381,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "oldid", email: "old@example.com", name: "Old Name");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync(
             $"/api/users/{targetUser.Id}",
@@ -397,7 +402,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "employee2", email: "emp2@example.com", name: "Valid Name");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync($"/api/users/{targetUser.Id}", Json("{\"Name\":\"\"}"));
 
@@ -413,7 +418,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "longname", email: "long@example.com");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var longName = new string('A', 51);
         var response = await client.PatchAsync(
@@ -431,7 +436,7 @@ public class UsersEndpointTests
     public async Task AdminEditUser_NonExistentId_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync($"/api/users/{Guid.NewGuid()}", Json("{\"Name\":\"Ghost User\"}"));
 
@@ -447,7 +452,7 @@ public class UsersEndpointTests
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "targetone", email: "t1@example.com");
         await SeedUser(app, userName: "alreadyexists", email: "t2@example.com");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync(
             $"/api/users/{targetUser.Id}",
@@ -467,7 +472,7 @@ public class UsersEndpointTests
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "targettwo", email: "t3@example.com");
         await SeedUser(app, userName: "other", email: "occupied@example.com");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsync(
             $"/api/users/{targetUser.Id}",
@@ -499,7 +504,7 @@ public class UsersEndpointTests
             targetUserId = user!.Id;
         }
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // 1. Block via new PUT route
         var blockResponse = await client.PutAsync($"/api/users/{targetUserId}/block", null);
@@ -519,7 +524,8 @@ public class UsersEndpointTests
 
         // 3. Login must fail — now generically 400, no longer 409 "User is blocked"
         var loginDto = new LoginDto { UserName = "toblock", Password = ValidPassword };
-        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", loginDto);
+        using var blockedClient = app.CreateClient(); // separate client, without the admin's cookie
+        var loginResponse = await blockedClient.PostAsJsonAsync("/api/auth/login", loginDto);
 
         Assert.Equal(HttpStatusCode.BadRequest, loginResponse.StatusCode);
         Assert.False(loginResponse.Headers.Contains("Set-Cookie"));
@@ -562,7 +568,7 @@ public class UsersEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserAddRolesDto
         {
             RolesIds = new List<Guid> { roleA, roleB }
@@ -625,7 +631,7 @@ public class UsersEndpointTests
             await userManager.AddToRolesAsync(dbUser!, new[] { keepRoleName, removeRoleName });
         }
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new UserAddRolesDto
         {
@@ -661,7 +667,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "emptyrolesuser", email: "emptyroles@example.com");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new UserAddRolesDto { RolesIds = new List<Guid>() };
 
@@ -686,7 +692,7 @@ public class UsersEndpointTests
             await db.SaveChangesAsync();
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var dto = new UserAddRolesDto { RolesIds = new List<Guid> { roleId } };
 
         var response = await client.PutAsJsonAsync($"/api/users/{Guid.NewGuid()}/roles", dto);
@@ -702,7 +708,7 @@ public class UsersEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var targetUser = await SeedUser(app, userName: "badroleuser", email: "badrole@example.com");
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var dto = new UserAddRolesDto { RolesIds = new List<Guid> { Guid.NewGuid() } };
 
@@ -755,7 +761,7 @@ public class UsersEndpointTests
         var user = await SeedUser(app, userName: "rolesreader", email: "rolesreader@example.com");
         await AddUserToRoles(app, user, "Admin", "ProjectManager");
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
         var response = await client.GetAsync($"/api/users/{user.Id}/roles");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -769,7 +775,7 @@ public class UsersEndpointTests
     public async Task GetRolesOfUser_NonExistentUser_ReturnsNotFoundProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/users/{Guid.NewGuid()}/roles");
 

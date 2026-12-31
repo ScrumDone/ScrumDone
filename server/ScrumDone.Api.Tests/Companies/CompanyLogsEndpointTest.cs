@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Companies;
@@ -25,7 +26,7 @@ public class CompanyLogsEndpointTests
             return Task.CompletedTask;
         });
         // Autor wpisu to zalogowany użytkownik
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Log Author");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Log Author", AppRoles.Manager);
 
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
@@ -63,7 +64,7 @@ public class CompanyLogsEndpointTests
         });
         // Najpierw inny użytkownik - wcześniej to on zostawał autorem (Users.FirstAsync())
         await TestAuth.SeedUserWithPasswordAsync(app, "first", "First User");
-        var authorId = await TestAuth.SeedUserWithPasswordAsync(app, "author", "Logged In User");
+        var authorId = await TestAuth.SeedUserWithPasswordAsync(app, "author", "Logged In User", AppRoles.Manager);
 
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
@@ -103,7 +104,7 @@ public class CompanyLogsEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var companyId = Guid.NewGuid();
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Log Author");
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Log Author", AppRoles.Manager);
 
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
@@ -139,7 +140,7 @@ public class CompanyLogsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.GetAsync($"/api/companies/{companyId}/logs?page=1&limit=10");
 
@@ -176,7 +177,7 @@ public class CompanyLogsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Wysyłamy obiekt anonimowy z częściowymi danymi, sprawdzając działanie mechanizmu SetProperties
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/logs/{logId}",
@@ -213,7 +214,7 @@ public class CompanyLogsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         // Jawne wysłanie null dla pola Description w celu wyczyszczenia wartości
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/logs/{logId}",
@@ -244,7 +245,7 @@ public class CompanyLogsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var deleteResponse = await client.DeleteAsync($"/api/companies/{companyId}/logs/{logId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
@@ -276,7 +277,7 @@ public class CompanyLogsEndpointTests
             return Task.CompletedTask;
         });
 
-        using var client = app.CreateClient();
+        using var client = await TestAuth.CreateAdminClientAsync(app);
 
         var response = await client.PatchAsJsonAsync($"/api/companies/{companyId}/logs/{logId}",
             new { title = (string?)null });

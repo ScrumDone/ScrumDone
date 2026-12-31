@@ -512,10 +512,15 @@ namespace ScrumDone.Api.Services
 
         // assignments-labels
         // consider adding label counts in the future
-        public async Task<IEnumerable<AssignmentLabelDto>> GetAssignmentLabelsAsync(Guid id)
+        public async Task<IEnumerable<AssignmentLabelDto>> GetAssignmentLabelsAsync(Guid id, Guid? userId = null)
         {
            if (! await _context.Projects.AnyAsync(p => p.Id == id))
                 throw new NotFoundException(nameof(Project), id); 
+
+            if (userId is not null && !await _context.Projects.AnyAsync(p => p.Id == id && p.TeamMembers.Any(tm => tm.UserId == userId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
 
             var labels = await _context.AssignmentLabels
                 .OrderBy(l => l.Name)

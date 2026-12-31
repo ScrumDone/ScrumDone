@@ -17,7 +17,7 @@ namespace Scrumdone.Api.Services
             _context = context;
         }
 
-        public async Task<SprintDetailDto> GetSprintByIdAsync(Guid id)
+        public async Task<SprintDetailDto> GetSprintByIdAsync(Guid id, Guid? userId = null)
         {
             var sprint = await _context.Sprints
                 .OrderByDescending(s => s.StartDate)
@@ -38,6 +38,11 @@ namespace Scrumdone.Api.Services
                     .ThenInclude(a => a.Project)
                 .FirstOrDefaultAsync(s => s.Id == id)
                 ?? throw new NotFoundException(nameof(Sprint), id);
+
+            if (userId is not null && !await _context.Projects.AnyAsync(p => p.Id == sprint.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId)))
+            {
+                throw new UnauthorizedAccessException();
+            }
 
             return sprint.ToDetailDto();
         }

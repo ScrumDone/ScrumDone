@@ -31,7 +31,7 @@ namespace ScrumDone.Api.Services
         Task<SprintSummaryDto> CreateSprintAsync(Guid id, SprintCreateDto dto);
 
         // assignments-labels
-        Task<IEnumerable<AssignmentLabelDto>> GetAssignmentLabelsAsync(Guid id);
+        Task<IEnumerable<AssignmentLabelDto>> GetAssignmentLabelsAsync(Guid id, Guid? userId = null);
         Task<AssignmentLabelDto> CreateAssignmentLabelAsync(Guid id, AssignmentLabelCreateDto dto, Guid userId, bool isManager);
         Task<AssignmentLabelDto> UpdateAssignmentLabelAsync(Guid id, Guid labelId, AssignmentLabelUpdateDto dto, Guid userId, bool isManager);
         Task DeleteAssignmentLabelAsync(Guid id, Guid labelId, Guid userId, bool isManager);

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Auth;
 using ScrumDone.Api.DTOs.Common;
@@ -47,6 +48,8 @@ public class MessagesEndpointTests
         var result = await userManager.CreateAsync(user, password);
         Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
 
+        await TestAuth.AddToRoleAsync(app, user.Id, AppRoles.Standard);
+
         return user;
     }
 
@@ -64,7 +67,8 @@ public class MessagesEndpointTests
         return client;
     }
 
-    private static Guid SeedAssignment(AppDbContext db)
+    // Reading (as a StandardUser) and writing messages requires membership in the assignment's project
+    private static Guid SeedAssignment(AppDbContext db, params Guid[] memberIds)
     {
         var statusId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
@@ -83,7 +87,8 @@ public class MessagesEndpointTests
             Id = projectId,
             Name = "Test Project",
             Description = "Test description",
-            HexColor = "#AAAAAA"
+            HexColor = "#AAAAAA",
+            TeamMembers = memberIds.Select(id => new ProjectUserMTMRelation { UserId = id }).ToList()
         });
 
         db.Assignments.Add(new Assignment
@@ -154,12 +159,12 @@ public class MessagesEndpointTests
     public async Task GetMessages_ValidQuery_ReturnsPagedMessages()
     {
         using var app = new ScrumDoneApiFactory();
-        await SeedUser(app, "alice", "alice@example.com");
+        var user = await SeedUser(app, "alice", "alice@example.com");
         var assignmentId = Guid.Empty;
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             return Task.CompletedTask;
         });
 
@@ -177,12 +182,12 @@ public class MessagesEndpointTests
     public async Task GetMessages_DefaultQueryParams_ReturnsOk()
     {
         using var app = new ScrumDoneApiFactory();
-        await SeedUser(app, "alice", "alice@example.com");
+        var user = await SeedUser(app, "alice", "alice@example.com");
         var assignmentId = Guid.Empty;
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             return Task.CompletedTask;
         });
 
@@ -193,12 +198,13 @@ public class MessagesEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    // Validation runs before the login check, so these do not need a session.
+    // Validation runs before the assignment/message lookup, so nothing else needs to exist.
     [Fact]
     public async Task GetMessages_PageLessThanOne_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        await SeedUser(app, "alice", "alice@example.com");
+        using var client = await CreateAuthenticatedClient(app, "alice");
         var assignmentId = Guid.NewGuid();
 
         var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages?page=0&limit=50");
@@ -216,7 +222,8 @@ public class MessagesEndpointTests
     public async Task GetMessages_LimitOutOfRange_ReturnsBadRequestProblem(int invalidLimit)
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        await SeedUser(app, "alice", "alice@example.com");
+        using var client = await CreateAuthenticatedClient(app, "alice");
         var assignmentId = Guid.NewGuid();
 
         var response = await client.GetAsync($"/api/assignments/{assignmentId}/messages?page=1&limit={invalidLimit}");
@@ -238,7 +245,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             // IsDeleted is reset on Added entities, so the row is soft-deleted through
             // the DELETE endpoint below, the same path production uses.
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "original text that should be hidden", messageId));
@@ -275,7 +282,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
 
             db.Set<Message>().AddRange(
                 NewMessage(assignmentId, user.Id, "parent to be soft-deleted", parentId),
@@ -318,7 +325,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "message with a reaction", messageId));
             db.Reactions.Add(NewReaction(messageId, user.Id, ThumbsUp));
             return Task.CompletedTask;
@@ -363,7 +370,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             return Task.CompletedTask;
         });
 
@@ -404,7 +411,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Original parent discussion message", parentMessageId));
             return Task.CompletedTask;
         });
@@ -482,12 +489,12 @@ public class MessagesEndpointTests
     public async Task CreateMessage_WithMaxLengthText_ReturnsCreated()
     {
         using var app = new ScrumDoneApiFactory();
-        await SeedUser(app, "alice", "alice@example.com");
+        var user = await SeedUser(app, "alice", "alice@example.com");
         var assignmentId = Guid.Empty;
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             return Task.CompletedTask;
         });
 
@@ -539,7 +546,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Initial message content", messageId));
             return Task.CompletedTask;
         });
@@ -558,12 +565,13 @@ public class MessagesEndpointTests
         Assert.False(updated.IsDeleted);
     }
 
-    // Validation runs before the login check, so these do not need a session.
+    // Validation runs before the assignment/message lookup, so nothing else needs to exist.
     [Fact]
     public async Task UpdateMessage_WithEmptyText_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        await SeedUser(app, "alice", "alice@example.com");
+        using var client = await CreateAuthenticatedClient(app, "alice");
         var messageId = Guid.NewGuid();
 
         var request = new MessageUpdateDto { Text = "" };
@@ -581,7 +589,8 @@ public class MessagesEndpointTests
     public async Task UpdateMessage_WithTextExceeding1000Chars_ReturnsBadRequestProblem()
     {
         using var app = new ScrumDoneApiFactory();
-        using var client = app.CreateClient();
+        await SeedUser(app, "alice", "alice@example.com");
+        using var client = await CreateAuthenticatedClient(app, "alice");
         var messageId = Guid.NewGuid();
 
         var request = new MessageUpdateDto { Text = new string('A', 1001) };
@@ -612,7 +621,7 @@ public class MessagesEndpointTests
 
     // ─────────────────────────────────────────────────────────
     // DELETE /api/messages/{id}  (soft delete via SaveChanges override)
-    // The delete tests log in as well, so they keep working when [Authorize] is added.
+    // Only the author (or an Admin) may delete a message.
     // ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -624,7 +633,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Message to be deleted", messageId));
             return Task.CompletedTask;
         });
@@ -646,7 +655,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Message that must be soft-deleted", messageId));
             return Task.CompletedTask;
         });
@@ -722,7 +731,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Message to react to", messageId));
             return Task.CompletedTask;
         });
@@ -765,7 +774,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Message to react to", messageId));
             return Task.CompletedTask;
         });
@@ -828,7 +837,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Message to react to", messageId));
             return Task.CompletedTask;
         });
@@ -870,7 +879,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Soon deleted", messageId));
             return Task.CompletedTask;
         });
@@ -911,7 +920,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, user.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, user.Id, "Message with reaction", messageId));
             db.Reactions.Add(NewReaction(messageId, user.Id, RedHeart, reactionId));
             return Task.CompletedTask;
@@ -933,13 +942,13 @@ public class MessagesEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var alice = await SeedUser(app, "alice", "alice@example.com");
-        await SeedUser(app, "bob", "bob@example.com");
+        var bob = await SeedUser(app, "bob", "bob@example.com");
         var messageId = Guid.NewGuid();
         var reactionId = Guid.NewGuid();
 
         await app.SeedDatabaseAsync(db =>
         {
-            var assignmentId = SeedAssignment(db);
+            var assignmentId = SeedAssignment(db, alice.Id, bob.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, alice.Id, "Alice's message", messageId));
             db.Reactions.Add(NewReaction(messageId, alice.Id, ThumbsUp, reactionId));
             return Task.CompletedTask;
@@ -997,13 +1006,13 @@ public class MessagesEndpointTests
     {
         using var app = new ScrumDoneApiFactory();
         var alice = await SeedUser(app, "alice", "alice@example.com");
-        await SeedUser(app, "bob", "bob@example.com");
+        var bob = await SeedUser(app, "bob", "bob@example.com");
         var assignmentId = Guid.Empty;
         var messageId = Guid.NewGuid();
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, alice.Id, bob.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, alice.Id, "Popular message", messageId));
             return Task.CompletedTask;
         });
@@ -1043,7 +1052,7 @@ public class MessagesEndpointTests
 
         await app.SeedDatabaseAsync(db =>
         {
-            assignmentId = SeedAssignment(db);
+            assignmentId = SeedAssignment(db, alice.Id);
             db.Set<Message>().Add(NewMessage(assignmentId, alice.Id, "Message", messageId));
             db.Reactions.Add(NewReaction(messageId, alice.Id, ThumbsUp));
             return Task.CompletedTask;
