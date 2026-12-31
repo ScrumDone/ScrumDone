@@ -183,7 +183,7 @@ const ProjectFilesPage: React.FC = () => {
       <main className="ml-64 pt-(--app-header-h)">
         <ProjectTopBar projectId={projectId} />
 
-        <div className="mx-auto w-full px-6 py-6">
+        <div className="mx-auto w-full max-w-work px-6 py-6">
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="font-segoe-ui text-2xl tracking-[-0.44px] text-black">Pliki projektu</h2>
             <button
@@ -258,7 +258,7 @@ const ProjectFilesPage: React.FC = () => {
           ) : null}
 
           <section className="overflow-hidden rounded-[10px] border border-slate-200 bg-white">
-            <div className="hidden grid-cols-[5rem_2fr_1fr_1fr_16rem] gap-8 border-b border-slate-200 px-6 py-4 text-sm font-medium text-slate-500 md:grid">
+            <div className="hidden grid-cols-[5rem_2fr_1fr_1fr_16rem] gap-8 border-b border-slate-200 px-6 py-4 text-sm font-medium text-slate-500 xl:grid">
               <span>Podgląd</span>
               <span>Nazwa</span>
               <span>Dodane przez</span>

@@ -178,7 +178,7 @@ const CalendarPage: React.FC = () => {
             <SideBar />
             <TopBar />
 
-            <main className="pt-(--app-header-h) lg:ml-64">
+            <main className="ml-64 pt-(--app-header-h)">
                 <DndContext
                     sensors={sensors}
                     onDragStart={handleDragStart}
@@ -187,8 +187,8 @@ const CalendarPage: React.FC = () => {
                     onDragCancel={handleDragCancel}
                 >
                 <CalendarDragProvider activeId={activeId} dropTargetKey={dropTargetKey} calendarTasks={calendarTasks} noDeadlineTasks={noDeadlineTasks}>
-                <div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-350 flex-col px-4 pt-6 pb-24 sm:px-8 md:pb-6">
-                    <div className="flex flex-1 flex-col items-stretch gap-6 md:flex-row md:gap-3">
+                <div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-work flex-col px-4 pt-6 pb-24 sm:px-8 md:pb-6">
+                    <div className="flex min-w-0 flex-1 flex-col items-stretch gap-6 md:flex-row md:gap-3">
                         <div className="min-w-0 flex flex-1 flex-col">
                             <div className="mb-6">
                                 <h1 className="font-segoe-ui text-[24px] leading-8 font-normal text-slate-900 antialiased">Kalendarz</h1>
@@ -283,7 +283,7 @@ const CalendarPage: React.FC = () => {
                                         hideEmptyDays={viewMode === 'month'}
                                     />
                                 ) : (
-                                    <div className={viewMode === 'week' ? "h-[calc(100vh-22rem)] min-h-96" : "w-full"}>
+                                    <div className={viewMode === 'week' ? "min-h-96 flex-1 [&>*]:h-full" : "w-full"}>
                                         {viewMode === 'week' ? (
                                             <WeekCalendar
                                                 startDate={startDate}

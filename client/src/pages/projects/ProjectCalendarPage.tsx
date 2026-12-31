@@ -186,7 +186,7 @@ const ProjectCalendarContent: React.FC = () => {
     <div className="min-h-screen w-full bg-[#F9FAFB]">
       <SideBar />
       <TopBar />
-      <main className="pt-(--app-header-h) lg:ml-64">
+      <main className="ml-64 pt-(--app-header-h)">
         <DndContext
           sensors={sensors}
           onDragStart={handleDragStart}
@@ -197,7 +197,7 @@ const ProjectCalendarContent: React.FC = () => {
         <CalendarDragProvider activeId={activeId} dropTargetKey={dropTargetKey} calendarTasks={calendarTasks} noDeadlineTasks={noDeadlineTasks}>
           <div className="flex w-full flex-col">
             <ProjectTopBar projectId={projectId} />
-            <section className="mx-4 mt-6 pb-24 sm:mx-6 md:pb-8">
+            <section className="mx-auto mt-6 w-full max-w-work px-4 pb-24 sm:px-6 md:pb-8">
                   <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
                     <div className="min-w-0 space-y-4">
                       <div className="flex flex-col gap-4 p-0">

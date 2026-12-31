@@ -325,7 +325,7 @@ const AdminUsersTable: React.FC = () => {
     }
 
     return (
-        <section className="mt-6 max-w-[880px] rounded-[14px] border border-[#E5E7EB] bg-white p-6">
+        <section className="mt-6 max-w-list rounded-[14px] border border-[#E5E7EB] bg-white p-6">
             <div className="flex items-baseline justify-between gap-4">
                 <h2 className="font-segoe-ui text-[16px] leading-6 font-semibold text-[#0A0A0A] antialiased">
                     Użytkownicy
@@ -373,8 +373,8 @@ const AdminUsersTable: React.FC = () => {
                                     <td className="py-3 font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
                                         {user.name}
                                     </td>
-                                    <td className="py-3 font-segoe-ui text-[13px] leading-5 text-[#94A3B8]">
-                                        <span className="font-mono" title={user.id}>
+                                    <td className="max-w-[16rem] py-3 font-segoe-ui text-[13px] leading-5 text-[#94A3B8]">
+                                        <span className="block truncate font-mono" title={user.id}>
                                             {user.id}
                                         </span>
                                     </td>

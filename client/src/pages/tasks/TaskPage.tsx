@@ -92,8 +92,8 @@ const TaskPageSkeleton = () => (
             <Pulse className="h-3 w-56" />
         </header>
 
-        <div className="flex gap-10">
-            <div className="flex-1 space-y-6">
+        <div className="flex flex-col gap-6 xl:flex-row xl:gap-10">
+            <div className="min-w-0 flex-1 space-y-6">
                 <Pulse className="h-10 w-2/3" />
 
                 <SkeletonCard>
@@ -136,7 +136,7 @@ const TaskPageSkeleton = () => (
                 </SkeletonCard>
             </div>
 
-            <aside className="w-96 shrink-0 space-y-6 pt-21">
+            <aside className="w-full space-y-6 xl:w-96 xl:shrink-0 xl:pt-21">
                 <section className="rounded-xl border border-slate-200 bg-white p-4">
                     <Pulse className="h-10 w-full" />
                 </section>
@@ -188,8 +188,8 @@ const TaskPage: React.FC = () => {
             <SideBar />
             <TopBar />
 
-            <main className="ml-64 pt-20">
-                <div className="w-full px-8 py-6">
+            <main className="ml-64 pt-(--app-header-h)">
+                <div className="mx-auto w-full max-w-work px-4 py-6 sm:px-8">
                     {assignmentId && isLoading ? (
                         <TaskPageSkeleton />
                     ) : isForbiddenError(error) ? (
@@ -214,15 +214,15 @@ const TaskPage: React.FC = () => {
                                 </div>
                             </header>
 
-                            <div className="flex gap-10">
-                                <div className="flex-1 space-y-6">
+                            <div className="flex flex-col gap-6 xl:flex-row xl:gap-10">
+                                <div className="min-w-0 flex-1 space-y-6">
                                     <TaskMainContent assignment={assignment} />
                                     <TaskSubtasks assignment={assignment} />
                                     <TaskRelatedIssues />
                                     <TaskActivity assignmentId={assignment.id} />
                                 </div>
 
-                                <aside className="w-96 shrink-0 space-y-6 pt-21">
+                                <aside className="w-full space-y-6 xl:w-96 xl:shrink-0 xl:pt-21">
                                     <TaskSidebarDetails assignmentId={assignment.id} assignment={assignment} />
                                     <TaskLabels
                                         assignmentId={assignment.id}

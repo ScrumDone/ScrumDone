@@ -294,7 +294,7 @@ const AdminPanelPage: React.FC = () => {
                         Panel administratora
                     </h1>
 
-                    <section className="max-w-[880px] rounded-[14px] border border-[#E5E7EB] bg-white p-6">
+                    <section className="max-w-form rounded-[14px] border border-[#E5E7EB] bg-white p-6">
                         <div className="flex items-center justify-between gap-4">
                             <h2 className="font-segoe-ui text-[16px] leading-6 font-semibold text-[#0A0A0A] antialiased">
                                 Dodaj nowego użytkownika
@@ -425,7 +425,7 @@ const AdminPanelPage: React.FC = () => {
                     </section>
 
                     {invitationUrl && (
-                        <section className="mt-6 max-w-[880px] rounded-[14px] border border-[#E5E7EB] bg-white p-6">
+                        <section className="mt-6 max-w-form rounded-[14px] border border-[#E5E7EB] bg-white p-6">
                             <div className="flex items-center justify-between gap-4">
                                 <p className="min-w-0 break-all font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
                                     {invitationUrl}
