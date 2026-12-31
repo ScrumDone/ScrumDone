@@ -19,6 +19,10 @@ namespace ScrumDone.Api.Validators.Files
             .Must(i => i!.Count() <= 100)
             .When(x => x.AssignmentIds != null);
 
+            RuleFor(x => x.MessageIds)
+            .Must(i => i!.Count() <= 100)
+            .When(x => x.MessageIds != null);
+
             RuleFor(x => x.LabelIds)
             .Must(i => i!.Count() <= 100)
             .When(x => x.LabelIds != null);

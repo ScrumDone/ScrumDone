@@ -10,6 +10,10 @@ namespace ScrumDone.Api.Validators.Files
             // Assignment files may also carry ProjectId; the service fills it from the task.
             RuleFor(x => x.Description).MaximumLength(500);
 
+            RuleFor(x => x.MessageId)
+                .NotEqual(Guid.Empty)
+                .When(x => x.MessageId != null);
+
             RuleForEach(x => x.LabelIds)
                 .NotEqual(Guid.Empty);
 

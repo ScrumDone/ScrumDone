@@ -55,8 +55,27 @@ namespace ScrumDone.Api.Services
             var bucket = _options.BucketName;
 
             var projectId = dto.ProjectId;
+            var assignmentId = dto.AssignmentId;
 
-            if (dto.AssignmentId != null)
+            if (dto.MessageId != null)
+            {
+                var message = await _context.Messages
+                    .AsNoTracking()
+                    .Where(m => m.Id == dto.MessageId)
+                    .Select(m => new { m.AssignmentId, m.Assignment.ProjectId })
+                    .FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException(nameof(Message), dto.MessageId.Value);
+
+                if (dto.AssignmentId != null && dto.AssignmentId != message.AssignmentId)
+                    throw new BadRequestException("The message does not belong to the given assignment.");
+
+                if (dto.ProjectId != null && dto.ProjectId != message.ProjectId)
+                    throw new BadRequestException("The message does not belong to the given project.");
+
+                projectId = message.ProjectId;
+                assignmentId = message.AssignmentId;
+            }
+            else if (dto.AssignmentId != null)
             {
                 var assignmentProjectId = await _context.Assignments
                     .AsNoTracking()
@@ -103,18 +122,21 @@ namespace ScrumDone.Api.Services
                     AuthorId = userId,
                     IsPublic = dto.IsPublic ?? true,
                     Description = dto.Description,
-                    ProjectId = projectId,
-                    AssignmentId = dto.AssignmentId,
+                    ProjectId = dto.MessageId == null ? projectId : null,
+                    AssignmentId = dto.MessageId == null ? assignmentId : null,
+                    MessageId = dto.MessageId,
                     Labels = labels.Select(l => new FileFileLabelMTMRelation
                     {
                         FileLabelId = l.Id
                     }).ToList()
-                    //MessageId = dto.MessageId
                 };
                 _context.Files.Add(entity);
                 await _context.SaveChangesAsync(ct);
 
-                return ToDto(entity, labels);
+                var uploaded = ToDto(entity, labels);
+                return uploaded.ProjectId == null && projectId != null
+                    ? uploaded with { ProjectId = projectId }
+                    : uploaded;
             }
             catch
             {
@@ -146,6 +168,9 @@ namespace ScrumDone.Api.Services
             if (query.AssignmentIds?.Any() == true)
                 files = files.Where(f => f.AssignmentId != null && query.AssignmentIds.Contains(f.AssignmentId.Value));
 
+            if (query.MessageIds?.Any() == true)
+                files = files.Where(f => f.MessageId != null && query.MessageIds.Contains(f.MessageId.Value));
+
             if (query.LabelIds?.Any() == true)
             {
                 var labelIds = query.LabelIds;
@@ -166,7 +191,9 @@ namespace ScrumDone.Api.Services
                 .Take(query.Limit)
                 .Select(f => new FileDto(f.Id, f.OldFileName, f.SizeBytes, f.CreatedAt, f.AuthorId,
                         f.IsPublic, f.Description,
-                        f.ProjectId ?? (f.AssignmentId != null ? f.Assignment!.ProjectId : null),
+                        f.ProjectId
+                            ?? (f.AssignmentId != null ? f.Assignment!.ProjectId : (Guid?)null)
+                            ?? (f.MessageId != null ? f.Message!.Assignment.ProjectId : (Guid?)null),
                         f.AssignmentId, f.MessageId,
                         f.Labels.Select(l => new FileLabelDto(l.FileLabel.Id, l.FileLabel.Name, l.FileLabel.HexColor))))
                 .ToListAsync();
@@ -289,7 +316,7 @@ namespace ScrumDone.Api.Services
                 file.AuthorId,
                 file.IsPublic,
                 file.Description,
-                file.ProjectId ?? file.Assignment?.ProjectId,
+                file.ProjectId ?? file.Assignment?.ProjectId ?? file.Message?.Assignment.ProjectId,
                 file.AssignmentId,
                 file.MessageId,
                 labels.Select(l => new FileLabelDto(l.Id, l.Name, l.HexColor)));

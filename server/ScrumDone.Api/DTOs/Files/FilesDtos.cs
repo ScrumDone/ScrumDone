@@ -10,6 +10,7 @@ namespace ScrumDone.Api.DTOs.Files
     {
         public IEnumerable<Guid>? ProjectIds { get; set; }
         public IEnumerable<Guid>? AssignmentIds { get; set; }
+        public IEnumerable<Guid>? MessageIds { get; set; }
         public IEnumerable<Guid>? LabelIds { get; set; }
         public bool? Standalone { get; set; } = false;
         
@@ -24,8 +25,8 @@ namespace ScrumDone.Api.DTOs.Files
         public bool? IsPublic { get; set; }
         public Guid? ProjectId { get; set; }
         public Guid? AssignmentId { get; set; }
+        public Guid? MessageId { get; set; }
         public List<Guid> LabelIds { get; set; } = [];
-        //public Guid? MessageId { get; set; }
     }
 
     public class FileLabelsUpdateDto

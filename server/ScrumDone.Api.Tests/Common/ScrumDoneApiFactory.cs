@@ -24,7 +24,12 @@ internal sealed class ScrumDoneApiFactory : WebApplicationFactory<Program>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Frontend:BaseUrl"] = "http://localhost:3000"
+                ["Frontend:BaseUrl"] = "http://localhost:3000",
+                ["Storage:BucketName"] = "test-bucket",
+                ["Storage:AccessKey"] = "test",
+                ["Storage:SecretKey"] = "test",
+                ["Storage:ServiceUrl"] = "http://localhost",
+                ["Storage:Region"] = "us-east-1"
             });
         });
 
