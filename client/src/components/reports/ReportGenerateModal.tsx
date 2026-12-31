@@ -113,7 +113,7 @@ const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) =>
                     </button>
                 </div>
 
-                <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto px-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+                <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto px-6 lg:grid-cols-[320px_minmax(0,1fr)]">
                     <div className="space-y-[14px]">
                         <div>
                             <label className={LABEL_CLASS} htmlFor="report-name">

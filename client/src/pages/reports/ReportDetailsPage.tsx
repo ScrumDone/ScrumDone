@@ -31,8 +31,8 @@ const ReportDetailsPage: React.FC = () => {
                 <TopBar />
             </div>
 
-            <main className="ml-64 pt-(--app-header-h) print:ml-0! print:pt-0!">
-                <div className="mx-auto flex max-w-list min-w-0 flex-col px-4 py-6 sm:px-8 print:max-w-none print:p-0">
+            <main className="pt-(--app-header-h) lg:ml-64 print:ml-0! print:pt-0!">
+                <div className="mx-auto flex max-w-350 flex-col px-4 py-6 sm:px-8 print:max-w-none print:p-0">
                     <div className="mb-4 print:hidden">
                         <Link to="/reports" className={BACK_LINK_CLASS}>
                             ← Powrót do raportów
@@ -48,7 +48,7 @@ const ReportDetailsPage: React.FC = () => {
                                 <p className="mt-1 font-segoe-ui text-sm leading-5 text-slate-500 print:hidden">Aktualne dane</p>
                             </div>
 
-                            <div className="mx-auto w-full min-w-0 max-w-[1032px]">
+                            <div className="mx-auto w-full max-w-[1032px]">
                                 {/* Raport dokłada tu swoje dane do CSV (ReportExportProvider). */}
                                 <ReportExportContext.Provider value={{ name: reportName, getSections: null }}>
                                     <ReportPreviewFrame bare>
