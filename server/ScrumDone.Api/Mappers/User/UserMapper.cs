@@ -1,14 +1,12 @@
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Data;
-using Riok.Mapperly.Abstractions;
-
+using ScrumDone.Api.Utilities;
 
 namespace ScrumDone.Api.Mappers
 {
-    [Mapper]
-    public static partial class UserMapper
+    public static class UserMapper
     {
-        public static partial UserSummaryDto ToSummaryDto(this User user);
-
+        public static UserSummaryDto ToSummaryDto(this User user) =>
+            new(user.Id, user.Name, ProfilePictureUrls.ToPublicUrl(user));
     }
 }

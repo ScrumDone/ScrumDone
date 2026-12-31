@@ -132,6 +132,7 @@ builder.Services.AddTransient<IProjectsService, ProjectsService>();
 builder.Services.AddTransient<IAssignmentsService, AssignmentsService>();
 builder.Services.AddTransient<ISprintsService, SprintsService>();
 builder.Services.AddTransient<IUsersService, UsersService>();
+builder.Services.AddTransient<IProfilePicturesService, ProfilePicturesService>();
 builder.Services.AddTransient<IAuthService, AuthService>();
 builder.Services.AddTransient<IMessagesService, MessagesService>();
 builder.Services.AddTransient<IReportsService, ReportsService>();

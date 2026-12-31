@@ -1,12 +1,18 @@
 ﻿using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http;
 
 namespace ScrumDone.Api.DTOs.Users
 {
     public record UserSummaryDto(
         Guid Id,
-        string Name
-        // string? ProfilePictureUrl // don't use it for now
+        string Name,
+        string? ProfilePictureUrl = null
     );
+
+    public class ProfilePictureUploadDto
+    {
+        public required IFormFile File { get; set; }
+    }
 
     public class UserCreateDto
     {

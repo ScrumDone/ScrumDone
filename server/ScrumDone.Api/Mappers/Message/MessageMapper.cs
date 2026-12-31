@@ -42,7 +42,7 @@ namespace ScrumDone.Api.Mappers
 
         private static UserSummaryDto UserSummary(User user)
         {
-            return new UserSummaryDto(user.Id, user.Name);
+            return user.ToSummaryDto();
         }
 
     }

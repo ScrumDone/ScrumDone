@@ -125,7 +125,12 @@ namespace ScrumDone.Api.Services
                     t.Priority != null
                         ? new AssignmentPriorityDto(t.Priority.Id, t.Priority.Name, t.Priority.HexColor, t.Priority.Order)
                         : null,
-                    t.Assignees.Select(a => new UserSummaryDto(a.User.Id, a.User.Name)),
+                    t.Assignees.Select(a => new UserSummaryDto(
+                        a.User.Id,
+                        a.User.Name,
+                        a.User.ProfilePictureUrl != null && a.User.ProfilePictureUrl.StartsWith("avatars/")
+                            ? "/api/users/" + a.User.Id + "/profile-picture?v=" + a.User.UpdatedAt.UtcTicks
+                            : null)),
                     t.Labels.Select(l => new AssignmentLabelDto(
                         l.AssignmentLabel.Id,
                         l.AssignmentLabel.Name,
@@ -175,7 +180,12 @@ namespace ScrumDone.Api.Services
                     t.Priority != null
                         ? new AssignmentPriorityDto(t.Priority.Id, t.Priority.Name, t.Priority.HexColor, t.Priority.Order)
                         : null,
-                    t.Assignees.Select(a => new UserSummaryDto(a.User.Id, a.User.Name)),
+                    t.Assignees.Select(a => new UserSummaryDto(
+                        a.User.Id,
+                        a.User.Name,
+                        a.User.ProfilePictureUrl != null && a.User.ProfilePictureUrl.StartsWith("avatars/")
+                            ? "/api/users/" + a.User.Id + "/profile-picture?v=" + a.User.UpdatedAt.UtcTicks
+                            : null)),
                     t.Labels.Select(l => new AssignmentLabelDto(
                         l.AssignmentLabel.Id,
                         l.AssignmentLabel.Name,
@@ -386,9 +396,7 @@ namespace ScrumDone.Api.Services
                 .Where(u => dto.UserIds.Contains(u.Id))
                 .ToListAsync();
 
-            return users.Select(u => new UserSummaryDto(
-                u.Id, 
-                u.Name));
+            return users.Select(u => u.ToSummaryDto());
         }
 
         public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto, Guid? userId = null)
