@@ -71,6 +71,33 @@ describe('Pliki', () => {
         expect(await screen.findByText('Brak dostępu do pliku albo plik nie istnieje.')).toBeInTheDocument()
     })
 
+    it('pobranie pliku bez uprawnień (403): ten sam komunikat co przy braku pliku', async () => {
+        mockFilesPage([file({})])
+        server.use(http.get(apiUrl('/api/files/f1'), () => problem(403)))
+        const { user } = renderApp('/files')
+
+        await user.click(await screen.findByRole('button', { name: /Pobierz/ }))
+
+        expect(await screen.findByText('Brak dostępu do pliku albo plik nie istnieje.')).toBeInTheDocument()
+    })
+
+    it('cudzy publiczny plik projektu nie pokazuje edycji ani usuwania', async () => {
+        mockFilesPage([
+            file({
+                id: 'f-foreign',
+                name: 'cudzy.pdf',
+                authorId: 'user-2',
+                isPublic: true,
+                projectId: 'p1',
+            }),
+        ])
+        renderApp('/files')
+
+        expect(await screen.findByText('cudzy.pdf')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Edytuj/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Usuń/ })).not.toBeInTheDocument()
+    })
+
     it('pokazuje etykiety pliku i filtruje po nich', async () => {
         mockFilesPage([
             file({

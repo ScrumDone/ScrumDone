@@ -15,7 +15,6 @@ import {
 } from '@heroicons/react/24/outline'
 import { useQueryClient } from '@tanstack/react-query'
 import { deleteFile, downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
-import { ApiError } from '../../api/client'
 import {
   formatFileSize,
   getFileExtension,
@@ -27,6 +26,7 @@ import {
 import { FILES_QUERY_KEY, useAssignmentFiles } from '../../hooks/files/useFiles'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
 import { useIsAdmin } from '../../hooks/users/useIsAdmin'
+import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
 import ImagePreviewModal from '../files/ImagePreviewModal'
 
@@ -300,13 +300,7 @@ export const TaskDescriptionFiles = forwardRef<
 
       triggerBrowserDownload(blob, filename)
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się otworzyć pliku.',
-      )
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'))
     } finally {
       setBusyFileId(null)
     }
@@ -371,8 +365,7 @@ export const TaskDescriptionFiles = forwardRef<
           displayItems.map((item) => {
             if (item.kind === 'remote') {
               const { file } = item
-              const isOwner = Boolean(currentUserId && file.authorId === currentUserId)
-              const canDelete = isOwner || isAdmin || file.isPublic
+              const canDelete = canManageFile(file, currentUserId, isAdmin)
               const isBusy = busyFileId === file.id || isCommitting
               const thumbUrl = thumbUrls[file.id]
               const isImage = isImageExtension(getFileExtension(file.name))

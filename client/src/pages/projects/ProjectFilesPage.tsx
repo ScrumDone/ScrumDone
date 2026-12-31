@@ -7,7 +7,6 @@ import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import ProjectFileRow from '../../components/files/ProjectFileCard';
 import ImagePreviewModal from '../../components/files/ImagePreviewModal';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
-import { ApiError } from '../../api/client';
 import {
   formatFileSize,
   getFileExtension,
@@ -23,6 +22,7 @@ import { useCurrentUser } from '../../hooks/users/useCurrentUser';
 import { useIsAdmin } from '../../hooks/users/useIsAdmin';
 import { useUsers } from '../../hooks/users/useUsers';
 import FileEditModal from '../../components/files/FileEditModal';
+import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess';
 import type { FileDto } from '../../types/file';
 
 type ImagePreviewState = {
@@ -104,7 +104,7 @@ const ProjectFilesPage: React.FC = () => {
           await upload({ file, projectId });
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') return;
-          setActionError(err instanceof ApiError ? err.message : 'Nie udało się wgrać pliku.');
+          setActionError(getFileActionErrorMessage(err, 'Nie udało się wgrać pliku.'));
           return;
         }
       }
@@ -140,13 +140,7 @@ const ProjectFilesPage: React.FC = () => {
 
       triggerBrowserDownload(blob, filename);
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się otworzyć pliku.',
-      );
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'));
     } finally {
       setBusyFileId(null);
     }
@@ -159,13 +153,7 @@ const ProjectFilesPage: React.FC = () => {
       const { blob, filename } = await downloadFile(file.id, file.name);
       triggerBrowserDownload(blob, filename);
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się pobrać pliku.',
-      );
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się pobrać pliku.'));
     } finally {
       setBusyFileId(null);
     }
@@ -175,7 +163,7 @@ const ProjectFilesPage: React.FC = () => {
     if (!window.confirm(`Usunąć plik „${file.name}”?`)) return;
     setActionError(null);
     deleteMutation.mutate(file.id, {
-      onError: (err) => setActionError(err.message || 'Nie udało się usunąć pliku.'),
+      onError: (err) => setActionError(getFileActionErrorMessage(err, 'Nie udało się usunąć pliku.')),
     });
   };
 
@@ -288,11 +276,7 @@ const ProjectFilesPage: React.FC = () => {
                     file={file}
                     authorLabel={resolveAuthor(file.authorId)}
                     currentUserId={currentUserId}
-                    canManage={Boolean(
-                      (currentUserId && file.authorId === currentUserId) ||
-                        isAdmin ||
-                        file.isPublic,
-                    )}
+                    canManage={canManageFile(file, currentUserId, isAdmin)}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}

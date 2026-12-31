@@ -9,7 +9,6 @@ import FileAddModal, { type FileAddPayload } from '../../components/files/FileAd
 import FileEditModal from '../../components/files/FileEditModal'
 import FileLabelsManager from '../../components/files/FileLabelsManager'
 import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
-import { ApiError } from '../../api/client'
 import {
   formatFileSize,
   getFileExtension,
@@ -23,6 +22,7 @@ import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useProjects } from '../../hooks/projects/useProjects'
 import { useFileLabels } from '../../hooks/files/useFileLabels'
+import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
 
 const getTypeFromFilename = (name: string): FileType => {
@@ -156,13 +156,7 @@ const FilesPage: React.FC = () => {
 
       triggerBrowserDownload(blob, filename)
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się otworzyć pliku.',
-      )
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'))
     } finally {
       setBusyFileId(null)
     }
@@ -175,13 +169,7 @@ const FilesPage: React.FC = () => {
       const { blob, filename } = await downloadFile(file.id, file.name)
       triggerBrowserDownload(blob, filename)
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się pobrać pliku.',
-      )
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się pobrać pliku.'))
     } finally {
       setBusyFileId(null)
     }
@@ -191,7 +179,7 @@ const FilesPage: React.FC = () => {
     if (!window.confirm(`Usunąć plik „${file.name}”?`)) return
     setActionError(null)
     deleteMutation.mutate(file.id, {
-      onError: (err) => setActionError(err.message || 'Nie udało się usunąć pliku.'),
+      onError: (err) => setActionError(getFileActionErrorMessage(err, 'Nie udało się usunąć pliku.')),
     })
   }
 
@@ -209,7 +197,7 @@ const FilesPage: React.FC = () => {
       await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY })
       setIsModalOpen(false)
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Nie udało się dodać pliku.')
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się dodać pliku.'))
       throw err
     } finally {
       setIsUploading(false)
@@ -264,11 +252,7 @@ const FilesPage: React.FC = () => {
                     key={file.id}
                     file={file}
                     currentUserId={currentUserId}
-                    canManage={Boolean(
-                      (currentUserId && file.authorId === currentUserId) ||
-                        isAdmin ||
-                        (file.isPublic && file.projectId),
-                    )}
+                    canManage={canManageFile(file, currentUserId, isAdmin)}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}
