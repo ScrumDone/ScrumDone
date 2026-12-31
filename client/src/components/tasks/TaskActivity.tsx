@@ -180,6 +180,11 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
             <textarea
               value={comment}
               onChange={(event) => changeComment(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }}
               readOnly={isSending}
               autoFocus={replyTo !== undefined}
               placeholder={replyTo ? `Odpowiedź do: ${replyTo.authorProfile.name}` : 'Dodaj komentarz...'}

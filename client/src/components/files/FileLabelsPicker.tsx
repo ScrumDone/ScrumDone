@@ -28,7 +28,7 @@ const FileLabelsPicker = ({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2.5 p-0.5">
       {labels.map((label) => {
         const selected = selectedIds.includes(label.id)
         return (
@@ -37,12 +37,12 @@ const FileLabelsPicker = ({
             type="button"
             disabled={disabled}
             onClick={() => toggle(label.id)}
-            className={`rounded-full border px-1 py-0.5 transition ${
-              selected ? 'border-slate-900' : 'border-transparent opacity-70 hover:opacity-100'
+            className={`rounded-full p-0.5 transition ${
+              selected ? 'opacity-100' : 'opacity-70 hover:opacity-100'
             }`}
             aria-pressed={selected}
           >
-            <FileLabelChip label={label} />
+            <FileLabelChip label={label} selected={selected} />
           </button>
         )
       })}

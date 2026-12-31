@@ -110,7 +110,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   };
 
   const dropdownButtonClassName =
-    'flex w-full items-center justify-between rounded-lg border border-slate-100 bg-slate-100 px-3 py-2 text-left text-[15px] outline-none transition-colors hover:border-slate-200 focus:border-scrumdone-blue-main';
+    'flex w-full items-start justify-between gap-2 rounded-lg border border-slate-100 bg-slate-100 px-3 py-2 text-left text-[15px] outline-none transition-colors hover:border-slate-200 focus:border-scrumdone-blue-main';
 
   // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
   const enterToSubmit = getEnterToSubmitProps(() => void handleSave(), !isSubmitting);
@@ -175,7 +175,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                 onClick={() => setIsProjectDropdownOpen((prev) => !prev)}
                 className={dropdownButtonClassName}
               >
-                <span className={projectName ? 'text-slate-900' : 'text-slate-400'}>
+                <span className={`min-w-0 flex-1 whitespace-normal break-words ${projectName ? 'text-slate-900' : 'text-slate-400'}`}>
                   {projectName || 'Bez projektu (plik samodzielny)'}
                 </span>
                 <ChevronDownIcon
@@ -210,7 +210,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                           setProjectName(project.name);
                           setIsProjectDropdownOpen(false);
                         }}
-                        className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-900 transition-colors hover:bg-slate-100"
+                        className="w-full whitespace-normal break-words rounded-lg px-3 py-2 text-left text-sm text-slate-900 transition-colors hover:bg-slate-100"
                       >
                         {project.name}
                       </button>

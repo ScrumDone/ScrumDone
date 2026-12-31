@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { http } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { apiUrl, problem, respond } from '../../test/api'
 import { paged } from '../../test/fixtures'
 import { renderApp, TEST_USER } from '../../test/render'
@@ -88,5 +88,22 @@ describe('Pliki', () => {
 
         expect(screen.getByText('umowa.docx')).toBeInTheDocument()
         expect(screen.queryByText('notatka.txt')).not.toBeInTheDocument()
+    })
+
+    it('zmiana nazwy etykiety otwiera modal zamiast promptu przeglądarki', async () => {
+        mockFilesPage([file({})])
+        respond('get', '/api/file-labels', [{ id: 'l1', name: 'Umowa', hexColor: '#112233' }])
+        const prompt = vi.spyOn(window, 'prompt')
+        const { user } = renderApp('/files')
+
+        await user.click(await screen.findByRole('button', { name: 'Zmień nazwę etykiety Umowa' }))
+
+        expect(prompt).not.toHaveBeenCalled()
+        expect(screen.getByRole('heading', { name: 'Zmień nazwę etykiety' })).toBeInTheDocument()
+        expect(screen.getByLabelText('Nowa nazwa etykiety')).toHaveValue('Umowa')
+
+        await user.click(screen.getByRole('button', { name: 'Anuluj' }))
+        expect(screen.queryByRole('heading', { name: 'Zmień nazwę etykiety' })).not.toBeInTheDocument()
+        prompt.mockRestore()
     })
 })

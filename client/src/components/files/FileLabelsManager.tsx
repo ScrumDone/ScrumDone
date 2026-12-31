@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { useEffect, useState, type FormEvent } from 'react'
+import { PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import {
   useCreateFileLabel,
   useDeleteFileLabel,
   useFileLabels,
   useUpdateFileLabel,
 } from '../../hooks/files/useFileLabels'
+import type { FileLabelDto } from '../../types/file'
 import FileLabelChip from './FileLabelChip'
 
 const FileLabelsManager = () => {
@@ -15,6 +16,9 @@ const FileLabelsManager = () => {
   const deleteLabel = useDeleteFileLabel()
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<FileLabelDto | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [renameError, setRenameError] = useState<string | null>(null)
 
   const handleCreate = async () => {
     const trimmed = name.trim()
@@ -31,14 +35,38 @@ const FileLabelsManager = () => {
     }
   }
 
-  const handleRename = async (id: string, currentName: string) => {
-    const next = window.prompt('Nowa nazwa etykiety', currentName)?.trim()
-    if (!next || next === currentName) return
-    setError(null)
+  const openRename = (label: FileLabelDto) => {
+    setRenaming(label)
+    setRenameValue(label.name)
+    setRenameError(null)
+  }
+
+  const closeRename = () => {
+    if (updateLabel.isPending) return
+    setRenaming(null)
+    setRenameError(null)
+  }
+
+  const handleRenameSave = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!renaming) return
+
+    const next = renameValue.trim()
+    if (!next) {
+      setRenameError('Podaj nazwę etykiety.')
+      return
+    }
+    if (next === renaming.name) {
+      closeRename()
+      return
+    }
+
+    setRenameError(null)
     try {
-      await updateLabel.mutateAsync({ id, dto: { name: next } })
+      await updateLabel.mutateAsync({ id: renaming.id, dto: { name: next } })
+      setRenaming(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zmienić etykiety.')
+      setRenameError(err instanceof Error ? err.message : 'Nie udało się zmienić etykiety.')
     }
   }
 
@@ -51,6 +79,17 @@ const FileLabelsManager = () => {
       setError(err instanceof Error ? err.message : 'Nie udało się usunąć etykiety.')
     }
   }
+
+  useEffect(() => {
+    if (!renaming) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || updateLabel.isPending) return
+      setRenaming(null)
+      setRenameError(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [renaming, updateLabel.isPending])
 
   return (
     <section className="mb-4 rounded-xl border border-slate-200 bg-white p-3">
@@ -81,7 +120,7 @@ const FileLabelsManager = () => {
       <div className="flex flex-wrap gap-2">
         {labels.map((label) => (
           <div key={label.id} className="inline-flex items-center gap-1">
-            <button type="button" onClick={() => void handleRename(label.id, label.name)}>
+            <button type="button" onClick={() => openRename(label)} aria-label={`Zmień nazwę etykiety ${label.name}`}>
               <FileLabelChip label={label} />
             </button>
             <button
@@ -98,6 +137,66 @@ const FileLabelsManager = () => {
           <p className="text-sm text-slate-500">Nie ma jeszcze etykiet plików.</p>
         ) : null}
       </div>
+
+      {renaming ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4" onClick={closeRename}>
+          <form
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-lg"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => void handleRenameSave(event)}
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Zmień nazwę etykiety</h2>
+                <p className="text-sm text-slate-500">{renaming.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeRename}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+                aria-label="Zamknij"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="file-label-rename">
+              Nowa nazwa etykiety
+            </label>
+            <input
+              id="file-label-rename"
+              value={renameValue}
+              onChange={(event) => {
+                setRenameValue(event.target.value)
+                if (renameError) setRenameError(null)
+              }}
+              maxLength={200}
+              autoFocus
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-scrumdone-blue-main"
+            />
+
+            {renameError ? <p className="mt-3 text-sm text-red-600">{renameError}</p> : null}
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeRename}
+                disabled={updateLabel.isPending}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-700"
+              >
+                Anuluj
+              </button>
+              <button
+                type="submit"
+                disabled={updateLabel.isPending}
+                className="rounded-xl bg-scrumdone-blue-main px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+              >
+                {updateLabel.isPending ? 'Zapisywanie…' : 'Zapisz'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </section>
   )
 }
