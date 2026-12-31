@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowDownTrayIcon,
   DocumentTextIcon,
+  PencilSquareIcon,
   PhotoIcon,
   TableCellsIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
+import FileLabelChip from './FileLabelChip';
 import { downloadFile } from '../../api/files';
 import {
   formatFileSize,
@@ -18,9 +20,11 @@ export type ProjectFileRowProps = {
   file: FileDto;
   authorLabel: string;
   currentUserId: string | null;
+  canManage?: boolean;
   isBusy?: boolean;
   onOpen: (file: FileDto) => void;
   onDownload: (file: FileDto) => void;
+  onEdit?: (file: FileDto) => void;
   onDelete: (file: FileDto) => void;
 };
 
@@ -47,13 +51,16 @@ const ProjectFileRow: React.FC<ProjectFileRowProps> = ({
   file,
   authorLabel,
   currentUserId,
+  canManage,
   isBusy = false,
   onOpen,
   onDownload,
+  onEdit,
   onDelete,
 }) => {
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const isOwner = Boolean(currentUserId && file.authorId === currentUserId);
+  const canEdit = canManage ?? isOwner;
   const isImage = isImageExtension(getFileExtension(file.name));
 
   useEffect(() => {
@@ -106,7 +113,19 @@ const ProjectFileRow: React.FC<ProjectFileRowProps> = ({
         >
           {file.name}
         </button>
-        <p className="mt-1 text-xs text-slate-500">{formatFileSize(file.sizeBytes)}</p>
+        <p className="mt-1 text-xs text-slate-500">
+          {formatFileSize(file.sizeBytes)}
+          {file.isPublic ? '' : ' · Prywatny'}
+          {file.assignmentId ? ' · Zadanie' : ''}
+        </p>
+        {file.description ? <p className="mt-1 truncate text-xs text-slate-600">{file.description}</p> : null}
+        {file.labels?.length ? (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {file.labels.map((label) => (
+              <FileLabelChip key={label.id} label={label} />
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="text-sm text-black">{authorLabel}</div>
@@ -122,7 +141,18 @@ const ProjectFileRow: React.FC<ProjectFileRowProps> = ({
           <ArrowDownTrayIcon className="h-4 w-4" />
           Pobierz
         </button>
-        {isOwner ? (
+        {canEdit && onEdit ? (
+          <button
+            type="button"
+            onClick={() => onEdit(file)}
+            disabled={isBusy}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-black hover:border-scrumdone-blue-main hover:text-scrumdone-blue-main disabled:opacity-60"
+          >
+            <PencilSquareIcon className="h-4 w-4" />
+            Edytuj
+          </button>
+        ) : null}
+        {canEdit ? (
           <button
             type="button"
             onClick={() => onDelete(file)}

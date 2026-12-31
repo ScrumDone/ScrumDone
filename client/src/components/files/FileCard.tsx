@@ -5,9 +5,11 @@ import {
     TableCellsIcon,
     PresentationChartBarIcon,
     PhotoIcon,
+    PencilSquareIcon,
     TrashIcon,
 } from '@heroicons/react/24/outline'
 import type { FileItem } from './FilesFilters'
+import FileLabelChip from './FileLabelChip'
 import ImagePreviewModal from './ImagePreviewModal'
 import { downloadFile } from '../../api/files'
 import { getFileExtension, isImageExtension } from '../../constants/files'
@@ -15,23 +17,28 @@ import { getFileExtension, isImageExtension } from '../../constants/files'
 interface FileCardProps {
     file: FileItem
     currentUserId: string | null
+    canManage?: boolean
     isBusy?: boolean
     onOpen: (file: FileItem) => void
     onDownload: (file: FileItem) => void
+    onEdit?: (file: FileItem) => void
     onDelete: (file: FileItem) => void
 }
 
 const FileCard: React.FC<FileCardProps> = ({
     file,
     currentUserId,
+    canManage,
     isBusy = false,
     onOpen,
     onDownload,
+    onEdit,
     onDelete,
 }) => {
     const [thumbUrl, setThumbUrl] = useState<string | null>(null)
     const [isPreviewOpen, setIsPreviewOpen] = useState(false)
     const isOwner = Boolean(currentUserId && file.authorId === currentUserId)
+    const canEdit = canManage ?? isOwner
     const isImage = isImageExtension(getFileExtension(file.name))
 
     useEffect(() => {
@@ -166,7 +173,23 @@ const FileCard: React.FC<FileCardProps> = ({
                                 <span>{file.date}</span>
                             </div>
                         ) : null}
+                        {!file.isPublic ? (
+                            <div className="flex items-center gap-2">
+                                <span className="text-base font-bold leading-none">·</span>
+                                <span>Prywatny</span>
+                            </div>
+                        ) : null}
                     </div>
+                    {file.description ? (
+                        <p className="mt-2 text-sm text-slate-600">{file.description}</p>
+                    ) : null}
+                    {file.labels.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                            {file.labels.map((label) => (
+                                <FileLabelChip key={label.id} label={label} />
+                            ))}
+                        </div>
+                    ) : null}
                 </div>
             </div>
 
@@ -180,7 +203,18 @@ const FileCard: React.FC<FileCardProps> = ({
                     <ArrowDownTrayIcon className="h-4 w-4" />
                     Pobierz
                 </button>
-                {isOwner ? (
+                {canEdit && onEdit ? (
+                    <button
+                        type="button"
+                        onClick={() => onEdit(file)}
+                        disabled={isBusy}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:border-scrumdone-blue-main hover:text-scrumdone-blue-main disabled:opacity-60"
+                    >
+                        <PencilSquareIcon className="h-4 w-4" />
+                        Edytuj
+                    </button>
+                ) : null}
+                {canEdit ? (
                     <button
                         type="button"
                         onClick={() => onDelete(file)}

@@ -27,6 +27,8 @@ export interface FileItem {
     projectId: string | null
     sizeBytes: number
     createdAt: string
+    isPublic: boolean
+    labels: { id: string; name: string; hexColor: string }[]
 }
 
 interface SelectFilterProps {
@@ -38,6 +40,7 @@ interface SelectFilterProps {
 
 interface FilesFiltersProps {
     files: FileItem[]
+    labelOptions?: string[]
     onFilteredFilesChange: (files: FileItem[]) => void
 }
 
@@ -95,10 +98,11 @@ const SelectFilter: React.FC<SelectFilterProps> = ({ labelAll, options, selected
     )
 }
 
-const FilesFilters: React.FC<FilesFiltersProps> = ({ files, onFilteredFilesChange }) => {
+const FilesFilters: React.FC<FilesFiltersProps> = ({ files, labelOptions, onFilteredFilesChange }) => {
     const [searchValue, setSearchValue] = useState('')
     const [selectedProject, setSelectedProject] = useState('')
     const [selectedType, setSelectedType] = useState('')
+    const [selectedLabel, setSelectedLabel] = useState('')
 
     const projects = useMemo(
         () => Array.from(new Set(files.map((file) => file.project ?? 'Bez projektu'))).sort((a, b) =>
@@ -112,19 +116,30 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, onFilteredFilesChang
         [files],
     )
 
+    const labels = useMemo(() => {
+        const fromFiles = files.flatMap((file) => file.labels.map((label) => label.name))
+        return Array.from(new Set([...(labelOptions ?? []), ...fromFiles])).sort((a, b) =>
+            a.localeCompare(b, 'pl-PL'),
+        )
+    }, [files, labelOptions])
+
     const filteredFiles = useMemo(() => {
         const normalizedSearch = normalize(searchValue.trim())
 
         return files.filter((file) => {
             const projectName = file.project ?? 'Bez projektu'
             const matchesSearch =
-                normalizedSearch.length === 0 || normalize(file.name).includes(normalizedSearch)
+                normalizedSearch.length === 0 ||
+                normalize(file.name).includes(normalizedSearch) ||
+                normalize(file.description ?? '').includes(normalizedSearch)
             const matchesProject = selectedProject.length === 0 || projectName === selectedProject
             const matchesType = selectedType.length === 0 || file.type === selectedType
+            const matchesLabel =
+                selectedLabel.length === 0 || file.labels.some((label) => label.name === selectedLabel)
 
-            return matchesSearch && matchesProject && matchesType
+            return matchesSearch && matchesProject && matchesType && matchesLabel
         })
-    }, [files, searchValue, selectedProject, selectedType])
+    }, [files, searchValue, selectedProject, selectedType, selectedLabel])
 
     useEffect(() => {
         onFilteredFilesChange(filteredFiles)
@@ -155,6 +170,13 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, onFilteredFilesChang
                     options={fileTypes}
                     selected={selectedType}
                     onSelect={setSelectedType}
+                />
+
+                <SelectFilter
+                    labelAll="Wszystkie etykiety"
+                    options={labels}
+                    selected={selectedLabel}
+                    onSelect={setSelectedLabel}
                 />
             </div>
         </section>

@@ -26,6 +26,7 @@ import {
 } from '../../constants/files'
 import { FILES_QUERY_KEY, useAssignmentFiles } from '../../hooks/files/useFiles'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
+import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import type { FileDto } from '../../types/file'
 import ImagePreviewModal from '../files/ImagePreviewModal'
 
@@ -97,6 +98,7 @@ export const TaskDescriptionFiles = forwardRef<
 
   const { data, isLoading, isError, error: listError } = useAssignmentFiles(assignmentId)
   const { currentUserId } = useCurrentUser()
+  const isAdmin = useIsAdmin()
 
   const serverFiles = useMemo(() => data?.items ?? [], [data?.items])
 
@@ -370,6 +372,7 @@ export const TaskDescriptionFiles = forwardRef<
             if (item.kind === 'remote') {
               const { file } = item
               const isOwner = Boolean(currentUserId && file.authorId === currentUserId)
+              const canDelete = isOwner || isAdmin || file.isPublic
               const isBusy = busyFileId === file.id || isCommitting
               const thumbUrl = thumbUrls[file.id]
               const isImage = isImageExtension(getFileExtension(file.name))
@@ -404,7 +407,7 @@ export const TaskDescriptionFiles = forwardRef<
                     </div>
                   </button>
 
-                  {isEditing && isOwner ? (
+                  {isEditing && canDelete ? (
                     <button
                       type="button"
                       title="Usuń plik"

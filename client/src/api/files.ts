@@ -4,11 +4,16 @@ import {
   apiErrorFromBody,
   apiGet,
   apiGetBlob,
+  apiPatch,
+  apiPut,
   buildUrl,
   type QueryParamValue,
 } from './client';
 import type {
   FileDto,
+  FileLabelDto,
+  FileLabelsUpdateDto,
+  FileUpdateDto,
   FilesQueryParams,
   PaginatedFilesResponse,
   UploadFileInput,
@@ -27,6 +32,8 @@ function filesQueryToParams(params: FilesQueryParams): Record<string, QueryParam
   if (params.standalone != null) result['standalone'] = params.standalone;
   if (params.projectIds?.length) result['projectIds'] = params.projectIds;
   if (params.assignmentIds?.length) result['assignmentIds'] = params.assignmentIds;
+  if (params.messageIds?.length) result['messageIds'] = params.messageIds;
+  if (params.labelIds?.length) result['labelIds'] = params.labelIds;
 
   return result;
 }
@@ -47,21 +54,19 @@ export function uploadFile(
   input: UploadFileInput,
   options: UploadFileOptions = {},
 ): Promise<FileDto> {
-  const { file, assignmentId, projectId, description } = input;
-
-  if (assignmentId && projectId) {
-    throw new ApiError(
-      'A file can belong to only one of: project, assignment.',
-      400,
-    );
-  }
+  const { file, assignmentId, projectId, messageId, description, isPublic, labelIds } = input;
 
   const formData = new FormData();
   formData.append('File', file);
   if (assignmentId) formData.append('AssignmentId', assignmentId);
   if (projectId) formData.append('ProjectId', projectId);
+  if (messageId) formData.append('MessageId', messageId);
   if (description != null && description !== '') {
     formData.append('Description', description);
+  }
+  if (isPublic != null) formData.append('IsPublic', String(isPublic));
+  for (const labelId of labelIds ?? []) {
+    formData.append('LabelIds', labelId);
   }
 
   const { onProgress, signal } = options;
@@ -128,6 +133,14 @@ export function uploadFile(
 export async function downloadFile(id: string, fallbackName = 'file') {
   const { blob, filename } = await apiGetBlob(`/api/files/${id}`);
   return { blob, filename: filename ?? fallbackName };
+}
+
+export function updateFile(id: string, dto: FileUpdateDto) {
+  return apiPatch<FileDto, FileUpdateDto>(`/api/files/${id}`, dto);
+}
+
+export function updateFileLabels(id: string, dto: FileLabelsUpdateDto) {
+  return apiPut<FileLabelDto[], FileLabelsUpdateDto>(`/api/files/${id}/labels`, dto);
 }
 
 export function deleteFile(id: string) {

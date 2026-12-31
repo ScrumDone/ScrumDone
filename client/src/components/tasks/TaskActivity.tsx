@@ -1,14 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { useQueryClient } from '@tanstack/react-query';
 import Avatar from '../common/Avatar';
 import { MessageEditForm } from './MessageEditForm';
 import { MessageMenu } from './MessageMenu';
 import { ReactionCounts } from './ReactionCounts';
 import { ReactionPicker } from './ReactionPicker';
 import { getMessageTextError } from '../../api/messages';
+import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files';
 import { LIKE_EMOJI } from '../../constants/reactions';
+import { validateUploadFile } from '../../constants/files';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
+import { FILES_QUERY_KEY, useMessageFiles } from '../../hooks/files/useFiles';
 import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
+import type { FileDto } from '../../types/file';
 import type { MessageDto } from '../../types/message';
 import { buildMessageThreads } from '../../utils/messageThreads';
 
@@ -86,6 +91,11 @@ type MessageFormProps = {
 
 const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
   const [comment, setComment] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
   const { displayName } = useCurrentUser();
   const { addMessage } = useAssignmentMessages(assignmentId);
 
@@ -101,20 +111,46 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
     if (addMessage.isError) addMessage.reset();
   };
 
-  const submitComment = (event: FormEvent) => {
+  const addPendingFiles = (fileList: FileList | File[]) => {
+    const next: File[] = [];
+    for (const file of Array.from(fileList)) {
+      const message = validateUploadFile(file);
+      if (message) {
+        setFileError(message);
+        continue;
+      }
+      next.push(file);
+    }
+    if (next.length > 0) {
+      setFileError(null);
+      setPendingFiles((prev) => [...prev, ...next]);
+    }
+  };
+
+  const submitComment = async (event: FormEvent) => {
     event.preventDefault();
     if (!text || isSending) return;
 
-    // Pole czyścimy dopiero po sukcesie, żeby przy błędzie nie stracić wpisanej treści
-    addMessage.mutate(
-      { text, parentMessageId: replyTo?.id ?? null },
-      {
-        onSuccess: () => {
-          setComment('');
-          onClose?.();
-        },
-      },
-    );
+    setUploadError(null);
+    let createdId: string | null = null;
+    try {
+      const created = await addMessage.mutateAsync({ text, parentMessageId: replyTo?.id ?? null });
+      createdId = created.id;
+      for (const file of pendingFiles) {
+        await uploadFile({ file, messageId: created.id });
+      }
+      if (pendingFiles.length > 0) {
+        await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
+      }
+      setComment('');
+      setPendingFiles([]);
+      onClose?.();
+    } catch {
+      if (createdId) {
+        setUploadError('Wiadomość została wysłana, ale nie udało się dodać załączników.');
+        await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
+      }
+    }
   };
 
   return (
@@ -154,7 +190,23 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
             />
 
             <div className="flex items-center gap-1">
-              <button type="button" className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                multiple
+                onChange={(event) => {
+                  if (event.target.files?.length) addPendingFiles(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isSending}
+                aria-label="Dodaj załącznik"
+                className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900 disabled:opacity-60"
+              >
                 <PaperClipIcon className="h-5 w-5" />
               </button>
 
@@ -170,6 +222,25 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
             </div>
           </form>
 
+          {pendingFiles.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+              {pendingFiles.map((file, index) => (
+                <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== index))}
+                    className="text-slate-500 hover:text-red-600"
+                  >
+                    Usuń
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {fileError ? <p className="mt-2 text-sm text-red-600">{fileError}</p> : null}
+          {uploadError ? <p className="mt-2 text-sm text-red-600">{uploadError}</p> : null}
           {errorMessage ? (
             <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage}</p>
           ) : null}
@@ -204,6 +275,18 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
     toggleReaction,
   } = useAssignmentMessages(assignmentId);
   const { currentUserId } = useCurrentUser();
+  const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
+  const { data: messageFilesPage } = useMessageFiles(messageIds);
+  const filesByMessageId = useMemo(() => {
+    const map = new Map<string, FileDto[]>();
+    for (const file of messageFilesPage?.items ?? []) {
+      if (!file.messageId) continue;
+      const list = map.get(file.messageId) ?? [];
+      list.push(file);
+      map.set(file.messageId, list);
+    }
+    return map;
+  }, [messageFilesPage?.items]);
   // Otwarty formularz odpowiedzi; naraz może być tylko jeden
   const [replyTarget, setReplyTarget] = useState<{ threadId: string; message: MessageDto } | null>(null);
   const [expandedThreadIds, setExpandedThreadIds] = useState<string[]>([]);
@@ -243,6 +326,7 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
   const getBlockProps = (threadId: string, message: MessageDto) => ({
     assignmentId,
     message,
+    attachments: filesByMessageId.get(message.id) ?? [],
     isOwn: message.authorProfile.id === currentUserId,
     isHighlighted: highlightedId === message.id,
     isDeleting: removeMessage.isPending && removeMessage.variables === message.id,
@@ -354,6 +438,7 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
 type MessageBlockProps = {
   assignmentId: string;
   message: MessageDto;
+  attachments: FileDto[];
   /** Wiadomość, na którą to jest odpowiedź. */
   parent?: MessageDto | undefined;
   /** Czy autorem jest zalogowany użytkownik. */
@@ -372,6 +457,7 @@ type MessageBlockProps = {
 const MessageBlock = ({
   assignmentId,
   message,
+  attachments,
   parent,
   isOwn,
   isHighlighted,
@@ -434,7 +520,28 @@ const MessageBlock = ({
             {message.isDeleted ? (
               <p className="italic text-slate-400">Wiadomość usunięta</p>
             ) : (
-              <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+              <>
+                <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+                {attachments.length > 0 ? (
+                  <ul className="mt-2 space-y-1">
+                    {attachments.map((file) => (
+                      <li key={file.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void downloadFile(file.id, file.name).then(({ blob, filename }) => {
+                              triggerBrowserDownload(blob, filename);
+                            });
+                          }}
+                          className="text-sm text-scrumdone-blue-main hover:underline"
+                        >
+                          {file.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
             )}
           </div>
         )}

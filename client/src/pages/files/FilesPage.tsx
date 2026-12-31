@@ -6,6 +6,8 @@ import TopBar from '../../components/layout/TopBar'
 import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters'
 import FileCard from '../../components/files/FileCard'
 import FileAddModal, { type FileAddPayload } from '../../components/files/FileAddModal'
+import FileEditModal from '../../components/files/FileEditModal'
+import FileLabelsManager from '../../components/files/FileLabelsManager'
 import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
 import { ApiError } from '../../api/client'
 import {
@@ -17,8 +19,10 @@ import {
 import { FILES_QUERY_KEY, useLibraryFiles } from '../../hooks/files/useFiles'
 import { useDeleteFile } from '../../hooks/files/useDeleteFile'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
+import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useProjects } from '../../hooks/projects/useProjects'
+import { useFileLabels } from '../../hooks/files/useFileLabels'
 import type { FileDto } from '../../types/file'
 
 const getTypeFromFilename = (name: string): FileType => {
@@ -70,10 +74,13 @@ const FilesPage: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false)
   const [busyFileId, setBusyFileId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [editingFile, setEditingFile] = useState<FileDto | null>(null)
 
   const { items, isLoading, isError, error: listError } = useLibraryFiles()
+  const { data: fileLabels = [] } = useFileLabels()
   const deleteMutation = useDeleteFile()
   const { currentUserId } = useCurrentUser()
+  const isAdmin = useIsAdmin()
   const { data: usersPage } = useUsers(1, 100)
   const { data: projectsPage } = useProjects({ page: 1, limit: 100 })
 
@@ -112,6 +119,9 @@ const FilesPage: React.FC = () => {
         size: formatFileSize(file.sizeBytes),
         sizeBytes: file.sizeBytes,
         createdAt: file.createdAt,
+        ...(file.description ? { description: file.description } : {}),
+        isPublic: file.isPublic,
+        labels: file.labels ?? [],
       }
     },
     [authorNameById, currentUserId, projectNameById],
@@ -192,6 +202,9 @@ const FilesPage: React.FC = () => {
       await uploadFile({
         file: payload.file,
         ...(payload.projectId ? { projectId: payload.projectId } : {}),
+        ...(payload.description ? { description: payload.description } : {}),
+        ...(payload.isPublic != null ? { isPublic: payload.isPublic } : {}),
+        ...(payload.labelIds?.length ? { labelIds: payload.labelIds } : {}),
       })
       await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY })
       setIsModalOpen(false)
@@ -224,7 +237,13 @@ const FilesPage: React.FC = () => {
             </button>
           </div>
 
-          <FilesFilters files={allFiles} onFilteredFilesChange={handleFilteredFilesChange} />
+          <FileLabelsManager />
+
+          <FilesFilters
+            files={allFiles}
+            labelOptions={fileLabels.map((label) => label.name)}
+            onFilteredFilesChange={handleFilteredFilesChange}
+          />
 
           {actionError ? <p className="mt-4 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (
@@ -245,9 +264,18 @@ const FilesPage: React.FC = () => {
                     key={file.id}
                     file={file}
                     currentUserId={currentUserId}
+                    canManage={Boolean(
+                      (currentUserId && file.authorId === currentUserId) ||
+                        isAdmin ||
+                        (file.isPublic && file.projectId),
+                    )}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}
+                    onEdit={(f) => {
+                      const source = items.find((item) => item.id === f.id)
+                      if (source) setEditingFile(source)
+                    }}
                     onDelete={handleDelete}
                   />
                 ))}
@@ -273,6 +301,8 @@ const FilesPage: React.FC = () => {
         }}
         onSave={handleAddFile}
       />
+
+      <FileEditModal file={editingFile} onClose={() => setEditingFile(null)} />
     </div>
   )
 }

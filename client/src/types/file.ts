@@ -3,6 +3,12 @@ import type { PagedResult } from './api';
 /** Max size aligned with backend FilesService.MaxFileSizeBytes. */
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 
+export type FileLabelDto = {
+  id: string;
+  name: string;
+  hexColor: string;
+};
+
 export type FileDto = {
   id: string;
   name: string;
@@ -14,11 +20,14 @@ export type FileDto = {
   projectId: string | null;
   assignmentId: string | null;
   messageId: string | null;
+  labels: FileLabelDto[];
 };
 
 export type FilesQueryParams = {
   projectIds?: string[];
   assignmentIds?: string[];
+  messageIds?: string[];
+  labelIds?: string[];
   standalone?: boolean;
   page?: number;
   /** 1–100, default 50 on backend. */
@@ -31,5 +40,27 @@ export type UploadFileInput = {
   file: File;
   assignmentId?: string;
   projectId?: string;
+  messageId?: string;
   description?: string;
+  isPublic?: boolean;
+  labelIds?: string[];
+};
+
+export type FileUpdateDto = {
+  description?: string | null;
+  isPublic?: boolean;
+};
+
+export type FileLabelsUpdateDto = {
+  labelIds: string[];
+};
+
+export type FileLabelCreateDto = {
+  name: string;
+  hexColor?: string;
+};
+
+export type FileLabelUpdateDto = {
+  name?: string | null;
+  hexColor?: string | null;
 };

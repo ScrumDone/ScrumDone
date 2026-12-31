@@ -18,6 +18,7 @@ const file = (overrides: Partial<FileDto>): FileDto => ({
     projectId: null,
     assignmentId: null,
     messageId: null,
+    labels: [],
     ...overrides,
 })
 
@@ -32,6 +33,8 @@ function mockFilesPage(files: FileDto[]) {
     )
     respond('get', '/api/users', paged([TEST_USER]))
     respond('get', '/api/projects', paged([]))
+    respond('get', '/api/file-labels', [])
+    respond('get', `/api/users/${TEST_USER.id}/roles`, [])
 }
 
 describe('Pliki', () => {
@@ -66,5 +69,24 @@ describe('Pliki', () => {
         await user.click(await screen.findByRole('button', { name: /Pobierz/ }))
 
         expect(await screen.findByText('Brak dostępu do pliku albo plik nie istnieje.')).toBeInTheDocument()
+    })
+
+    it('pokazuje etykiety pliku i filtruje po nich', async () => {
+        mockFilesPage([
+            file({
+                labels: [{ id: 'l1', name: 'Umowa', hexColor: '#112233' }],
+            }),
+            file({ id: 'f2', name: 'notatka.txt' }),
+        ])
+        const { user } = renderApp('/files')
+
+        expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
+        expect(screen.getByText('Umowa')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Wszystkie etykiety' }))
+        await user.click(screen.getByRole('button', { name: 'Umowa' }))
+
+        expect(screen.getByText('umowa.docx')).toBeInTheDocument()
+        expect(screen.queryByText('notatka.txt')).not.toBeInTheDocument()
     })
 })

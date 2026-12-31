@@ -5,12 +5,17 @@ import {
   ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline';
 import { useProjects } from '../../hooks/projects/useProjects';
+import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { MAX_FILE_SIZE_BYTES, validateUploadFile } from '../../constants/files';
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
+import FileLabelsPicker from './FileLabelsPicker';
 
 export type FileAddPayload = {
   file: File;
   projectId?: string;
+  description?: string;
+  isPublic?: boolean;
+  labelIds?: string[];
 };
 
 type FileAddModalProps = {
@@ -27,11 +32,15 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   onSave,
 }) => {
   const { data: projectsData } = useProjects({ page: 1, limit: 100 }, { enabled: isOpen });
+  const { data: labels = [] } = useFileLabels(isOpen);
   const projects = projectsData?.items ?? [];
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [projectId, setProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
+  const [description, setDescription] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [labelIds, setLabelIds] = useState<string[]>([]);
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -58,6 +67,9 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
     setSelectedFile(null);
     setProjectId('');
     setProjectName('');
+    setDescription('');
+    setIsPublic(true);
+    setLabelIds([]);
     setValidationError(null);
     setIsProjectDropdownOpen(false);
   };
@@ -90,6 +102,9 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
     await onSave({
       file: selectedFile,
       ...(projectId ? { projectId } : {}),
+      ...(description.trim() ? { description: description.trim() } : {}),
+      isPublic,
+      ...(labelIds.length ? { labelIds } : {}),
     });
     resetForm();
   };
@@ -204,6 +219,31 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                 </div>
               ) : null}
             </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-700">Opis (opcjonalnie)</label>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={3}
+              maxLength={500}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-scrumdone-blue-main"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(event) => setIsPublic(event.target.checked)}
+            />
+            Plik publiczny
+          </label>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-700">Etykiety</p>
+            <FileLabelsPicker labels={labels} selectedIds={labelIds} onChange={setLabelIds} disabled={isSubmitting} />
           </div>
 
           {validationError ? <p className="text-sm text-red-600">{validationError}</p> : null}

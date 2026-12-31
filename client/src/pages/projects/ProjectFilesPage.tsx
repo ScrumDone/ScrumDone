@@ -20,7 +20,9 @@ import { useProjectFiles } from '../../hooks/files/useFiles';
 import { useFileUpload } from '../../hooks/files/useFileUpload';
 import { useDeleteFile } from '../../hooks/files/useDeleteFile';
 import { useCurrentUser } from '../../hooks/users/useCurrentUser';
+import { useIsAdmin } from '../../hooks/users/useIsAdmin';
 import { useUsers } from '../../hooks/users/useUsers';
+import FileEditModal from '../../components/files/FileEditModal';
 import type { FileDto } from '../../types/file';
 
 type ImagePreviewState = {
@@ -38,11 +40,13 @@ const ProjectFilesPage: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImagePreviewState | null>(null);
+  const [editingFile, setEditingFile] = useState<FileDto | null>(null);
 
   const { data, isLoading, isError, error: listError } = useProjectFiles(projectId);
   const { upload, cancel, progress, isUploading, error: uploadError, retry } = useFileUpload();
   const deleteMutation = useDeleteFile();
   const { currentUserId } = useCurrentUser();
+  const isAdmin = useIsAdmin();
   const { data: usersPage } = useUsers(1, 100);
 
   const files = data?.items ?? [];
@@ -284,9 +288,15 @@ const ProjectFilesPage: React.FC = () => {
                     file={file}
                     authorLabel={resolveAuthor(file.authorId)}
                     currentUserId={currentUserId}
+                    canManage={Boolean(
+                      (currentUserId && file.authorId === currentUserId) ||
+                        isAdmin ||
+                        file.isPublic,
+                    )}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}
+                    onEdit={setEditingFile}
                     onDelete={handleDelete}
                   />
                 ))}
@@ -304,6 +314,8 @@ const ProjectFilesPage: React.FC = () => {
         description={preview?.description ?? ''}
         onClose={closePreview}
       />
+
+      <FileEditModal file={editingFile} onClose={() => setEditingFile(null)} />
     </div>
   );
 };

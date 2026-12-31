@@ -10,6 +10,7 @@ function hasFilesQueryContext(params: FilesQueryParams): boolean {
   return Boolean(
     params.assignmentIds?.length ||
       params.projectIds?.length ||
+      params.messageIds?.length ||
       params.standalone != null,
   );
 }
@@ -33,6 +34,13 @@ export function useProjectFiles(projectId: string, enabled = true) {
   return useFiles(
     { projectIds: projectId ? [projectId] : [], limit: 50 },
     enabled && Boolean(projectId),
+  );
+}
+
+export function useMessageFiles(messageIds: string[], enabled = true) {
+  return useFiles(
+    { messageIds, limit: 100 },
+    enabled && messageIds.length > 0,
   );
 }
 
