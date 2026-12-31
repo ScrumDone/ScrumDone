@@ -125,6 +125,7 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 });
 
 builder.Services.AddTransient<IFilesService, FilesService>();
+builder.Services.AddTransient<IFileLabelsService, FileLabelsService>();
 
 builder.Services.AddTransient<ICompaniesService, CompaniesService>();
 builder.Services.AddTransient<IProjectsService, ProjectsService>();
