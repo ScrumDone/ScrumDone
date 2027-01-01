@@ -35,6 +35,12 @@ namespace ScrumDone.Api.DTOs.Files
         public List<Guid> LabelIds { get; set; } = [];
     }
 
+    public class FileAccessUpdateDto
+    {
+        public List<Guid> Add { get; set; } = [];
+        public List<Guid> Remove { get; set; } = [];
+    }
+
     public class FileUpdateDto
     {
         private readonly HashSet<string> _setProperties = new();

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Files;
+using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Services;
 using ScrumDone.Api.Utilities;
 
@@ -55,7 +56,8 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            return Ok(await _filesService.ListAsync(query, userId, User.IsInRole(AppRoles.Standard)));
+            return Ok(await _filesService.ListAsync(
+                query, userId, User.IsInRole(AppRoles.Standard), User.IsInRole(AppRoles.Admin)));
         }
 
         // (the file itself, as a download)
@@ -70,7 +72,8 @@ namespace ScrumDone.Api.Controllers
                 return Unauthorized();
             }
 
-            var (response, name) = await _filesService.DownloadAsync(id, userId, User.IsInRole(AppRoles.Standard), ct);
+            var (response, name) = await _filesService.DownloadAsync(
+                id, userId, User.IsInRole(AppRoles.Standard), User.IsInRole(AppRoles.Admin), ct);
 
             Response.RegisterForDispose(response);                       // releases the bucket connection when done
             return File(response.ResponseStream, "application/octet-stream", name);   // a name makes it an attachment
@@ -127,6 +130,39 @@ namespace ScrumDone.Api.Controllers
             }
 
             return Ok(await _filesService.UpdateLabelsAsync(id, dto, userId, User.IsInRole(AppRoles.Admin)));
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpGet("{id:guid}/access")]
+        [ProducesResponseType(typeof(IEnumerable<UserSummaryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAccess([FromRoute] Guid id)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _filesService.GetAccessAsync(id, userId, User.IsInRole(AppRoles.Admin)));
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpPatch("{id:guid}/access")]
+        [ProducesResponseType(typeof(IEnumerable<UserSummaryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateAccess(
+            [FromRoute] Guid id,
+            [FromBody] FileAccessUpdateDto dto,
+            [FromServices] IValidator<FileAccessUpdateDto> validator)
+        {
+            await validator.ValidateAndThrowAsync(dto);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _filesService.UpdateAccessAsync(id, dto, userId, User.IsInRole(AppRoles.Admin)));
         }
 
         // multipart clients send LabelIds as repeated form fields; the default binder

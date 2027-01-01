@@ -106,6 +106,8 @@ public class EndpointRolesTests
         new("PATCH", "api/files/{id}", Access.Everyone),
         new("DELETE", "api/files/{id}", Access.Everyone),
         new("PUT", "api/files/{id}/labels", Access.Everyone),
+        new("GET", "api/files/{id}/access", Access.Everyone),
+        new("PATCH", "api/files/{id}/access", Access.Everyone),
 
         new("GET", "api/file-labels", Access.Everyone),
         new("POST", "api/file-labels", Access.Everyone),

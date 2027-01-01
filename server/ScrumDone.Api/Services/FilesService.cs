@@ -7,9 +7,12 @@ using Amazon.S3.Model;
 using StoredFile = ScrumDone.Api.Data.File;   // avoids a clash with System.IO.File
 using Microsoft.Extensions.Options;
 using ScrumDone.Api.Data;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Files;
+using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Exceptions;
+using ScrumDone.Api.Mappers;
 using Microsoft.EntityFrameworkCore;
 
 namespace ScrumDone.Api.Services
@@ -145,18 +148,9 @@ namespace ScrumDone.Api.Services
             }
         }
 
-        public async Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId, bool isStandardUser)
+        public async Task<PagedResultDto<FileDto>> ListAsync(FilesQueryDto query, Guid userId, bool isStandardUser, bool isAdmin)
         {
-            var files = _context.Files.AsNoTracking().AsQueryable();
-
-            if (isStandardUser)
-            {
-                files = files.Where(f =>
-                    f.AuthorId == userId ||
-                    (f.ProjectId != null && f.Project!.TeamMembers.Any(tm => tm.UserId == userId)) ||
-                    (f.AssignmentId != null && f.Assignment!.Project.TeamMembers.Any(tm => tm.UserId == userId)) ||
-                    (f.MessageId != null && f.Message!.Assignment.Project.TeamMembers.Any(tm => tm.UserId == userId)));
-            }
+            var files = ApplyReadAccess(_context.Files.AsNoTracking().AsQueryable(), userId, isStandardUser, isAdmin);
 
             if (query.ProjectIds?.Any() == true)
             {
@@ -217,22 +211,14 @@ namespace ScrumDone.Api.Services
             return new PagedResultDto<FileDto>(items, query.Page, query.Limit, total);
         }
 
-        public async Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, bool isStandardUser, CancellationToken ct)
+        public async Task<(GetObjectResponse Object, string Name)> DownloadAsync(Guid id, Guid userId, bool isStandardUser, bool isAdmin, CancellationToken ct)
         {
             var file = await _context.Files.AsNoTracking()
                 .FirstOrDefaultAsync(f => f.Id == id, ct)
                 ?? throw new NotFoundException(nameof(StoredFile), id);
 
-            if (isStandardUser)
-            {
-                var hasAccess = file.AuthorId == userId
-                    || (file.ProjectId != null && await _context.Projects.AnyAsync(p => p.Id == file.ProjectId && p.TeamMembers.Any(tm => tm.UserId == userId), ct))
-                    || (file.AssignmentId != null && await _context.Assignments.AnyAsync(a => a.Id == file.AssignmentId && a.Project.TeamMembers.Any(tm => tm.UserId == userId), ct))
-                    || (file.MessageId != null && await _context.Messages.AnyAsync(m => m.Id == file.MessageId && m.Assignment.Project.TeamMembers.Any(tm => tm.UserId == userId), ct));
-
-                if (!hasAccess)
-                    throw new UnauthorizedAccessException();
-            }
+            if (!await CanReadAsync(file, userId, isStandardUser, isAdmin, ct))
+                throw new UnauthorizedAccessException();
 
             var response = await _s3.GetObjectAsync(_options.BucketName, file.FilePath, ct);
             return (response, file.OldFileName);
@@ -304,6 +290,174 @@ namespace ScrumDone.Api.Services
 
             await _context.SaveChangesAsync();
             return labels.Select(l => new FileLabelDto(l.Id, l.Name, l.HexColor));
+        }
+
+        public async Task<IEnumerable<UserSummaryDto>> GetAccessAsync(Guid id, Guid userId, bool isAdmin)
+        {
+            var file = await LoadManagedFileAsync(id, userId, isAdmin);
+            return await LoadAccessUsersAsync(file.Id);
+        }
+
+        public async Task<IEnumerable<UserSummaryDto>> UpdateAccessAsync(Guid id, FileAccessUpdateDto dto, Guid userId, bool isAdmin)
+        {
+            var file = await LoadManagedFileAsync(id, userId, isAdmin);
+
+            var addIds = dto.Add.Distinct().ToList();
+            var removeIds = dto.Remove.Distinct().ToHashSet();
+
+            if (addIds.Count > 0)
+            {
+                var users = await _context.Users
+                    .Where(u => addIds.Contains(u.Id))
+                    .ToListAsync();
+
+                if (users.Count != addIds.Count)
+                {
+                    var missing = addIds.Except(users.Select(u => u.Id)).First();
+                    throw new NotFoundException(nameof(User), missing);
+                }
+
+                foreach (var target in users)
+                {
+                    if (!await CanGrantAccessAsync(file, target.Id))
+                        throw new BadRequestException("The user does not have access to this file view.");
+                }
+
+                var existingIds = file.PermitedUsers.Select(r => r.UserId).ToHashSet();
+                foreach (var targetId in addIds.Where(targetId => targetId != file.AuthorId && !existingIds.Contains(targetId)))
+                {
+                    file.PermitedUsers.Add(new FileAccessMTMRelation { UserId = targetId });
+                }
+            }
+
+            if (removeIds.Count > 0)
+            {
+                var toRemove = file.PermitedUsers.Where(r => removeIds.Contains(r.UserId)).ToList();
+                _context.FileAccessMTMTable.RemoveRange(toRemove);
+            }
+
+            await _context.SaveChangesAsync();
+            return await LoadAccessUsersAsync(file.Id);
+        }
+
+        private static IQueryable<StoredFile> ApplyReadAccess(
+            IQueryable<StoredFile> files, Guid userId, bool isStandardUser, bool isAdmin)
+        {
+            if (isAdmin)
+                return files;
+
+            if (!isStandardUser)
+            {
+                return files.Where(f =>
+                    f.AuthorId == userId
+                    || f.IsPublic
+                    || f.PermitedUsers.Any(p => p.UserId == userId));
+            }
+
+            return files.Where(f =>
+                f.AuthorId == userId
+                || (
+                    (f.IsPublic || f.PermitedUsers.Any(p => p.UserId == userId))
+                    && (
+                        (f.ProjectId == null && f.AssignmentId == null && f.MessageId == null)
+                        || (f.ProjectId != null && f.Project!.TeamMembers.Any(tm => tm.UserId == userId))
+                        || (f.AssignmentId != null && f.Assignment!.Project.TeamMembers.Any(tm => tm.UserId == userId))
+                        || (f.MessageId != null && f.Message!.Assignment.Project.TeamMembers.Any(tm => tm.UserId == userId))
+                    )
+                ));
+        }
+
+        private async Task<bool> CanReadAsync(StoredFile file, Guid userId, bool isStandardUser, bool isAdmin, CancellationToken ct)
+        {
+            if (isAdmin || file.AuthorId == userId)
+                return true;
+
+            var permitted = file.IsPublic
+                || await _context.FileAccessMTMTable.AnyAsync(p => p.FileId == file.Id && p.UserId == userId, ct);
+            if (!permitted)
+                return false;
+
+            if (!isStandardUser)
+                return true;
+
+            return await HasViewAccessAsync(file, userId, treatPrivilegedAsViewer: false, ct);
+        }
+
+        private async Task<StoredFile> LoadManagedFileAsync(Guid id, Guid userId, bool isAdmin)
+        {
+            var file = await _context.Files
+                .Include(f => f.PermitedUsers)
+                .Include(f => f.Assignment)
+                .Include(f => f.Message)
+                    .ThenInclude(m => m!.Assignment)
+                .FirstOrDefaultAsync(f => f.Id == id)
+                ?? throw new NotFoundException(nameof(StoredFile), id);
+
+            if (!isAdmin && file.AuthorId != userId)
+                throw new UnauthorizedAccessException();
+
+            return file;
+        }
+
+        private async Task<List<UserSummaryDto>> LoadAccessUsersAsync(Guid fileId)
+        {
+            var users = await _context.FileAccessMTMTable
+                .AsNoTracking()
+                .Where(r => r.FileId == fileId)
+                .Select(r => r.User)
+                .ToListAsync();
+
+            return users.Select(u => u.ToSummaryDto()).ToList();
+        }
+
+        private async Task<bool> CanGrantAccessAsync(StoredFile file, Guid targetUserId)
+        {
+            return await HasViewAccessAsync(file, targetUserId, treatPrivilegedAsViewer: true);
+        }
+
+        private async Task<bool> HasViewAccessAsync(
+            StoredFile file, Guid userId, bool treatPrivilegedAsViewer, CancellationToken ct = default)
+        {
+            if (treatPrivilegedAsViewer && await IsPrivilegedViewerAsync(userId, ct))
+                return true;
+
+            if (file.ProjectId == null && file.AssignmentId == null && file.MessageId == null)
+                return true;
+
+            var projectId = file.ProjectId
+                ?? file.Assignment?.ProjectId
+                ?? file.Message?.Assignment.ProjectId;
+
+            if (projectId == null && file.AssignmentId != null)
+            {
+                projectId = await _context.Assignments
+                    .Where(a => a.Id == file.AssignmentId)
+                    .Select(a => (Guid?)a.ProjectId)
+                    .FirstOrDefaultAsync(ct);
+            }
+
+            if (projectId == null && file.MessageId != null)
+            {
+                projectId = await _context.Messages
+                    .Where(m => m.Id == file.MessageId)
+                    .Select(m => (Guid?)m.Assignment.ProjectId)
+                    .FirstOrDefaultAsync(ct);
+            }
+
+            return projectId != null
+                && await _context.Projects.AnyAsync(
+                    p => p.Id == projectId && p.TeamMembers.Any(tm => tm.UserId == userId), ct);
+        }
+
+        private async Task<bool> IsPrivilegedViewerAsync(Guid userId, CancellationToken ct)
+        {
+            return await (
+                from userRole in _context.UserRoles
+                join role in _context.Roles on userRole.RoleId equals role.Id
+                where userRole.UserId == userId
+                    && (role.Name == AppRoles.Admin || role.Name == AppRoles.Manager)
+                select role.Name
+            ).AnyAsync(ct);
         }
 
         private async Task<List<FileLabel>> ResolveLabelsAsync(IEnumerable<Guid>? labelIds, CancellationToken ct = default)
