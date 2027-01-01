@@ -13,6 +13,7 @@ namespace ScrumDone.Api.DTOs.Files
         public IEnumerable<Guid>? MessageIds { get; set; }
         public IEnumerable<Guid>? LabelIds { get; set; }
         public bool? Standalone { get; set; } = false;
+        public bool? Unassigned { get; set; }
         
         public int Page { get; set; } = 1;
         public int Limit { get; set; } = 50;
