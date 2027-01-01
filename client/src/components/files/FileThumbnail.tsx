@@ -1,6 +1,6 @@
 import { useCallback, type ReactNode } from 'react'
 import { getFileExtension, getImageMimeType } from '../../constants/files'
-import { useFileImage } from '../../hooks/files/useFileImage'
+import { useFileThumbnail } from '../../hooks/files/useFileImage'
 import { useInView } from '../../hooks/files/useInView'
 
 type FileThumbnailProps = {
@@ -10,11 +10,11 @@ type FileThumbnailProps = {
   className?: string
 }
 
-/** Miniatura obrazu: pobiera plik dopiero, gdy kafelek zbliży się do ekranu, i trzyma go w cache. */
+/** Miniatura obrazu: pobiera ją dopiero, gdy kafelek zbliży się do ekranu, i trzyma w cache. */
 const FileThumbnail = ({ file, fallback, className = '' }: FileThumbnailProps) => {
   const isImage = getImageMimeType(getFileExtension(file.name)) !== null
   const { ref: viewRef, inView } = useInView()
-  const { data: blob } = useFileImage(file, isImage && inView)
+  const { data: blob } = useFileThumbnail(file, isImage && inView)
 
   const imageRef = useCallback(
     (element: HTMLImageElement | null) => {

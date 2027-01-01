@@ -4,8 +4,6 @@ type FilesListFooterProps = {
   hasMore: boolean
   isLoadingMore: boolean
   onLoadMore: () => void
-  /** Filtry, które działają w przeglądarce, czyli tylko na wczytanych plikach. */
-  localFilters: string
 }
 
 const FilesListFooter = ({
@@ -14,14 +12,13 @@ const FilesListFooter = ({
   hasMore,
   isLoadingMore,
   onLoadMore,
-  localFilters,
 }: FilesListFooterProps) => {
   if (!hasMore) return null
 
   return (
     <div className="mt-6 flex flex-col items-center gap-2 text-center">
       <p className="text-sm text-slate-500">
-        Wczytano {loadedCount} z {totalCount} plików. {localFilters} obejmują tylko wczytane pliki.
+        Wczytano {loadedCount} z {totalCount} plików.
       </p>
       <button
         type="button"

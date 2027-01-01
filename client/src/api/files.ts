@@ -9,6 +9,7 @@ import {
   buildUrl,
   type QueryParamValue,
 } from './client';
+import { createImageThumbnail } from '../lib/imageThumbnail';
 import type { UserSummary } from '../types/user';
 import type {
   FileDto,
@@ -40,6 +41,9 @@ function filesQueryToParams(params: FilesQueryParams): Record<string, QueryParam
   if (params.assignmentIds?.length) result['assignmentIds'] = params.assignmentIds;
   if (params.messageIds?.length) result['messageIds'] = params.messageIds;
   if (params.labelIds?.length) result['labelIds'] = params.labelIds;
+  if (params.search) result['search'] = params.search;
+  if (params.extensions?.length) result['extensions'] = params.extensions;
+  if (params.excludedExtensions?.length) result['excludedExtensions'] = params.excludedExtensions;
 
   return result;
 }
@@ -56,7 +60,7 @@ export type UploadFileOptions = {
   signal?: AbortSignal;
 };
 
-export function uploadFile(
+export async function uploadFile(
   input: UploadFileInput,
   options: UploadFileOptions = {},
 ): Promise<FileDto> {
@@ -64,6 +68,8 @@ export function uploadFile(
 
   const formData = new FormData();
   formData.append('File', file);
+  const thumbnail = await createImageThumbnail(file);
+  if (thumbnail) formData.append('Thumbnail', thumbnail, 'thumbnail.jpg');
   if (assignmentId) formData.append('AssignmentId', assignmentId);
   if (projectId) formData.append('ProjectId', projectId);
   if (messageId) formData.append('MessageId', messageId);
@@ -139,6 +145,12 @@ export function uploadFile(
 export async function downloadFile(id: string, fallbackName = 'file') {
   const { blob, filename } = await apiGetBlob(`/api/files/${id}`);
   return { blob, filename: filename ?? fallbackName };
+}
+
+/** 404, gdy plik nie ma miniatury (np. dodano go, zanim powstały). */
+export async function downloadFileThumbnail(id: string) {
+  const { blob } = await apiGetBlob(`/api/files/${id}/thumbnail`);
+  return blob.slice(0, blob.size, 'image/jpeg');
 }
 
 export function updateFile(id: string, dto: FileUpdateDto) {

@@ -31,6 +31,11 @@ export type FilesQueryParams = {
   /** true – tylko ogólne, false – tylko przypięte, 'all' – jedne i drugie. Bez parametru backend przyjmuje false. */
   standalone?: boolean | 'all';
   unassigned?: boolean;
+  /** Fragment nazwy albo opisu. */
+  search?: string;
+  /** Bez kropki, np. pdf. */
+  extensions?: string[];
+  excludedExtensions?: string[];
   page?: number;
   /** 1–100, default 50 on backend. */
   limit?: number;

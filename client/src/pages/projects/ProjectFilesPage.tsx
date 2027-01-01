@@ -8,16 +8,15 @@ import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import ProjectFileRow from '../../components/files/ProjectFileCard';
 import ImagePreviewModal from '../../components/files/ImagePreviewModal';
 import FilesListFooter from '../../components/files/FilesListFooter';
-import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters';
+import FilesFilters from '../../components/files/FilesFilters';
 import FileVisibilityToggle from '../../components/files/FileVisibilityToggle';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import {
   formatFileSize,
-  getFileExtension,
   MAX_FILE_SIZE_BYTES,
   validateUploadFile,
 } from '../../constants/files';
-import { useProjectFiles } from '../../hooks/files/useFiles';
+import { NO_FILE_FILTERS, useProjectFiles } from '../../hooks/files/useFiles';
 import { useImagePreview } from '../../hooks/files/useImagePreview';
 import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { useFileUpload } from '../../hooks/files/useFileUpload';
@@ -30,38 +29,6 @@ import { openFile as openStoredFile } from '../../lib/openFile';
 import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess';
 import type { FileDto } from '../../types/file';
 
-const getTypeFromFilename = (name: string): FileType => {
-  const ext = getFileExtension(name);
-  switch (ext) {
-    case 'pdf':
-      return 'PDF';
-    case 'doc':
-    case 'docx':
-      return 'Word';
-    case 'xls':
-    case 'xlsx':
-      return 'Excel';
-    case 'ppt':
-    case 'pptx':
-      return 'PowerPoint';
-    case 'png':
-      return 'Obrazy (PNG)';
-    case 'jpg':
-    case 'jpeg':
-    case 'gif':
-    case 'webp':
-      return 'Obrazy (JPG)';
-    case 'svg':
-      return 'SVG';
-    case 'zip':
-    case 'rar':
-    case '7z':
-      return 'Archiwa';
-    default:
-      return 'Inne';
-  }
-};
-
 const ProjectFilesPage: React.FC = () => {
   const { projectId = '' } = useParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -73,9 +40,7 @@ const ProjectFilesPage: React.FC = () => {
   const { preview, openPreview, closePreview } = useImagePreview();
   const [editingFile, setEditingFile] = useState<FileDto | null>(null);
   const [showTaskFiles, setShowTaskFiles] = useState(false);
-  const [filteredFiles, setFilteredFiles] = useState<FileItem[]>([]);
-
-  const [labelId, setLabelId] = useState<string | null>(null);
+  const [filters, setFilters] = useState(NO_FILE_FILTERS);
 
   const {
     items: files,
@@ -86,7 +51,7 @@ const ProjectFilesPage: React.FC = () => {
     hasMore,
     isLoadingMore,
     loadMore,
-  } = useProjectFiles(projectId, { includeTaskFiles: showTaskFiles, labelId });
+  } = useProjectFiles(projectId, showTaskFiles, filters);
   const { upload, cancel, progress, isUploading, error: uploadError, retry } = useFileUpload();
   const deleteMutation = useDeleteFile();
   const { currentUserId } = useCurrentUser();
@@ -109,33 +74,6 @@ const ProjectFilesPage: React.FC = () => {
     },
     [authorNameById, currentUserId],
   );
-
-  const filterItems = useMemo<FileItem[]>(
-    () =>
-      files.map((file) => ({
-        id: file.id,
-        name: file.name,
-        project: null,
-        projectId: file.projectId,
-        type: getTypeFromFilename(file.name),
-        authorId: file.authorId,
-        sizeBytes: file.sizeBytes,
-        createdAt: file.createdAt,
-        isPublic: file.isPublic,
-        labels: file.labels ?? [],
-        ...(file.description ? { description: file.description } : {}),
-      })),
-    [files],
-  );
-
-  const visibleFiles = useMemo(() => {
-    const visibleIds = new Set(filteredFiles.map((file) => file.id));
-    return files.filter((file) => visibleIds.has(file.id));
-  }, [files, filteredFiles]);
-
-  const handleFilteredFilesChange = useCallback((next: FileItem[]) => {
-    setFilteredFiles(next);
-  }, []);
 
   const handleSelectedFiles = useCallback(
     async (fileList: FileList | File[]) => {
@@ -275,13 +213,7 @@ const ProjectFilesPage: React.FC = () => {
           </p>
 
           <div className="mb-4">
-            <FilesFilters
-              files={filterItems}
-              hideProjectFilter
-              labelOptions={fileLabels}
-              onLabelChange={setLabelId}
-              onFilteredFilesChange={handleFilteredFilesChange}
-            />
+            <FilesFilters filters={filters} onChange={setFilters} labels={fileLabels} />
             <FileVisibilityToggle
               pressed={showTaskFiles}
               onPressedChange={setShowTaskFiles}
@@ -310,19 +242,17 @@ const ProjectFilesPage: React.FC = () => {
               <div className="px-6 py-12 text-center text-sm text-slate-500 animate-pulse">
                 Ładowanie plików…
               </div>
-            ) : visibleFiles.length === 0 ? (
+            ) : files.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <DocumentTextIcon className="mb-3 h-12 w-12 text-slate-400" />
                 <h3 className="text-lg font-semibold text-slate-800">Brak plików w projekcie</h3>
                 <p className="mt-1 text-sm text-slate-500">
-                  {hasMore
-                    ? 'Nie ma takich wśród wczytanych plików. Załaduj więcej albo zmień filtry.'
-                    : 'Dodaj pierwszy plik albo zmień filtry.'}
+                  Dodaj pierwszy plik albo zmień filtry.
                 </p>
               </div>
             ) : (
               <ul className="divide-y divide-slate-200">
-                {visibleFiles.map((file) => (
+                {files.map((file) => (
                   <ProjectFileRow
                     key={file.id}
                     file={file}
@@ -346,7 +276,6 @@ const ProjectFilesPage: React.FC = () => {
             hasMore={hasMore}
             isLoadingMore={isLoadingMore}
             onLoadMore={loadMore}
-            localFilters="Wyszukiwanie i filtr typu"
           />
         </div>
       </main>

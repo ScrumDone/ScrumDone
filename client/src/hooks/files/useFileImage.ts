@@ -1,5 +1,6 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
-import { downloadFile } from '../../api/files';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
+import { downloadFile, downloadFileThumbnail } from '../../api/files';
 import { getFileExtension, getImageMimeType } from '../../constants/files';
 
 export const FILE_IMAGE_QUERY_KEY = ['file-image'] as const;
@@ -20,11 +21,27 @@ function fileImageQuery({ id, name }: ImageFile) {
   };
 }
 
-export function useFileImage(file: ImageFile, enabled: boolean) {
-  return useQuery({ ...fileImageQuery(file), enabled });
+/** Miniatura na listy. Starsze pliki jej nie mają, więc dla nich pokazujemy oryginał (wspólny z podglądem). */
+export function useFileThumbnail(file: ImageFile, enabled: boolean) {
+  const queryClient = useQueryClient();
+
+  return useQuery({
+    queryKey: [...FILE_IMAGE_QUERY_KEY, 'thumbnail', file.id],
+    queryFn: async () => {
+      try {
+        return await downloadFileThumbnail(file.id);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return fetchFileImage(queryClient, file);
+        throw error;
+      }
+    },
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+    enabled,
+  });
 }
 
-/** Ten sam obraz co w miniaturze: jeśli już jest pobrany, podgląd otwiera się bez czekania. */
+/** Oryginał do podglądu; raz pobrany otwiera się potem bez czekania. */
 export function fetchFileImage(queryClient: QueryClient, file: ImageFile) {
   return queryClient.fetchQuery(fileImageQuery(file));
 }

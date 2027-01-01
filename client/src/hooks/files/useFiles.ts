@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getFiles } from '../../api/files';
 import { fetchAllPages, MAX_PAGE_SIZE } from '../../api/pagination';
+import { getFileTypeQuery, type FileType } from '../../constants/files';
+import { useDebouncedValue } from '../utils/useDebouncedValue';
 import type { ApiError } from '../../api/client';
 import type { FileDto, FilesQueryParams, PaginatedFilesResponse } from '../../types/file';
 
@@ -9,19 +11,37 @@ export const FILES_QUERY_KEY = ['files'] as const;
 
 type FilesListParams = Omit<FilesQueryParams, 'page' | 'limit'>;
 
-/** Lista plików z doładowywaniem kolejnych stron („Załaduj więcej”). */
-function useFilesList(params: FilesListParams, enabled: boolean) {
-  const projectKey = params.projectIds?.join(',') ?? '';
+export type FileFilters = {
+  search: string;
+  projectId: string | null;
+  type: FileType | null;
+  labelId: string | null;
+};
 
+export const NO_FILE_FILTERS: FileFilters = { search: '', projectId: null, type: null, labelId: null };
+
+/** Filtruje API, a nie przeglądarka – dzięki temu filtry obejmują też pliki, których jeszcze nie wczytano. */
+function useFilterParams({ search, type, labelId }: FileFilters): FilesListParams {
+  const debouncedSearch = useDebouncedValue(search.trim());
+
+  return {
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(type ? getFileTypeQuery(type) : {}),
+    ...(labelId ? { labelIds: [labelId] } : {}),
+  };
+}
+
+/** Lista plików z doładowywaniem kolejnych stron („Załaduj więcej”). */
+function useFilesList(scope: string, params: FilesListParams, enabled: boolean) {
   const query = useInfiniteQuery<PaginatedFilesResponse, ApiError>({
-    queryKey: [...FILES_QUERY_KEY, 'list', projectKey, params],
+    queryKey: [...FILES_QUERY_KEY, 'list', scope, params],
     queryFn: ({ pageParam }) =>
       getFiles({ ...params, page: Number(pageParam), limit: MAX_PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.page + 1 : undefined),
     // Zmiana filtra nie miga pustą listą, ale plików innego projektu nie pokazujemy nawet na chwilę.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === projectKey ? previous : undefined,
+      previousQuery?.queryKey[2] === scope ? previous : undefined,
     enabled,
   });
 
@@ -50,29 +70,26 @@ function useFilesList(params: FilesListParams, enabled: boolean) {
 }
 
 /** Repozytorium projektu: domyślnie bez plików zadań. */
-export function useProjectFiles(
-  projectId: string,
-  { includeTaskFiles = false, labelId = null }: { includeTaskFiles?: boolean; labelId?: string | null } = {},
-) {
+export function useProjectFiles(projectId: string, includeTaskFiles: boolean, filters: FileFilters) {
   return useFilesList(
+    projectId,
     {
-      projectIds: projectId ? [projectId] : [],
+      projectIds: [projectId],
       ...(includeTaskFiles ? {} : { unassigned: true }),
-      ...(labelId ? { labelIds: [labelId] } : {}),
+      ...useFilterParams(filters),
     },
     Boolean(projectId),
   );
 }
 
 /** Widok ogólny: domyślnie tylko pliki ogólne, na życzenie także pliki projektów i zadań. */
-export function useLibraryFiles({
-  includeAttached = false,
-  labelId = null,
-}: { includeAttached?: boolean; labelId?: string | null } = {}) {
+export function useLibraryFiles(includeAttached: boolean, filters: FileFilters) {
   return useFilesList(
+    'library',
     {
       standalone: includeAttached ? 'all' : true,
-      ...(labelId ? { labelIds: [labelId] } : {}),
+      ...(filters.projectId ? { projectIds: [filters.projectId] } : {}),
+      ...useFilterParams(filters),
     },
     true,
   );

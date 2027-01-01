@@ -30,9 +30,18 @@ function mockFilesPage(files: FileDto[]) {
             // Jak na backendzie: pusta wartość to brak filtra.
             const standalone = params.get('standalone')
             const labelId = params.get('labelIds')
+            const projectId = params.get('projectIds')
+            const search = params.get('search')?.toLowerCase() ?? ''
+            const extensions = params.getAll('extensions')
+            const excluded = params.getAll('excludedExtensions')
             const items = files.filter((f) => {
                 if (f.messageId) return false
                 if (labelId && !f.labels.some((label) => label.id === labelId)) return false
+                if (projectId && f.projectId !== projectId) return false
+                if (!`${f.name} ${f.description ?? ''}`.toLowerCase().includes(search)) return false
+                const extension = f.name.split('.').at(-1) ?? ''
+                if (extensions.length > 0 && !extensions.includes(extension)) return false
+                if (excluded.includes(extension)) return false
                 if (standalone === '') return true
                 return (f.projectId === null && f.assignmentId === null) === (standalone === 'true')
             })
@@ -124,16 +133,17 @@ describe('Pliki', () => {
             }),
             file({ id: 'f2', name: 'notatka.txt' }),
         ])
+        respond('get', '/api/file-labels', [{ id: 'l1', name: 'Umowa', hexColor: '#112233' }])
         const { user } = renderApp('/files')
 
         expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
-        expect(screen.getByText('Umowa')).toBeInTheDocument()
+        expect(within(screen.getByText('umowa.docx').closest('li')!).getByText('Umowa')).toBeInTheDocument()
 
         await user.click(screen.getByRole('button', { name: 'Wszystkie etykiety' }))
         await user.click(screen.getByRole('button', { name: 'Umowa' }))
 
+        await waitFor(() => expect(screen.queryByText('notatka.txt')).not.toBeInTheDocument())
         expect(screen.getByText('umowa.docx')).toBeInTheDocument()
-        expect(screen.queryByText('notatka.txt')).not.toBeInTheDocument()
     })
 
     it('prywatny plik pozwala dodać osobę z dostępem', async () => {
@@ -227,10 +237,82 @@ describe('Pliki', () => {
         expect(within(select).getByRole('option', { name: 'Jan Kowal' })).toBeInTheDocument()
     })
 
-    it('podgląd obrazu korzysta z pobranej miniatury, bez drugiego pobierania', async () => {
+    it('wyszukiwanie i filtr typu pytają API', async () => {
+        mockFilesPage([
+            file({}),
+            file({ id: 'f2', name: 'umowa.pdf' }),
+            file({ id: 'f3', name: 'notatka.txt', description: 'Do umowy' }),
+            file({ id: 'f4', name: 'obraz.svg' }),
+        ])
+        const { user } = renderApp('/files')
+        await screen.findByText('obraz.svg')
+
+        await user.type(screen.getByPlaceholderText('Szukaj plików...'), 'umow')
+        await waitFor(() => expect(screen.queryByText('obraz.svg')).not.toBeInTheDocument())
+        expect(screen.getByText('umowa.docx')).toBeInTheDocument()
+        expect(screen.getByText('notatka.txt')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Wszystkie typy' }))
+        await user.click(screen.getByRole('button', { name: 'Inne' }))
+        await waitFor(() => expect(screen.queryByText('umowa.docx')).not.toBeInTheDocument())
+        expect(screen.getByText('notatka.txt')).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Inne' }))
+        await user.click(screen.getByRole('button', { name: 'PDF' }))
+        expect(await screen.findByText('umowa.pdf')).toBeInTheDocument()
+        expect(screen.queryByText('notatka.txt')).not.toBeInTheDocument()
+    })
+
+    it('wybór projektu włącza pliki projektów, a ich wyłączenie czyści wybór', async () => {
+        mockFilesPage([
+            file({}),
+            file({ id: 'f2', name: 'alfa.txt', projectId: 'p1' }),
+            file({ id: 'f3', name: 'beta.txt', projectId: 'p2' }),
+        ])
+        respond('get', '/api/projects', paged([{ id: 'p1', name: 'Alfa' }, { id: 'p2', name: 'Beta' }]))
+        const { user } = renderApp('/files')
+        await screen.findByText('umowa.docx')
+
+        await user.click(screen.getByRole('button', { name: 'Wszystkie projekty' }))
+        await user.click(screen.getByRole('button', { name: 'Alfa' }))
+        expect(await screen.findByText('alfa.txt')).toBeInTheDocument()
+        expect(screen.queryByText('beta.txt')).not.toBeInTheDocument()
+
+        const toggle = screen.getByRole('button', { name: 'Pokaż też pliki projektów i zadań' })
+        expect(toggle).toHaveAttribute('aria-pressed', 'true')
+        await user.click(toggle)
+        expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Wszystkie projekty' })).toBeInTheDocument()
+    })
+
+    it('lista pobiera miniaturę, a oryginał dopiero po otwarciu obrazu', async () => {
+        mockFilesPage([file({ name: 'zdjecie.png' })])
+        const downloads: string[] = []
+        server.use(
+            http.get(apiUrl('/api/files/f1/thumbnail'), () => {
+                downloads.push('miniatura')
+                return new Response('jpg')
+            }),
+            http.get(apiUrl('/api/files/f1'), () => {
+                downloads.push('oryginał')
+                return new Response('png')
+            }),
+        )
+        const { user } = renderApp('/files')
+
+        await screen.findByRole('img', { name: 'zdjecie.png' })
+        expect(downloads).toEqual(['miniatura'])
+        await user.click(screen.getByRole('button', { name: 'Otwórz plik zdjecie.png' }))
+
+        expect(await screen.findByRole('dialog')).toBeInTheDocument()
+        expect(downloads).toEqual(['miniatura', 'oryginał'])
+    })
+
+    it('obraz bez miniatury: lista i podgląd korzystają z jednego pobrania oryginału', async () => {
         mockFilesPage([file({ name: 'zdjecie.png' })])
         let downloads = 0
         server.use(
+            http.get(apiUrl('/api/files/f1/thumbnail'), () => problem(404)),
             http.get(apiUrl('/api/files/f1'), () => {
                 downloads++
                 return new Response('png')

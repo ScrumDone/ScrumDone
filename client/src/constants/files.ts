@@ -12,6 +12,36 @@ export function isImageExtension(extension: string): boolean {
   return ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension.toLowerCase());
 }
 
+/** Typy w filtrze i na karcie pliku. Wszystko spoza listy to „Inne”. */
+const FILE_TYPE_EXTENSIONS = {
+  PDF: ['pdf'],
+  Word: ['doc', 'docx'],
+  Excel: ['xls', 'xlsx'],
+  PowerPoint: ['ppt', 'pptx'],
+  'Obrazy (PNG)': ['png'],
+  'Obrazy (JPG)': ['jpg', 'jpeg', 'gif', 'webp'],
+  SVG: ['svg'],
+  Archiwa: ['zip', 'rar', '7z'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type FileType = keyof typeof FILE_TYPE_EXTENSIONS | 'Inne';
+
+const KNOWN_FILE_TYPES = Object.entries(FILE_TYPE_EXTENSIONS) as [FileType, readonly string[]][];
+
+export const FILE_TYPES: FileType[] = [...KNOWN_FILE_TYPES.map(([type]) => type), 'Inne'];
+
+export function getFileType(name: string): FileType {
+  const extension = getFileExtension(name);
+  return KNOWN_FILE_TYPES.find(([, extensions]) => extensions.includes(extension))?.[0] ?? 'Inne';
+}
+
+/** Filtr typu w postaci, którą rozumie API. */
+export function getFileTypeQuery(type: FileType): { extensions?: string[]; excludedExtensions?: string[] } {
+  return type === 'Inne'
+    ? { excludedExtensions: Object.values(FILE_TYPE_EXTENSIONS).flat() }
+    : { extensions: [...FILE_TYPE_EXTENSIONS[type]] };
+}
+
 const IMAGE_MIME_TYPES: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',

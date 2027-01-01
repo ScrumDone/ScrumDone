@@ -3,7 +3,7 @@ import { DocumentTextIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useQueryClient } from '@tanstack/react-query'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
-import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters'
+import FilesFilters, { type FileItem } from '../../components/files/FilesFilters'
 import FileVisibilityToggle from '../../components/files/FileVisibilityToggle'
 import FileCard from '../../components/files/FileCard'
 import FileAddModal, { type FileAddPayload } from '../../components/files/FileAddModal'
@@ -12,8 +12,8 @@ import FileLabelsManager from '../../components/files/FileLabelsManager'
 import FilesListFooter from '../../components/files/FilesListFooter'
 import ImagePreviewModal from '../../components/files/ImagePreviewModal'
 import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
-import { formatFileSize, getFileExtension } from '../../constants/files'
-import { FILES_QUERY_KEY, useLibraryFiles } from '../../hooks/files/useFiles'
+import { formatFileSize, getFileType } from '../../constants/files'
+import { FILES_QUERY_KEY, NO_FILE_FILTERS, useLibraryFiles, type FileFilters } from '../../hooks/files/useFiles'
 import { useImagePreview } from '../../hooks/files/useImagePreview'
 import { useDeleteFile } from '../../hooks/files/useDeleteFile'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
@@ -24,38 +24,6 @@ import { useFileLabels } from '../../hooks/files/useFileLabels'
 import { openFile as openStoredFile } from '../../lib/openFile'
 import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
-
-const getTypeFromFilename = (name: string): FileType => {
-  const ext = getFileExtension(name)
-  switch (ext) {
-    case 'pdf':
-      return 'PDF'
-    case 'doc':
-    case 'docx':
-      return 'Word'
-    case 'xls':
-    case 'xlsx':
-      return 'Excel'
-    case 'ppt':
-    case 'pptx':
-      return 'PowerPoint'
-    case 'png':
-      return 'Obrazy (PNG)'
-    case 'jpg':
-    case 'jpeg':
-    case 'gif':
-    case 'webp':
-      return 'Obrazy (JPG)'
-    case 'svg':
-      return 'SVG'
-    case 'zip':
-    case 'rar':
-    case '7z':
-      return 'Archiwa'
-    default:
-      return 'Inne'
-  }
-}
 
 const formatDateLabel = (iso: string): string => {
   const date = new Date(iso)
@@ -69,7 +37,6 @@ const formatDateLabel = (iso: string): string => {
 
 const FilesPage: React.FC = () => {
   const queryClient = useQueryClient()
-  const [filteredFiles, setFilteredFiles] = useState<FileItem[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [busyFileId, setBusyFileId] = useState<string | null>(null)
@@ -77,12 +44,14 @@ const FilesPage: React.FC = () => {
   const [editingFile, setEditingFile] = useState<FileDto | null>(null)
   const [showAttachedFiles, setShowAttachedFiles] = useState(false)
 
-  const [labelId, setLabelId] = useState<string | null>(null)
+  const [filters, setFilters] = useState(NO_FILE_FILTERS)
   const { preview, openPreview, closePreview } = useImagePreview()
 
-  const { items, totalCount, isLoading, isError, error: listError, hasMore, isLoadingMore, loadMore } =
-    useLibraryFiles({ includeAttached: showAttachedFiles, labelId })
   const { data: fileLabels = [] } = useFileLabels()
+  // Etykietę z filtra można skasować na tej samej stronie; wtedy filtr przestaje działać, zamiast ukrywać wszystko.
+  const labelId = fileLabels.some((label) => label.id === filters.labelId) ? filters.labelId : null
+  const { items, totalCount, isLoading, isError, error: listError, hasMore, isLoadingMore, loadMore } =
+    useLibraryFiles(showAttachedFiles, { ...filters, labelId })
   const deleteMutation = useDeleteFile()
   const { currentUserId } = useCurrentUser()
   const isAdmin = useIsAdmin()
@@ -117,7 +86,7 @@ const FilesPage: React.FC = () => {
         name: file.name,
         project: file.projectId ? (projectNameById.get(file.projectId) ?? 'Projekt') : null,
         projectId: file.projectId,
-        type: getTypeFromFilename(file.name),
+        type: getFileType(file.name),
         author,
         authorId: file.authorId,
         date: formatDateLabel(file.createdAt),
@@ -132,11 +101,18 @@ const FilesPage: React.FC = () => {
     [authorNameById, currentUserId, projectNameById],
   )
 
-  const allFiles = useMemo(() => items.map(mapFile), [items, mapFile])
+  const files = useMemo(() => items.map(mapFile), [items, mapFile])
 
-  const handleFilteredFilesChange = useCallback((next: FileItem[]) => {
-    setFilteredFiles(next)
-  }, [])
+  const handleFiltersChange = (next: FileFilters) => {
+    setFilters(next)
+    // Pliki ogólne nie mają projektu, więc wybór projektu ma sens tylko razem z plikami projektów.
+    if (next.projectId) setShowAttachedFiles(true)
+  }
+
+  const handleShowAttachedChange = (show: boolean) => {
+    setShowAttachedFiles(show)
+    if (!show) setFilters((current) => ({ ...current, projectId: null }))
+  }
 
   const openFile = async (file: FileItem) => {
     setActionError(null)
@@ -218,15 +194,15 @@ const FilesPage: React.FC = () => {
           <FileLabelsManager />
 
           <FilesFilters
-            files={allFiles}
-            labelOptions={fileLabels}
-            onLabelChange={setLabelId}
-            onFilteredFilesChange={handleFilteredFilesChange}
+            filters={filters}
+            onChange={handleFiltersChange}
+            labels={fileLabels}
+            projects={projectsPage?.items ?? []}
           />
 
           <FileVisibilityToggle
             pressed={showAttachedFiles}
-            onPressedChange={setShowAttachedFiles}
+            onPressedChange={handleShowAttachedChange}
             label="Pokaż też pliki projektów i zadań"
           />
 
@@ -242,9 +218,9 @@ const FilesPage: React.FC = () => {
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <p className="animate-pulse text-sm text-slate-500">Ładowanie plików...</p>
               </div>
-            ) : filteredFiles.length > 0 ? (
+            ) : files.length > 0 ? (
               <ul className="flex flex-col gap-4">
-                {filteredFiles.map((file) => (
+                {files.map((file) => (
                   <FileCard
                     key={file.id}
                     file={file}
@@ -266,9 +242,7 @@ const FilesPage: React.FC = () => {
                 <DocumentTextIcon className="mb-4 h-14 w-14 text-slate-400" />
                 <h3 className="text-xl font-semibold text-slate-800">Brak plików</h3>
                 <p className="mt-1 text-sm text-slate-500">
-                  {hasMore
-                    ? 'Nie ma takich wśród wczytanych plików. Załaduj więcej albo zmień filtry.'
-                    : 'Dodaj plik albo zmień filtry wyszukiwania.'}
+                  Dodaj plik albo zmień filtry wyszukiwania.
                 </p>
               </div>
             )}
@@ -278,7 +252,6 @@ const FilesPage: React.FC = () => {
               hasMore={hasMore}
               isLoadingMore={isLoadingMore}
               onLoadMore={loadMore}
-              localFilters="Wyszukiwanie oraz filtry projektu i typu"
             />
           </section>
         </div>
