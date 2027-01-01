@@ -1,4 +1,4 @@
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from './client';
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost, apiPostForm } from './client';
 import type {
   MessageCreateDto,
   MessageDto,
@@ -13,6 +13,20 @@ export function getMessages(assignmentId: string, params?: MessagesQueryParams) 
 
 export function createMessage(assignmentId: string, data: MessageCreateDto) {
   return apiPost<MessageDto, MessageCreateDto>(`/api/assignments/${assignmentId}/messages`, data);
+}
+
+export function createMessageWithFiles(
+  assignmentId: string,
+  data: MessageCreateDto,
+  files: File[],
+) {
+  const formData = new FormData();
+  formData.append('Text', data.text);
+  if (data.parentMessageId) formData.append('ParentMessageId', data.parentMessageId);
+  for (const file of files) {
+    formData.append('Files', file);
+  }
+  return apiPostForm<MessageDto>(`/api/assignments/${assignmentId}/messages`, formData);
 }
 
 export function updateMessage(id: string, data: MessageUpdateDto) {

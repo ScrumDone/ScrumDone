@@ -2,7 +2,7 @@ import React from 'react';
 import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getAssignment } from '../../api/assignments';
 import { ApiError } from '../../api/client';
@@ -183,6 +183,19 @@ const TaskPage: React.FC = () => {
 
     const isMissingAssignment = !assignmentId || isMissingAssignmentError(error);
 
+    const goBack = () => {
+        const historyIndex = (window.history.state as { idx?: number } | null)?.idx;
+        if (typeof historyIndex === 'number' && historyIndex > 0) {
+            navigate(-1);
+            return;
+        }
+        if (assignment?.projectId) {
+            navigate(`/projects/${assignment.projectId}/tablica-kanban`);
+            return;
+        }
+        navigate('/projects');
+    };
+
     return (
         <div className="min-h-screen w-full bg-slate-50 font-segoe-ui antialiased">
             <SideBar />
@@ -208,10 +221,29 @@ const TaskPage: React.FC = () => {
                         />
                     ) : assignment ? (
                         <>
-                            <header className="mb-2">
-                                <div className="text-[12px] text-slate-500 font-medium">
-                                    Strona główna (start-page) / <span className="text-slate-400">({assignment.name})</span>
-                                </div>
+                            <header className="mb-2 flex flex-wrap items-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={goBack}
+                                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 transition-colors hover:text-slate-900"
+                                >
+                                    <ArrowLeftIcon className="h-4 w-4" />
+                                    Wróć
+                                </button>
+                                <nav aria-label="Ścieżka zadania" className="min-w-0 text-[12px] font-medium text-slate-500">
+                                    <Link to="/projects" className="hover:text-slate-800">
+                                        Projekty
+                                    </Link>
+                                    <span> / </span>
+                                    <Link
+                                        to={`/projects/${assignment.projectId}/tablica-kanban`}
+                                        className="break-words hover:text-slate-800"
+                                    >
+                                        {assignment.projectName}
+                                    </Link>
+                                    <span> / </span>
+                                    <span className="break-words text-slate-400">{assignment.name}</span>
+                                </nav>
                             </header>
 
                             <div className="flex flex-col gap-6 xl:flex-row xl:gap-10">

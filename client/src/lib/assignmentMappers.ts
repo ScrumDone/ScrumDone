@@ -11,6 +11,7 @@ export type AssignmentVM = {
   statusHexColor: string;
   priorityHexColor: string | null;
   assigneesInitials: string[];
+  assignees: Assignment['assignees'];
   formattedDueDate: string;
   sprintId: string | null;
 };
@@ -25,6 +26,7 @@ export const mapAssignmentToVM = (a: Assignment): AssignmentVM => {
     statusHexColor: a.status.hexColor,
     priorityHexColor: a.priority?.hexColor ?? null,
     assigneesInitials: a.assignees.map(u => getInitialsFromName(u.name)),
+    assignees: a.assignees,
     formattedDueDate: a.dueDate ? format(new Date(a.dueDate), 'dd-MM-yyyy') : 'No date',
     sprintId: a.sprintId,
   };

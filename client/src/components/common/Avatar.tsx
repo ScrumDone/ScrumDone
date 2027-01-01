@@ -1,4 +1,10 @@
-import React from 'react'
+import React, { useEffect, useSyncExternalStore } from 'react'
+import {
+    ensureProfilePictureSrc,
+    getProfilePictureCacheVersion,
+    peekProfilePictureSrc,
+    subscribeProfilePictureCache,
+} from '../../lib/profilePictureCache'
 
 type AvatarSize = 'sm' | 'md' | 'lg' | 'xl' | 'xs'
 
@@ -19,6 +25,28 @@ interface AvatarProps {
     imageSrc?: string | null
 }
 
+function isApiProfilePicture(src: string) {
+    return src.includes('/api/users/') && src.includes('/profile-picture')
+}
+
+function useResolvedAvatarSrc(imageSrc: string | null) {
+    useSyncExternalStore(
+        subscribeProfilePictureCache,
+        getProfilePictureCacheVersion,
+        getProfilePictureCacheVersion,
+    )
+
+    useEffect(() => {
+        if (!imageSrc || !isApiProfilePicture(imageSrc)) return
+        if (peekProfilePictureSrc(imageSrc)) return
+        void ensureProfilePictureSrc(imageSrc)
+    }, [imageSrc])
+
+    if (!imageSrc) return null
+    if (!isApiProfilePicture(imageSrc)) return imageSrc
+    return peekProfilePictureSrc(imageSrc)
+}
+
 const Avatar: React.FC<AvatarProps> = ({
     initials,
     size = 'md',
@@ -28,11 +56,12 @@ const Avatar: React.FC<AvatarProps> = ({
     imageSrc = null,
 }) => {
     const normalizedInitials = initials.trim().slice(0, 3).toUpperCase()
+    const resolvedSrc = useResolvedAvatarSrc(imageSrc)
 
-    if (imageSrc) {
+    if (resolvedSrc) {
         return (
             <img
-                src={imageSrc}
+                src={resolvedSrc}
                 alt=""
                 className={`rounded-full object-cover ${sizeClassMap[size]} ${className}`}
                 aria-label={`Avatar ${normalizedInitials}`}

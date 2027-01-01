@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import {
   addReaction,
   createMessage,
+  createMessageWithFiles,
   deleteMessage,
   getMessages,
   removeReaction,
@@ -48,8 +49,11 @@ export function useAssignmentMessages(assignmentId: string) {
   // Zwrócona obietnica sprawia, że mutacja trwa (isPending), dopóki lista się nie odświeży
   const refreshMessages = () => queryClient.invalidateQueries({ queryKey });
 
-  const addMessage = useMutation<MessageDto, ApiError, MessageCreateDto>({
-    mutationFn: (data) => createMessage(assignmentId, data),
+  const addMessage = useMutation<MessageDto, ApiError, MessageCreateDto & { files?: File[] }>({
+    mutationFn: ({ files, ...data }) =>
+      files?.length
+        ? createMessageWithFiles(assignmentId, data, files)
+        : createMessage(assignmentId, data),
     onSuccess: refreshMessages,
   });
 

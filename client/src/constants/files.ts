@@ -2,44 +2,57 @@ import { MAX_FILE_SIZE_BYTES } from '../types/file';
 
 export { MAX_FILE_SIZE_BYTES };
 
-/** Client-side allowlist (backend currently enforces size only). */
-export const ALLOWED_FILE_EXTENSIONS = [
-  'pdf',
-  'doc',
-  'docx',
-  'xls',
-  'xlsx',
-  'ppt',
-  'pptx',
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'webp',
-  'svg',
-  'txt',
-  'csv',
-  'zip',
-  'rar',
-  '7z',
-] as const;
-
-export type AllowedFileExtension = (typeof ALLOWED_FILE_EXTENSIONS)[number];
-
-const ALLOWED_EXTENSION_SET = new Set<string>(ALLOWED_FILE_EXTENSIONS);
-
 export function getFileExtension(name: string): string {
   const parts = name.trim().split('.');
   if (parts.length < 2) return '';
   return (parts.at(-1) ?? '').toLowerCase();
 }
 
-export function isAllowedFileExtension(extension: string): extension is AllowedFileExtension {
-  return ALLOWED_EXTENSION_SET.has(extension.toLowerCase());
-}
-
 export function isImageExtension(extension: string): boolean {
   return ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension.toLowerCase());
+}
+
+/** Typy w filtrze i na karcie pliku. Wszystko spoza listy to „Inne”. */
+const FILE_TYPE_EXTENSIONS = {
+  PDF: ['pdf'],
+  Word: ['doc', 'docx'],
+  Excel: ['xls', 'xlsx'],
+  PowerPoint: ['ppt', 'pptx'],
+  'Obrazy (PNG)': ['png'],
+  'Obrazy (JPG)': ['jpg', 'jpeg', 'gif', 'webp'],
+  SVG: ['svg'],
+  Archiwa: ['zip', 'rar', '7z'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type FileType = keyof typeof FILE_TYPE_EXTENSIONS | 'Inne';
+
+const KNOWN_FILE_TYPES = Object.entries(FILE_TYPE_EXTENSIONS) as [FileType, readonly string[]][];
+
+export const FILE_TYPES: FileType[] = [...KNOWN_FILE_TYPES.map(([type]) => type), 'Inne'];
+
+export function getFileType(name: string): FileType {
+  const extension = getFileExtension(name);
+  return KNOWN_FILE_TYPES.find(([, extensions]) => extensions.includes(extension))?.[0] ?? 'Inne';
+}
+
+/** Filtr typu w postaci, którą rozumie API. */
+export function getFileTypeQuery(type: FileType): { extensions?: string[]; excludedExtensions?: string[] } {
+  return type === 'Inne'
+    ? { excludedExtensions: Object.values(FILE_TYPE_EXTENSIONS).flat() }
+    : { extensions: [...FILE_TYPE_EXTENSIONS[type]] };
+}
+
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
+/** Typ obrazu, który pokazujemy w aplikacji, albo null. Bez SVG: może zawierać skrypty, więc tylko go pobieramy. */
+export function getImageMimeType(extension: string): string | null {
+  return IMAGE_MIME_TYPES[extension.toLowerCase()] ?? null;
 }
 
 export function isPdfExtension(extension: string): boolean {
@@ -62,11 +75,6 @@ export function validateUploadFile(file: File): string | null {
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
     return `Plik przekracza limit ${MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB.`;
-  }
-
-  const extension = getFileExtension(file.name);
-  if (!extension || !isAllowedFileExtension(extension)) {
-    return `Niedozwolony typ pliku.${extension ? ` (.${extension})` : ''} Dozwolone: ${ALLOWED_FILE_EXTENSIONS.join(', ')}.`;
   }
 
   return null;

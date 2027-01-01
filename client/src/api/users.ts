@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPut } from './client';
+import { apiDelete, apiGet, apiPatch, apiPut, apiPutForm } from './client';
 import type { PagedResult } from '../types/api';
 import type {
   RoleSummary,
@@ -28,6 +28,18 @@ export function getCurrentUser() {
 /** Edycja własnego imienia — PATCH /api/users/current */
 export function updateCurrentUser(dto: UserUpdateDto) {
   return apiPatch<UserSummary, UserUpdateDto>('/api/users/current', dto);
+}
+
+/** Upload zdjęcia profilowego — PUT /api/users/current/profile-picture */
+export function uploadCurrentProfilePicture(file: File) {
+  const formData = new FormData();
+  formData.append('File', file);
+  return apiPutForm<UserSummary>('/api/users/current/profile-picture', formData);
+}
+
+/** Usunięcie zdjęcia profilowego — DELETE /api/users/current/profile-picture */
+export function deleteCurrentProfilePicture() {
+  return apiDelete('/api/users/current/profile-picture');
 }
 
 /** Admin: edycja imienia / loginu / maila — PATCH /api/users/{id} */

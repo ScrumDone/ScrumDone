@@ -4,11 +4,19 @@ import {
   apiErrorFromBody,
   apiGet,
   apiGetBlob,
+  apiPatch,
+  apiPut,
   buildUrl,
   type QueryParamValue,
 } from './client';
+import { createImageThumbnail } from '../lib/imageThumbnail';
+import type { UserSummary } from '../types/user';
 import type {
   FileDto,
+  FileLabelDto,
+  FileAccessUpdateDto,
+  FileLabelsUpdateDto,
+  FileUpdateDto,
   FilesQueryParams,
   PaginatedFilesResponse,
   UploadFileInput,
@@ -24,9 +32,18 @@ function filesQueryToParams(params: FilesQueryParams): Record<string, QueryParam
       ? Math.min(Math.max(parsedLimit, 1), 100)
       : params.limit;
   }
-  if (params.standalone != null) result['standalone'] = params.standalone;
+  if (params.standalone != null) {
+    // Pusta wartość to na backendzie null, czyli brak tego filtra.
+    result['standalone'] = params.standalone === 'all' ? '' : params.standalone;
+  }
+  if (params.unassigned != null) result['unassigned'] = params.unassigned;
   if (params.projectIds?.length) result['projectIds'] = params.projectIds;
   if (params.assignmentIds?.length) result['assignmentIds'] = params.assignmentIds;
+  if (params.messageIds?.length) result['messageIds'] = params.messageIds;
+  if (params.labelIds?.length) result['labelIds'] = params.labelIds;
+  if (params.search) result['search'] = params.search;
+  if (params.extensions?.length) result['extensions'] = params.extensions;
+  if (params.excludedExtensions?.length) result['excludedExtensions'] = params.excludedExtensions;
 
   return result;
 }
@@ -43,25 +60,25 @@ export type UploadFileOptions = {
   signal?: AbortSignal;
 };
 
-export function uploadFile(
+export async function uploadFile(
   input: UploadFileInput,
   options: UploadFileOptions = {},
 ): Promise<FileDto> {
-  const { file, assignmentId, projectId, description } = input;
-
-  if (assignmentId && projectId) {
-    throw new ApiError(
-      'A file can belong to only one of: project, assignment.',
-      400,
-    );
-  }
+  const { file, assignmentId, projectId, messageId, description, isPublic, labelIds } = input;
 
   const formData = new FormData();
   formData.append('File', file);
+  const thumbnail = await createImageThumbnail(file);
+  if (thumbnail) formData.append('Thumbnail', thumbnail, 'thumbnail.jpg');
   if (assignmentId) formData.append('AssignmentId', assignmentId);
   if (projectId) formData.append('ProjectId', projectId);
+  if (messageId) formData.append('MessageId', messageId);
   if (description != null && description !== '') {
     formData.append('Description', description);
+  }
+  if (isPublic != null) formData.append('IsPublic', String(isPublic));
+  for (const labelId of labelIds ?? []) {
+    formData.append('LabelIds', labelId);
   }
 
   const { onProgress, signal } = options;
@@ -130,8 +147,30 @@ export async function downloadFile(id: string, fallbackName = 'file') {
   return { blob, filename: filename ?? fallbackName };
 }
 
+/** 404, gdy plik nie ma miniatury (np. dodano go, zanim powstały). */
+export async function downloadFileThumbnail(id: string) {
+  const { blob } = await apiGetBlob(`/api/files/${id}/thumbnail`);
+  return blob.slice(0, blob.size, 'image/jpeg');
+}
+
+export function updateFile(id: string, dto: FileUpdateDto) {
+  return apiPatch<FileDto, FileUpdateDto>(`/api/files/${id}`, dto);
+}
+
+export function updateFileLabels(id: string, dto: FileLabelsUpdateDto) {
+  return apiPut<FileLabelDto[], FileLabelsUpdateDto>(`/api/files/${id}/labels`, dto);
+}
+
 export function deleteFile(id: string) {
   return apiDelete(`/api/files/${id}`);
+}
+
+export function getFileAccess(id: string) {
+  return apiGet<UserSummary[]>(`/api/files/${id}/access`);
+}
+
+export function updateFileAccess(id: string, dto: FileAccessUpdateDto) {
+  return apiPatch<UserSummary[], FileAccessUpdateDto>(`/api/files/${id}/access`, dto);
 }
 
 export function triggerBrowserDownload(blob: Blob, filename: string) {

@@ -1,14 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowUturnLeftIcon, ChevronDownIcon, EllipsisVerticalIcon, HandThumbUpIcon, PaperAirplaneIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { useQueryClient } from '@tanstack/react-query';
 import Avatar from '../common/Avatar';
 import { MessageEditForm } from './MessageEditForm';
 import { MessageMenu } from './MessageMenu';
 import { ReactionCounts } from './ReactionCounts';
 import { ReactionPicker } from './ReactionPicker';
 import { getMessageTextError } from '../../api/messages';
+import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import { LIKE_EMOJI } from '../../constants/reactions';
+import { validateUploadFile } from '../../constants/files';
+import { toastApiError } from '../../lib/apiErrorMessage';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
+import { FILES_QUERY_KEY, useMessageFiles } from '../../hooks/files/useFiles';
 import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
+import type { FileDto } from '../../types/file';
 import type { MessageDto } from '../../types/message';
 import { buildMessageThreads } from '../../utils/messageThreads';
 
@@ -86,13 +92,20 @@ type MessageFormProps = {
 
 const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
   const [comment, setComment] = useState('');
-  const { displayName } = useCurrentUser();
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
+  const { currentUser, displayName } = useCurrentUser();
   const { addMessage } = useAssignmentMessages(assignmentId);
 
   const text = comment.trim();
   const isSending = addMessage.isPending;
   const errorMessage = addMessage.error
-    ? (getMessageTextError(addMessage.error) ?? 'Nie udało się wysłać wiadomości. Spróbuj ponownie.')
+    ? (getMessageTextError(addMessage.error) ??
+      (pendingFiles.length > 0
+        ? 'Nie udało się wysłać wiadomości z załącznikami.'
+        : 'Nie udało się wysłać wiadomości. Spróbuj ponownie.'))
     : null;
 
   const changeComment = (value: string) => {
@@ -101,20 +114,41 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
     if (addMessage.isError) addMessage.reset();
   };
 
-  const submitComment = (event: FormEvent) => {
+  const addPendingFiles = (fileList: FileList | File[]) => {
+    const next: File[] = [];
+    for (const file of Array.from(fileList)) {
+      const message = validateUploadFile(file);
+      if (message) {
+        setFileError(message);
+        continue;
+      }
+      next.push(file);
+    }
+    if (next.length > 0) {
+      setFileError(null);
+      setPendingFiles((prev) => [...prev, ...next]);
+    }
+  };
+
+  const submitComment = async (event: FormEvent) => {
     event.preventDefault();
     if (!text || isSending) return;
 
-    // Pole czyścimy dopiero po sukcesie, żeby przy błędzie nie stracić wpisanej treści
-    addMessage.mutate(
-      { text, parentMessageId: replyTo?.id ?? null },
-      {
-        onSuccess: () => {
-          setComment('');
-          onClose?.();
-        },
-      },
-    );
+    try {
+      await addMessage.mutateAsync({
+        text,
+        parentMessageId: replyTo?.id ?? null,
+        files: pendingFiles,
+      });
+      if (pendingFiles.length > 0) {
+        await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
+      }
+      setComment('');
+      setPendingFiles([]);
+      onClose?.();
+    } catch {
+      // Komunikat bierze się z addMessage.error
+    }
   };
 
   return (
@@ -134,7 +168,7 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
       </div>
 
       <div className="flex items-start gap-3">
-        <Avatar initials={getInitialsFromName(displayName ?? '')} size="md" className="shrink-0" bgClassName="bg-sky-500" />
+        <Avatar initials={getInitialsFromName(displayName ?? '')} size="md" className="shrink-0" bgClassName="bg-sky-500" imageSrc={currentUser?.profilePictureUrl ?? null} />
 
         <div className="min-w-0 flex-1">
           <form
@@ -144,6 +178,11 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
             <textarea
               value={comment}
               onChange={(event) => changeComment(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }}
               readOnly={isSending}
               autoFocus={replyTo !== undefined}
               placeholder={replyTo ? `Odpowiedź do: ${replyTo.authorProfile.name}` : 'Dodaj komentarz...'}
@@ -154,7 +193,23 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
             />
 
             <div className="flex items-center gap-1">
-              <button type="button" className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                multiple
+                onChange={(event) => {
+                  if (event.target.files?.length) addPendingFiles(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isSending}
+                aria-label="Dodaj załącznik"
+                className="rounded p-1 text-slate-500 transition-colors hover:bg-white hover:text-slate-900 disabled:opacity-60"
+              >
                 <PaperClipIcon className="h-5 w-5" />
               </button>
 
@@ -170,6 +225,24 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
             </div>
           </form>
 
+          {pendingFiles.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+              {pendingFiles.map((file, index) => (
+                <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== index))}
+                    className="text-slate-500 hover:text-red-600"
+                  >
+                    Usuń
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {fileError ? <p className="mt-2 text-sm text-red-600">{fileError}</p> : null}
           {errorMessage ? (
             <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage}</p>
           ) : null}
@@ -204,6 +277,18 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
     toggleReaction,
   } = useAssignmentMessages(assignmentId);
   const { currentUserId } = useCurrentUser();
+  const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
+  const { data: messageFiles } = useMessageFiles(messageIds);
+  const filesByMessageId = useMemo(() => {
+    const map = new Map<string, FileDto[]>();
+    for (const file of messageFiles ?? []) {
+      if (!file.messageId) continue;
+      const list = map.get(file.messageId) ?? [];
+      list.push(file);
+      map.set(file.messageId, list);
+    }
+    return map;
+  }, [messageFiles]);
   // Otwarty formularz odpowiedzi; naraz może być tylko jeden
   const [replyTarget, setReplyTarget] = useState<{ threadId: string; message: MessageDto } | null>(null);
   const [expandedThreadIds, setExpandedThreadIds] = useState<string[]>([]);
@@ -243,6 +328,7 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
   const getBlockProps = (threadId: string, message: MessageDto) => ({
     assignmentId,
     message,
+    attachments: filesByMessageId.get(message.id) ?? [],
     isOwn: message.authorProfile.id === currentUserId,
     isHighlighted: highlightedId === message.id,
     isDeleting: removeMessage.isPending && removeMessage.variables === message.id,
@@ -354,6 +440,7 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
 type MessageBlockProps = {
   assignmentId: string;
   message: MessageDto;
+  attachments: FileDto[];
   /** Wiadomość, na którą to jest odpowiedź. */
   parent?: MessageDto | undefined;
   /** Czy autorem jest zalogowany użytkownik. */
@@ -372,6 +459,7 @@ type MessageBlockProps = {
 const MessageBlock = ({
   assignmentId,
   message,
+  attachments,
   parent,
   isOwn,
   isHighlighted,
@@ -398,6 +486,7 @@ const MessageBlock = ({
         className="shrink-0"
         bgClassName="bg-slate-100"
         textClassName="text-slate-700"
+        imageSrc={message.authorProfile.profilePictureUrl ?? null}
       />
 
       <div className="min-w-0 flex-1">
@@ -434,7 +523,28 @@ const MessageBlock = ({
             {message.isDeleted ? (
               <p className="italic text-slate-400">Wiadomość usunięta</p>
             ) : (
-              <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+              <>
+                <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+                {attachments.length > 0 ? (
+                  <ul className="mt-2 space-y-1">
+                    {attachments.map((file) => (
+                      <li key={file.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadFile(file.id, file.name)
+                              .then(({ blob, filename }) => triggerBrowserDownload(blob, filename))
+                              .catch((err: unknown) => toastApiError(err, 'Nie udało się pobrać pliku.'));
+                          }}
+                          className="text-sm text-scrumdone-blue-main hover:underline"
+                        >
+                          {file.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
             )}
           </div>
         )}

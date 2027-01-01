@@ -5,14 +5,15 @@ import Avatar from '../../components/common/Avatar'
 import { ApiError, type ApiValidationErrors } from '../../api/client'
 import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser'
 import { useUpdateCurrentUser } from '../../hooks/users/useUpdateCurrentUser'
-import { useAuthUserName } from '../../lib/authSession'
 import {
-    clearMockProfileAvatar,
-    setMockProfileAvatar,
-    useMockProfileAvatar,
-} from '../../lib/mockProfileAvatar'
+    useDeleteCurrentProfilePicture,
+    useUploadCurrentProfilePicture,
+} from '../../hooks/users/useCurrentProfilePicture'
+import { useAuthUserName } from '../../lib/authSession'
 
 const NAME_MAX_LENGTH = 50
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+const AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 
 const fieldClassName = (invalid: boolean) =>
     `h-11 w-full rounded-[10px] border bg-white px-3 font-segoe-ui text-[14px] text-[#0A0A0A] outline-none placeholder:text-[#94A3B8] ${
@@ -51,12 +52,25 @@ function validateName(name: string): string | null {
     return null
 }
 
+function avatarErrorFromApi(error: unknown): string {
+    if (error instanceof ApiError) {
+        if (/2 MB/i.test(error.message) || /exceeds/i.test(error.message)) {
+            return 'Zdjęcie może mieć najwyżej 2 MB.'
+        }
+        if (/JPEG, PNG, WEBP, or GIF/i.test(error.message) || /must be a/i.test(error.message)) {
+            return 'Wybierz plik JPEG, PNG, WEBP albo GIF.'
+        }
+        return error.message
+    }
+    return 'Nie udało się zapisać zdjęcia.'
+}
+
 const SettingsPage: React.FC = () => {
     const login = useAuthUserName()
-    const { currentUser, currentUserId, isError: isCurrentUserError } = useCurrentUser()
+    const { currentUser, isError: isCurrentUserError } = useCurrentUser()
     const { mutate: saveName, isPending } = useUpdateCurrentUser()
-    const avatarKey = currentUserId ?? login
-    const mockAvatar = useMockProfileAvatar(avatarKey)
+    const { mutate: uploadAvatar, isPending: isUploadingAvatar } = useUploadCurrentProfilePicture()
+    const { mutate: deleteAvatar, isPending: isDeletingAvatar } = useDeleteCurrentProfilePicture()
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     // null = użytkownik jeszcze nie edytował → pokazujemy imię z serwera (bez kopiowania go do stanu w useEffect).
@@ -66,9 +80,12 @@ const SettingsPage: React.FC = () => {
     const [formError, setFormError] = useState<string | null>(null)
     const [statusMessage, setStatusMessage] = useState<string | null>(null)
     const [avatarError, setAvatarError] = useState<string | null>(null)
+    const [avatarStatus, setAvatarStatus] = useState<string | null>(null)
 
     const initials = getInitialsFromName(name || login || '?')
     const isDirty = name.trim() !== (currentUser?.name ?? '').trim()
+    const avatarBusy = isUploadingAvatar || isDeletingAvatar
+    const profilePictureUrl = currentUser?.profilePictureUrl ?? null
 
     const handleSaveName = () => {
         const localError = validateName(name)
@@ -108,23 +125,41 @@ const SettingsPage: React.FC = () => {
 
     const handleAvatarFile = (file: File | undefined) => {
         setAvatarError(null)
-        if (!file || !avatarKey) return
+        setAvatarStatus(null)
+        if (!file) return
 
-        if (!file.type.startsWith('image/')) {
-            setAvatarError('Wybierz plik graficzny.')
+        if (!AVATAR_TYPES.has(file.type)) {
+            setAvatarError('Wybierz plik JPEG, PNG, WEBP albo GIF.')
+            return
+        }
+        if (file.size > AVATAR_MAX_BYTES) {
+            setAvatarError('Zdjęcie może mieć najwyżej 2 MB.')
             return
         }
 
-        const reader = new FileReader()
-        reader.onload = () => {
-            if (typeof reader.result === 'string') {
-                setMockProfileAvatar(avatarKey, reader.result)
-            }
-        }
-        reader.onerror = () => {
-            setAvatarError('Nie udało się wczytać zdjęcia.')
-        }
-        reader.readAsDataURL(file)
+        uploadAvatar(file, {
+            onSuccess: () => {
+                setAvatarStatus('Zdjęcie zostało zapisane.')
+            },
+            onError: (error) => {
+                setAvatarError(avatarErrorFromApi(error))
+            },
+        })
+    }
+
+    const handleDeleteAvatar = () => {
+        setAvatarError(null)
+        setAvatarStatus(null)
+        deleteAvatar(undefined, {
+            onSuccess: () => {
+                setAvatarStatus('Zdjęcie zostało usunięte.')
+            },
+            onError: (error) => {
+                setAvatarError(avatarErrorFromApi(error) === 'Nie udało się zapisać zdjęcia.'
+                    ? 'Nie udało się usunąć zdjęcia.'
+                    : avatarErrorFromApi(error))
+            },
+        })
     }
 
     return (
@@ -143,7 +178,7 @@ const SettingsPage: React.FC = () => {
                             Profil
                         </h2>
                         <p className="mt-1 font-segoe-ui text-[13px] leading-5 text-[#64748B]">
-                            Zmiana imienia trafia na serwer. Zdjęcie jest tylko podglądem lokalnym.
+                            Imię i zdjęcie są zapisywane na serwerze.
                         </p>
 
                         <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
@@ -151,12 +186,12 @@ const SettingsPage: React.FC = () => {
                                 <Avatar
                                     initials={initials}
                                     size="xl"
-                                    imageSrc={mockAvatar}
+                                    imageSrc={profilePictureUrl}
                                 />
                                 <input
                                     ref={fileInputRef}
                                     type="file"
-                                    accept="image/*"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
                                     className="hidden"
                                     onChange={(event) => {
                                         handleAvatarFile(event.target.files?.[0])
@@ -166,26 +201,32 @@ const SettingsPage: React.FC = () => {
                                 <button
                                     type="button"
                                     className={secondaryButtonClassName}
-                                    disabled={!avatarKey}
+                                    disabled={!currentUser || avatarBusy}
                                     onClick={() => fileInputRef.current?.click()}
                                 >
-                                    Zmień zdjęcie
+                                    {isUploadingAvatar ? 'Zapisywanie...' : 'Zmień zdjęcie'}
                                 </button>
-                                {mockAvatar && avatarKey && (
+                                {profilePictureUrl && (
                                     <button
                                         type="button"
-                                        className="font-segoe-ui text-[13px] leading-5 text-[#64748B] hover:text-[#0A0A0A]"
-                                        onClick={() => clearMockProfileAvatar(avatarKey)}
+                                        className="font-segoe-ui text-[13px] leading-5 text-[#64748B] hover:text-[#0A0A0A] disabled:opacity-60"
+                                        disabled={avatarBusy}
+                                        onClick={handleDeleteAvatar}
                                     >
-                                        Usuń podgląd
+                                        {isDeletingAvatar ? 'Usuwanie...' : 'Usuń zdjęcie'}
                                     </button>
                                 )}
                                 <p className="max-w-[220px] font-segoe-ui text-[12px] leading-[18px] text-[#94A3B8]">
-                                    Mock — zdjęcie nie jest wysyłane do API.
+                                    JPEG, PNG, WEBP albo GIF, maksymalnie 2 MB.
                                 </p>
                                 {avatarError && (
                                     <p className="font-segoe-ui text-[13px] leading-5 text-[#e7000b]" role="alert">
                                         {avatarError}
+                                    </p>
+                                )}
+                                {avatarStatus && (
+                                    <p className="font-segoe-ui text-[13px] leading-5 text-[#15803d]" role="status">
+                                        {avatarStatus}
                                     </p>
                                 )}
                             </div>

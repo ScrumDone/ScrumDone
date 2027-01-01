@@ -1,51 +1,63 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { DocumentTextIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import SideBar from '../../components/layout/SideBar';
 import TopBar from '../../components/layout/TopBar';
 import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import ProjectFileRow from '../../components/files/ProjectFileCard';
 import ImagePreviewModal from '../../components/files/ImagePreviewModal';
+import FilesListFooter from '../../components/files/FilesListFooter';
+import FilesFilters from '../../components/files/FilesFilters';
+import FileVisibilityToggle from '../../components/files/FileVisibilityToggle';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
-import { ApiError } from '../../api/client';
 import {
   formatFileSize,
-  getFileExtension,
-  isImageExtension,
-  isPdfExtension,
   MAX_FILE_SIZE_BYTES,
   validateUploadFile,
 } from '../../constants/files';
-import { useProjectFiles } from '../../hooks/files/useFiles';
+import { NO_FILE_FILTERS, useProjectFiles } from '../../hooks/files/useFiles';
+import { useImagePreview } from '../../hooks/files/useImagePreview';
+import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { useFileUpload } from '../../hooks/files/useFileUpload';
 import { useDeleteFile } from '../../hooks/files/useDeleteFile';
 import { useCurrentUser } from '../../hooks/users/useCurrentUser';
+import { useIsAdmin } from '../../hooks/users/useIsAdmin';
 import { useUsers } from '../../hooks/users/useUsers';
+import FileEditModal from '../../components/files/FileEditModal';
+import { openFile as openStoredFile } from '../../lib/openFile';
+import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess';
 import type { FileDto } from '../../types/file';
-
-type ImagePreviewState = {
-  url: string;
-  name: string;
-  description: string;
-};
 
 const ProjectFilesPage: React.FC = () => {
   const { projectId = '' } = useParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const lightboxUrlRef = useRef<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [validationError, setValidationError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<ImagePreviewState | null>(null);
+  const { preview, openPreview, closePreview } = useImagePreview();
+  const [editingFile, setEditingFile] = useState<FileDto | null>(null);
+  const [showTaskFiles, setShowTaskFiles] = useState(false);
+  const [filters, setFilters] = useState(NO_FILE_FILTERS);
 
-  const { data, isLoading, isError, error: listError } = useProjectFiles(projectId);
+  const {
+    items: files,
+    totalCount,
+    isLoading,
+    isError,
+    error: listError,
+    hasMore,
+    isLoadingMore,
+    loadMore,
+  } = useProjectFiles(projectId, showTaskFiles, filters);
   const { upload, cancel, progress, isUploading, error: uploadError, retry } = useFileUpload();
   const deleteMutation = useDeleteFile();
   const { currentUserId } = useCurrentUser();
+  const isAdmin = useIsAdmin();
   const { data: usersPage } = useUsers(1, 100);
-
-  const files = data?.items ?? [];
+  const { data: fileLabels = [] } = useFileLabels();
 
   const authorNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -54,23 +66,6 @@ const ProjectFilesPage: React.FC = () => {
     }
     return map;
   }, [usersPage?.items]);
-
-  useEffect(() => {
-    return () => {
-      if (lightboxUrlRef.current) {
-        URL.revokeObjectURL(lightboxUrlRef.current);
-        lightboxUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  const closePreview = useCallback(() => {
-    if (lightboxUrlRef.current) {
-      URL.revokeObjectURL(lightboxUrlRef.current);
-      lightboxUrlRef.current = null;
-    }
-    setPreview(null);
-  }, []);
 
   const resolveAuthor = useCallback(
     (authorId: string) => {
@@ -100,7 +95,7 @@ const ProjectFilesPage: React.FC = () => {
           await upload({ file, projectId });
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') return;
-          setActionError(err instanceof ApiError ? err.message : 'Nie udało się wgrać pliku.');
+          setActionError(getFileActionErrorMessage(err, 'Nie udało się wgrać pliku.'));
           return;
         }
       }
@@ -112,37 +107,11 @@ const ProjectFilesPage: React.FC = () => {
     setActionError(null);
     setBusyFileId(file.id);
     try {
-      const { blob, filename } = await downloadFile(file.id, file.name);
-      const extension = getFileExtension(filename);
-
-      if (isImageExtension(extension)) {
-        if (lightboxUrlRef.current) URL.revokeObjectURL(lightboxUrlRef.current);
-        const url = URL.createObjectURL(blob);
-        lightboxUrlRef.current = url;
-        setPreview({
-          url,
-          name: filename,
-          description: `${formatFileSize(file.sizeBytes)} · ${resolveAuthor(file.authorId)}`,
-        });
-        return;
-      }
-
-      if (isPdfExtension(extension)) {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener,noreferrer');
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        return;
-      }
-
-      triggerBrowserDownload(blob, filename);
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się otworzyć pliku.',
+      await openStoredFile(queryClient, file, (blob) =>
+        openPreview(blob, file.name, `${formatFileSize(file.sizeBytes)} · ${resolveAuthor(file.authorId)}`),
       );
+    } catch (err) {
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'));
     } finally {
       setBusyFileId(null);
     }
@@ -155,13 +124,7 @@ const ProjectFilesPage: React.FC = () => {
       const { blob, filename } = await downloadFile(file.id, file.name);
       triggerBrowserDownload(blob, filename);
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się pobrać pliku.',
-      );
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się pobrać pliku.'));
     } finally {
       setBusyFileId(null);
     }
@@ -171,7 +134,7 @@ const ProjectFilesPage: React.FC = () => {
     if (!window.confirm(`Usunąć plik „${file.name}”?`)) return;
     setActionError(null);
     deleteMutation.mutate(file.id, {
-      onError: (err) => setActionError(err.message || 'Nie udało się usunąć pliku.'),
+      onError: (err) => setActionError(getFileActionErrorMessage(err, 'Nie udało się usunąć pliku.')),
     });
   };
 
@@ -249,6 +212,15 @@ const ProjectFilesPage: React.FC = () => {
             Maks. {MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB na plik
           </p>
 
+          <div className="mb-4">
+            <FilesFilters filters={filters} onChange={setFilters} labels={fileLabels} />
+            <FileVisibilityToggle
+              pressed={showTaskFiles}
+              onPressedChange={setShowTaskFiles}
+              label="Pokaż pliki zadań"
+            />
+          </div>
+
           {validationError ? <p className="mb-3 text-sm text-red-600">{validationError}</p> : null}
           {actionError ? <p className="mb-3 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (
@@ -274,7 +246,9 @@ const ProjectFilesPage: React.FC = () => {
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <DocumentTextIcon className="mb-3 h-12 w-12 text-slate-400" />
                 <h3 className="text-lg font-semibold text-slate-800">Brak plików w projekcie</h3>
-                <p className="mt-1 text-sm text-slate-500">Dodaj pierwszy plik przyciskiem powyżej.</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Dodaj pierwszy plik albo zmień filtry.
+                </p>
               </div>
             ) : (
               <ul className="divide-y divide-slate-200">
@@ -284,15 +258,25 @@ const ProjectFilesPage: React.FC = () => {
                     file={file}
                     authorLabel={resolveAuthor(file.authorId)}
                     currentUserId={currentUserId}
+                    canManage={canManageFile(file, currentUserId, isAdmin)}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}
+                    onEdit={setEditingFile}
                     onDelete={handleDelete}
                   />
                 ))}
               </ul>
             )}
           </section>
+
+          <FilesListFooter
+            loadedCount={files.length}
+            totalCount={totalCount}
+            hasMore={hasMore}
+            isLoadingMore={isLoadingMore}
+            onLoadMore={loadMore}
+          />
         </div>
       </main>
 
@@ -304,6 +288,8 @@ const ProjectFilesPage: React.FC = () => {
         description={preview?.description ?? ''}
         onClose={closePreview}
       />
+
+      <FileEditModal file={editingFile} onClose={() => setEditingFile(null)} />
     </div>
   );
 };

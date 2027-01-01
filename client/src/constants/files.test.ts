@@ -14,11 +14,11 @@ describe('Walidacja plików przed wysłaniem', () => {
         expect(validateUploadFile(fakeFile('zdjecie.jpeg', MAX_FILE_SIZE_BYTES))).toBeNull()
     })
 
-    it('za duży plik, pusty plik i niedozwolony typ dają polski komunikat', () => {
+    it('za duży i pusty plik dają polski komunikat, typ nie jest blokowany', () => {
         expect(validateUploadFile(fakeFile('duzy.pdf', MAX_FILE_SIZE_BYTES + 1))).toBe('Plik przekracza limit 25 MB.')
         expect(validateUploadFile(fakeFile('pusty.txt', 0))).toBe('Plik jest pusty.')
-        expect(validateUploadFile(fakeFile('wirus.exe', 10))).toMatch(/^Niedozwolony typ pliku\. \(\.exe\)/)
-        expect(validateUploadFile(fakeFile('bez-rozszerzenia', 10))).toMatch(/^Niedozwolony typ pliku\. Dozwolone:/)
+        expect(validateUploadFile(fakeFile('wirus.exe', 10))).toBeNull()
+        expect(validateUploadFile(fakeFile('bez-rozszerzenia', 10))).toBeNull()
     })
 
     it('rozszerzenie i rozmiar do wyświetlenia', () => {

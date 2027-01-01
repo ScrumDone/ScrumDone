@@ -18,7 +18,6 @@ import { uploadFile } from '../../api/files';
 import { toastApiError } from '../../lib/apiErrorMessage';
 import { showToast } from '../../lib/toast';
 import {
-  ALLOWED_FILE_EXTENSIONS,
   formatFileSize,
   MAX_FILE_SIZE_BYTES,
   validateUploadFile,
@@ -52,8 +51,6 @@ type PendingFile = {
   localId: string;
   file: File;
 };
-
-const FILE_ACCEPT = ALLOWED_FILE_EXTENSIONS.map((extension) => `.${extension}`).join(',');
 
 const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
   isOpen,
@@ -455,7 +452,6 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({
               type="file"
               className="hidden"
               multiple
-              accept={FILE_ACCEPT}
               disabled={isSubmitting}
               onChange={(event) => {
                 if (event.target.files?.length) stageSelectedFiles(event.target.files);

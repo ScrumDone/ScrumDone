@@ -5,12 +5,17 @@ import {
   ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline';
 import { useProjects } from '../../hooks/projects/useProjects';
+import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { MAX_FILE_SIZE_BYTES, validateUploadFile } from '../../constants/files';
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
+import FileLabelsPicker from './FileLabelsPicker';
 
 export type FileAddPayload = {
   file: File;
   projectId?: string;
+  description?: string;
+  isPublic?: boolean;
+  labelIds?: string[];
 };
 
 type FileAddModalProps = {
@@ -27,12 +32,17 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   onSave,
 }) => {
   const { data: projectsData } = useProjects({ page: 1, limit: 100 }, { enabled: isOpen });
+  const { data: labels = [] } = useFileLabels(isOpen);
   const projects = projectsData?.items ?? [];
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [projectId, setProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
+  const [description, setDescription] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [labelIds, setLabelIds] = useState<string[]>([]);
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const projectDropdownRef = useRef<HTMLDivElement>(null);
@@ -58,6 +68,9 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
     setSelectedFile(null);
     setProjectId('');
     setProjectName('');
+    setDescription('');
+    setIsPublic(true);
+    setLabelIds([]);
     setValidationError(null);
     setIsProjectDropdownOpen(false);
   };
@@ -90,12 +103,15 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
     await onSave({
       file: selectedFile,
       ...(projectId ? { projectId } : {}),
+      ...(description.trim() ? { description: description.trim() } : {}),
+      isPublic,
+      ...(labelIds.length ? { labelIds } : {}),
     });
     resetForm();
   };
 
   const dropdownButtonClassName =
-    'flex w-full items-center justify-between rounded-lg border border-slate-100 bg-slate-100 px-3 py-2 text-left text-[15px] outline-none transition-colors hover:border-slate-200 focus:border-scrumdone-blue-main';
+    'flex w-full items-start justify-between gap-2 rounded-lg border border-slate-100 bg-slate-100 px-3 py-2 text-left text-[15px] outline-none transition-colors hover:border-slate-200 focus:border-scrumdone-blue-main';
 
   // Enter zatwierdza popup tak jak przycisk (warunek = !disabled przycisku).
   const enterToSubmit = getEnterToSubmitProps(() => void handleSave(), !isSubmitting);
@@ -136,7 +152,25 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
             />
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-center transition-colors hover:bg-slate-50"
+              onDragOver={(event) => {
+                event.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setIsDragging(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setIsDragging(false);
+                const dropped = event.dataTransfer.files[0];
+                if (!dropped || isSubmitting) return;
+                setSelectedFile(dropped);
+                setValidationError(null);
+              }}
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+                isDragging ? 'border-scrumdone-blue-main bg-slate-50' : 'border-slate-200 hover:bg-slate-50'
+              }`}
             >
               <ArrowUpTrayIcon className="mb-2 h-6 w-6 text-slate-400" />
               <p className="text-sm font-medium text-slate-600">
@@ -160,7 +194,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                 onClick={() => setIsProjectDropdownOpen((prev) => !prev)}
                 className={dropdownButtonClassName}
               >
-                <span className={projectName ? 'text-slate-900' : 'text-slate-400'}>
+                <span className={`min-w-0 flex-1 whitespace-normal break-words ${projectName ? 'text-slate-900' : 'text-slate-400'}`}>
                   {projectName || 'Bez projektu (plik samodzielny)'}
                 </span>
                 <ChevronDownIcon
@@ -195,7 +229,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                           setProjectName(project.name);
                           setIsProjectDropdownOpen(false);
                         }}
-                        className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-900 transition-colors hover:bg-slate-100"
+                        className="w-full whitespace-normal break-words rounded-lg px-3 py-2 text-left text-sm text-slate-900 transition-colors hover:bg-slate-100"
                       >
                         {project.name}
                       </button>
@@ -204,6 +238,31 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                 </div>
               ) : null}
             </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-700">Opis (opcjonalnie)</label>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={3}
+              maxLength={500}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-scrumdone-blue-main"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(event) => setIsPublic(event.target.checked)}
+            />
+            Plik publiczny
+          </label>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-700">Etykiety</p>
+            <FileLabelsPicker labels={labels} selectedIds={labelIds} onChange={setLabelIds} disabled={isSubmitting} />
           </div>
 
           {validationError ? <p className="text-sm text-red-600">{validationError}</p> : null}

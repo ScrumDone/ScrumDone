@@ -237,6 +237,24 @@ function formatValidationMessage(errors: ApiValidationErrors): string {
     return parseResponse<T>(response);
   }
   
+  export async function apiPostForm<T>(path: string, body: FormData): Promise<T> {
+    const response = await fetch(buildUrl(path), {
+      method: 'POST',
+      credentials: 'include',
+      body,
+    });
+    return parseResponse<T>(response);
+  }
+
+  export async function apiPutForm<T>(path: string, body: FormData): Promise<T> {
+    const response = await fetch(buildUrl(path), {
+      method: 'PUT',
+      credentials: 'include',
+      body,
+    });
+    return parseResponse<T>(response);
+  }
+
   export async function apiDelete(path: string): Promise<void> {
     const response = await fetch(buildUrl(path), {
       method: 'DELETE',

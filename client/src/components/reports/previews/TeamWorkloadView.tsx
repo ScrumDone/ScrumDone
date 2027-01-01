@@ -95,7 +95,7 @@ const PersonRow: React.FC<PersonRowProps> = ({ person, scaleHours, getColor }) =
     return (
         <li className="grid grid-cols-[245px_minmax(0,1fr)_150px] items-center gap-4 border-b border-slate-100 py-3.5 text-[15px]">
             <div className="flex min-w-0 items-center gap-2.5">
-                <Avatar initials={getInitialsFromName(person.userSummary.name)} size="sm" className="shrink-0" />
+                <Avatar initials={getInitialsFromName(person.userSummary.name)} size="sm" className="shrink-0" imageSrc={person.userSummary.profilePictureUrl ?? null} />
                 <span className="min-w-0 wrap-break-word">{person.userSummary.name}</span>
             </div>
 

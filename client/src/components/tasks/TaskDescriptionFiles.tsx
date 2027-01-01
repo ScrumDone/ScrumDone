@@ -14,19 +14,25 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline'
 import { useQueryClient } from '@tanstack/react-query'
-import { deleteFile, downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
 import { ApiError } from '../../api/client'
+import { deleteFile, triggerBrowserDownload, uploadFile } from '../../api/files'
 import {
   formatFileSize,
   getFileExtension,
+  getImageMimeType,
   isImageExtension,
   isPdfExtension,
   MAX_FILE_SIZE_BYTES,
   validateUploadFile,
 } from '../../constants/files'
 import { FILES_QUERY_KEY, useAssignmentFiles } from '../../hooks/files/useFiles'
+import { useImagePreview } from '../../hooks/files/useImagePreview'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
+import { useIsAdmin } from '../../hooks/users/useIsAdmin'
+import { openFile, showPdf } from '../../lib/openFile'
+import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
+import FileThumbnail from '../files/FileThumbnail'
 import ImagePreviewModal from '../files/ImagePreviewModal'
 
 export type TaskDescriptionFilesHandle = {
@@ -44,12 +50,6 @@ type PendingAdd = {
   localId: string
   file: File
   previewUrl: string | null
-}
-
-type ImagePreviewState = {
-  url: string
-  name: string
-  description: string
 }
 
 type DisplayItem =
@@ -81,7 +81,6 @@ export const TaskDescriptionFiles = forwardRef<
 >(function TaskDescriptionFiles({ assignmentId, isEditing }, ref) {
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const lightboxUrlRef = useRef<string | null>(null)
   const pendingAddsRef = useRef<PendingAdd[]>([])
   const pendingDeleteIdsRef = useRef<string[]>([])
 
@@ -89,16 +88,16 @@ export const TaskDescriptionFiles = forwardRef<
   const [validationError, setValidationError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busyFileId, setBusyFileId] = useState<string | null>(null)
-  const [preview, setPreview] = useState<ImagePreviewState | null>(null)
-  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({})
+  const { preview, openPreview, closePreview } = useImagePreview()
   const [pendingAdds, setPendingAdds] = useState<PendingAdd[]>([])
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([])
   const [isCommitting, setIsCommitting] = useState(false)
 
   const { data, isLoading, isError, error: listError } = useAssignmentFiles(assignmentId)
   const { currentUserId } = useCurrentUser()
+  const isAdmin = useIsAdmin()
 
-  const serverFiles = useMemo(() => data?.items ?? [], [data?.items])
+  const serverFiles = useMemo(() => data ?? [], [data])
 
   pendingAddsRef.current = pendingAdds
   pendingDeleteIdsRef.current = pendingDeleteIds
@@ -110,19 +109,6 @@ export const TaskDescriptionFiles = forwardRef<
     const local = pendingAdds.map((pending) => ({ kind: 'local' as const, pending }))
     return [...remote, ...local]
   }, [serverFiles, pendingAdds, pendingDeleteIds])
-
-  const imageFileKey = useMemo(
-    () =>
-      displayItems
-        .filter(
-          (item): item is Extract<DisplayItem, { kind: 'remote' }> =>
-            item.kind === 'remote' && isImageExtension(getFileExtension(item.file.name)),
-        )
-        .map((item) => item.file.id)
-        .sort()
-        .join(','),
-    [displayItems],
-  )
 
   const clearPendingAdds = useCallback((adds: PendingAdd[]) => {
     for (const item of adds) {
@@ -152,19 +138,27 @@ export const TaskDescriptionFiles = forwardRef<
         setIsCommitting(true)
         setActionError(null)
         try {
-          for (const id of toDelete) {
-            await deleteFile(id)
-          }
+          // Najpierw dodawanie: gdy upload padnie, nic jeszcze nie zostało usunięte.
+          // Wgrany plik od razu znika z kolejki, więc ponowny zapis nie doda go drugi raz.
           for (const item of toUpload) {
             await uploadFile({ file: item.file, assignmentId })
+            clearPendingAdds([item])
+            setPendingAdds((prev) => prev.filter((add) => add.localId !== item.localId))
           }
-          clearPendingAdds(toUpload)
-          setPendingAdds([])
-          setPendingDeleteIds([])
-          await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY })
+          for (const id of toDelete) {
+            try {
+              await deleteFile(id)
+            } catch (err) {
+              // 404: pliku już nie ma, np. usunęła go poprzednia, przerwana próba zapisu.
+              if (!(err instanceof ApiError && err.status === 404)) throw err
+            }
+          }
         } finally {
+          // Także po błędzie: część zmian mogła się już zapisać.
+          await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY })
           setIsCommitting(false)
         }
+        setPendingDeleteIds([])
       },
     }),
     [assignmentId, clearPendingAdds, discard, queryClient],
@@ -177,57 +171,10 @@ export const TaskDescriptionFiles = forwardRef<
   }, [isEditing, discard])
 
   useEffect(() => {
-    let cancelled = false
-    const createdUrls: string[] = []
-
-    const imageFiles = serverFiles.filter(
-      (file) =>
-        !pendingDeleteIds.includes(file.id) &&
-        isImageExtension(getFileExtension(file.name)),
-    )
-
-    void (async () => {
-      const next: Record<string, string> = {}
-      await Promise.all(
-        imageFiles.map(async (file) => {
-          try {
-            const { blob } = await downloadFile(file.id, file.name)
-            if (cancelled) return
-            const url = URL.createObjectURL(blob)
-            createdUrls.push(url)
-            next[file.id] = url
-          } catch {
-            // ikona jako fallback
-          }
-        }),
-      )
-      if (!cancelled) setThumbUrls(next)
-    })()
-
     return () => {
-      cancelled = true
-      createdUrls.forEach((url) => URL.revokeObjectURL(url))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageFileKey])
-
-  useEffect(() => {
-    return () => {
-      if (lightboxUrlRef.current) {
-        URL.revokeObjectURL(lightboxUrlRef.current)
-        lightboxUrlRef.current = null
-      }
       clearPendingAdds(pendingAddsRef.current)
     }
   }, [clearPendingAdds])
-
-  const closePreview = useCallback(() => {
-    if (lightboxUrlRef.current) {
-      URL.revokeObjectURL(lightboxUrlRef.current)
-      lightboxUrlRef.current = null
-    }
-    setPreview(null)
-  }, [])
 
   const stageSelectedFiles = useCallback((fileList: FileList | File[]) => {
     const selected = Array.from(fileList)
@@ -245,7 +192,7 @@ export const TaskDescriptionFiles = forwardRef<
       }
 
       const extension = getFileExtension(file.name)
-      const previewUrl = isImageExtension(extension) ? URL.createObjectURL(file) : null
+      const previewUrl = getImageMimeType(extension) ? URL.createObjectURL(file) : null
       nextAdds.push({
         localId: crypto.randomUUID(),
         file,
@@ -262,49 +209,15 @@ export const TaskDescriptionFiles = forwardRef<
     setActionError(null)
     setBusyFileId(file.id)
     try {
-      const extension = getFileExtension(file.name)
-
-      if (isImageExtension(extension)) {
-        const existingThumb = thumbUrls[file.id]
-        if (existingThumb) {
-          setPreview({
-            url: existingThumb,
-            name: file.name,
-            description: `${formatFileSize(file.sizeBytes)} · ${formatAttachmentDate(file.createdAt)}`,
-          })
-          return
-        }
-
-        const { blob, filename } = await downloadFile(file.id, file.name)
-        if (lightboxUrlRef.current) URL.revokeObjectURL(lightboxUrlRef.current)
-        const url = URL.createObjectURL(blob)
-        lightboxUrlRef.current = url
-        setPreview({
-          url,
-          name: filename,
-          description: `${formatFileSize(file.sizeBytes)} · ${formatAttachmentDate(file.createdAt)}`,
-        })
-        return
-      }
-
-      const { blob, filename } = await downloadFile(file.id, file.name)
-
-      if (isPdfExtension(extension)) {
-        const url = URL.createObjectURL(blob)
-        window.open(url, '_blank', 'noopener,noreferrer')
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        return
-      }
-
-      triggerBrowserDownload(blob, filename)
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się otworzyć pliku.',
+      await openFile(queryClient, file, (blob) =>
+        openPreview(
+          blob,
+          file.name,
+          `${formatFileSize(file.sizeBytes)} · ${formatAttachmentDate(file.createdAt)}`,
+        ),
       )
+    } catch (err) {
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'))
     } finally {
       setBusyFileId(null)
     }
@@ -312,19 +225,17 @@ export const TaskDescriptionFiles = forwardRef<
 
   const openLocalFile = (pending: PendingAdd) => {
     const extension = getFileExtension(pending.file.name)
-    if (isImageExtension(extension) && pending.previewUrl) {
-      setPreview({
-        url: pending.previewUrl,
-        name: pending.file.name,
-        description: `${formatFileSize(pending.file.size)} · (niezapisane)`,
-      })
+    if (pending.previewUrl) {
+      openPreview(
+        pending.file,
+        pending.file.name,
+        `${formatFileSize(pending.file.size)} · (niezapisane)`,
+      )
       return
     }
 
     if (isPdfExtension(extension)) {
-      const url = URL.createObjectURL(pending.file)
-      window.open(url, '_blank', 'noopener,noreferrer')
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      showPdf(pending.file, pending.file.name)
       return
     }
 
@@ -369,10 +280,8 @@ export const TaskDescriptionFiles = forwardRef<
           displayItems.map((item) => {
             if (item.kind === 'remote') {
               const { file } = item
-              const isOwner = Boolean(currentUserId && file.authorId === currentUserId)
+              const canDelete = canManageFile(file, currentUserId, isAdmin)
               const isBusy = busyFileId === file.id || isCommitting
-              const thumbUrl = thumbUrls[file.id]
-              const isImage = isImageExtension(getFileExtension(file.name))
 
               return (
                 <div key={file.id} className="group relative w-24">
@@ -386,15 +295,7 @@ export const TaskDescriptionFiles = forwardRef<
                     <div
                       className={`mb-2 flex ${TILE_CLASS} items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition group-hover:border-scrumdone-blue-main`}
                     >
-                      {isImage && thumbUrl ? (
-                        <img
-                          src={thumbUrl}
-                          alt={file.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <FileTypeIcon name={file.name} />
-                      )}
+                      <FileThumbnail file={file} fallback={<FileTypeIcon name={file.name} />} />
                     </div>
                     <div className="space-y-0.5">
                       <p className="truncate text-[11px] font-medium text-slate-500">{file.name}</p>
@@ -404,7 +305,7 @@ export const TaskDescriptionFiles = forwardRef<
                     </div>
                   </button>
 
-                  {isEditing && isOwner ? (
+                  {isEditing && canDelete ? (
                     <button
                       type="button"
                       title="Usuń plik"
@@ -420,7 +321,6 @@ export const TaskDescriptionFiles = forwardRef<
             }
 
             const { pending } = item
-            const isImage = isImageExtension(getFileExtension(pending.file.name))
 
             return (
               <div key={pending.localId} className="group relative w-24">
@@ -434,7 +334,7 @@ export const TaskDescriptionFiles = forwardRef<
                   <div
                     className={`mb-2 flex ${TILE_CLASS} items-center justify-center overflow-hidden rounded-lg border border-dashed border-scrumdone-blue-main/40 bg-slate-100 transition group-hover:border-scrumdone-blue-main`}
                   >
-                    {isImage && pending.previewUrl ? (
+                    {pending.previewUrl ? (
                       <img
                         src={pending.previewUrl}
                         alt={pending.file.name}

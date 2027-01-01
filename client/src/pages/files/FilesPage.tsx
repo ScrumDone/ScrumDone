@@ -3,55 +3,27 @@ import { DocumentTextIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useQueryClient } from '@tanstack/react-query'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
-import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters'
+import FilesFilters, { type FileItem } from '../../components/files/FilesFilters'
+import FileVisibilityToggle from '../../components/files/FileVisibilityToggle'
 import FileCard from '../../components/files/FileCard'
 import FileAddModal, { type FileAddPayload } from '../../components/files/FileAddModal'
+import FileEditModal from '../../components/files/FileEditModal'
+import FileLabelsManager from '../../components/files/FileLabelsManager'
+import FilesListFooter from '../../components/files/FilesListFooter'
+import ImagePreviewModal from '../../components/files/ImagePreviewModal'
 import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
-import { ApiError } from '../../api/client'
-import {
-  formatFileSize,
-  getFileExtension,
-  isImageExtension,
-  isPdfExtension,
-} from '../../constants/files'
-import { FILES_QUERY_KEY, useLibraryFiles } from '../../hooks/files/useFiles'
+import { formatFileSize, getFileType } from '../../constants/files'
+import { FILES_QUERY_KEY, NO_FILE_FILTERS, useLibraryFiles, type FileFilters } from '../../hooks/files/useFiles'
+import { useImagePreview } from '../../hooks/files/useImagePreview'
 import { useDeleteFile } from '../../hooks/files/useDeleteFile'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
+import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useProjects } from '../../hooks/projects/useProjects'
+import { useFileLabels } from '../../hooks/files/useFileLabels'
+import { openFile as openStoredFile } from '../../lib/openFile'
+import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
-
-const getTypeFromFilename = (name: string): FileType => {
-  const ext = getFileExtension(name)
-  switch (ext) {
-    case 'pdf':
-      return 'PDF'
-    case 'doc':
-    case 'docx':
-      return 'Word'
-    case 'xls':
-    case 'xlsx':
-      return 'Excel'
-    case 'ppt':
-    case 'pptx':
-      return 'PowerPoint'
-    case 'png':
-      return 'Obrazy (PNG)'
-    case 'jpg':
-    case 'jpeg':
-    case 'gif':
-    case 'webp':
-      return 'Obrazy (JPG)'
-    case 'svg':
-      return 'SVG'
-    case 'zip':
-    case 'rar':
-    case '7z':
-      return 'Archiwa'
-    default:
-      return 'Inne'
-  }
-}
 
 const formatDateLabel = (iso: string): string => {
   const date = new Date(iso)
@@ -65,15 +37,24 @@ const formatDateLabel = (iso: string): string => {
 
 const FilesPage: React.FC = () => {
   const queryClient = useQueryClient()
-  const [filteredFiles, setFilteredFiles] = useState<FileItem[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [busyFileId, setBusyFileId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [editingFile, setEditingFile] = useState<FileDto | null>(null)
+  const [showAttachedFiles, setShowAttachedFiles] = useState(false)
 
-  const { items, isLoading, isError, error: listError } = useLibraryFiles()
+  const [filters, setFilters] = useState(NO_FILE_FILTERS)
+  const { preview, openPreview, closePreview } = useImagePreview()
+
+  const { data: fileLabels = [] } = useFileLabels()
+  // Etykietę z filtra można skasować na tej samej stronie; wtedy filtr przestaje działać, zamiast ukrywać wszystko.
+  const labelId = fileLabels.some((label) => label.id === filters.labelId) ? filters.labelId : null
+  const { items, totalCount, isLoading, isError, error: listError, hasMore, isLoadingMore, loadMore } =
+    useLibraryFiles(showAttachedFiles, { ...filters, labelId })
   const deleteMutation = useDeleteFile()
   const { currentUserId } = useCurrentUser()
+  const isAdmin = useIsAdmin()
   const { data: usersPage } = useUsers(1, 100)
   const { data: projectsPage } = useProjects({ page: 1, limit: 100 })
 
@@ -105,54 +86,43 @@ const FilesPage: React.FC = () => {
         name: file.name,
         project: file.projectId ? (projectNameById.get(file.projectId) ?? 'Projekt') : null,
         projectId: file.projectId,
-        type: getTypeFromFilename(file.name),
+        type: getFileType(file.name),
         author,
         authorId: file.authorId,
         date: formatDateLabel(file.createdAt),
         size: formatFileSize(file.sizeBytes),
         sizeBytes: file.sizeBytes,
         createdAt: file.createdAt,
+        ...(file.description ? { description: file.description } : {}),
+        isPublic: file.isPublic,
+        labels: file.labels ?? [],
       }
     },
     [authorNameById, currentUserId, projectNameById],
   )
 
-  const allFiles = useMemo(() => items.map(mapFile), [items, mapFile])
+  const files = useMemo(() => items.map(mapFile), [items, mapFile])
 
-  const handleFilteredFilesChange = useCallback((next: FileItem[]) => {
-    setFilteredFiles(next)
-  }, [])
+  const handleFiltersChange = (next: FileFilters) => {
+    setFilters(next)
+    // Pliki ogólne nie mają projektu, więc wybór projektu ma sens tylko razem z plikami projektów.
+    if (next.projectId) setShowAttachedFiles(true)
+  }
+
+  const handleShowAttachedChange = (show: boolean) => {
+    setShowAttachedFiles(show)
+    if (!show) setFilters((current) => ({ ...current, projectId: null }))
+  }
 
   const openFile = async (file: FileItem) => {
     setActionError(null)
     setBusyFileId(file.id)
     try {
-      const { blob, filename } = await downloadFile(file.id, file.name)
-      const extension = getFileExtension(filename)
-
-      if (isImageExtension(extension)) {
-        const url = URL.createObjectURL(blob)
-        window.open(url, '_blank', 'noopener,noreferrer')
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        return
-      }
-
-      if (isPdfExtension(extension)) {
-        const url = URL.createObjectURL(blob)
-        window.open(url, '_blank', 'noopener,noreferrer')
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        return
-      }
-
-      triggerBrowserDownload(blob, filename)
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się otworzyć pliku.',
+      await openStoredFile(queryClient, file, (blob) =>
+        openPreview(blob, file.name, [file.size, file.date].filter(Boolean).join(' · ')),
       )
+    } catch (err) {
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'))
     } finally {
       setBusyFileId(null)
     }
@@ -165,13 +135,7 @@ const FilesPage: React.FC = () => {
       const { blob, filename } = await downloadFile(file.id, file.name)
       triggerBrowserDownload(blob, filename)
     } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.status === 404
-            ? 'Brak dostępu do pliku albo plik nie istnieje.'
-            : err.message
-          : 'Nie udało się pobrać pliku.',
-      )
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się pobrać pliku.'))
     } finally {
       setBusyFileId(null)
     }
@@ -181,7 +145,7 @@ const FilesPage: React.FC = () => {
     if (!window.confirm(`Usunąć plik „${file.name}”?`)) return
     setActionError(null)
     deleteMutation.mutate(file.id, {
-      onError: (err) => setActionError(err.message || 'Nie udało się usunąć pliku.'),
+      onError: (err) => setActionError(getFileActionErrorMessage(err, 'Nie udało się usunąć pliku.')),
     })
   }
 
@@ -192,11 +156,14 @@ const FilesPage: React.FC = () => {
       await uploadFile({
         file: payload.file,
         ...(payload.projectId ? { projectId: payload.projectId } : {}),
+        ...(payload.description ? { description: payload.description } : {}),
+        ...(payload.isPublic != null ? { isPublic: payload.isPublic } : {}),
+        ...(payload.labelIds?.length ? { labelIds: payload.labelIds } : {}),
       })
       await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY })
       setIsModalOpen(false)
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Nie udało się dodać pliku.')
+      setActionError(getFileActionErrorMessage(err, 'Nie udało się dodać pliku.'))
       throw err
     } finally {
       setIsUploading(false)
@@ -224,7 +191,20 @@ const FilesPage: React.FC = () => {
             </button>
           </div>
 
-          <FilesFilters files={allFiles} onFilteredFilesChange={handleFilteredFilesChange} />
+          <FileLabelsManager />
+
+          <FilesFilters
+            filters={filters}
+            onChange={handleFiltersChange}
+            labels={fileLabels}
+            projects={projectsPage?.items ?? []}
+          />
+
+          <FileVisibilityToggle
+            pressed={showAttachedFiles}
+            onPressedChange={handleShowAttachedChange}
+            label="Pokaż też pliki projektów i zadań"
+          />
 
           {actionError ? <p className="mt-4 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (
@@ -238,16 +218,21 @@ const FilesPage: React.FC = () => {
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <p className="animate-pulse text-sm text-slate-500">Ładowanie plików...</p>
               </div>
-            ) : filteredFiles.length > 0 ? (
+            ) : files.length > 0 ? (
               <ul className="flex flex-col gap-4">
-                {filteredFiles.map((file) => (
+                {files.map((file) => (
                   <FileCard
                     key={file.id}
                     file={file}
                     currentUserId={currentUserId}
+                    canManage={canManageFile(file, currentUserId, isAdmin)}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}
+                    onEdit={(f) => {
+                      const source = items.find((item) => item.id === f.id)
+                      if (source) setEditingFile(source)
+                    }}
                     onDelete={handleDelete}
                   />
                 ))}
@@ -261,6 +246,13 @@ const FilesPage: React.FC = () => {
                 </p>
               </div>
             )}
+            <FilesListFooter
+              loadedCount={items.length}
+              totalCount={totalCount}
+              hasMore={hasMore}
+              isLoadingMore={isLoadingMore}
+              onLoadMore={loadMore}
+            />
           </section>
         </div>
       </main>
@@ -273,6 +265,17 @@ const FilesPage: React.FC = () => {
         }}
         onSave={handleAddFile}
       />
+
+      <ImagePreviewModal
+        isOpen={Boolean(preview)}
+        imageUrl={preview?.url ?? ''}
+        imageAlt={preview?.name ?? ''}
+        title={preview?.name ?? ''}
+        description={preview?.description ?? ''}
+        onClose={closePreview}
+      />
+
+      <FileEditModal file={editingFile} onClose={() => setEditingFile(null)} />
     </div>
   )
 }
