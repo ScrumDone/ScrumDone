@@ -52,6 +52,9 @@ public class FilesEndpointTests
         var byProject = await ListAsync(client, $"/api/files?projectIds={world.ProjectId}");
         Assert.Contains(byProject.Items, f => f.Id == uploaded.Id);
 
+        var unassigned = await ListAsync(client, $"/api/files?projectIds={world.ProjectId}&unassigned=true");
+        Assert.DoesNotContain(unassigned.Items, f => f.Id == uploaded.Id);
+
         var byAssignment = await ListAsync(client, $"/api/files?assignmentIds={world.AssignmentId}");
         Assert.Contains(byAssignment.Items, f => f.Id == uploaded.Id);
     }
@@ -88,6 +91,34 @@ public class FilesEndpointTests
 
         var byAssignment = await ListAsync(client, $"/api/files?assignmentIds={world.AssignmentId}");
         Assert.DoesNotContain(byAssignment.Items, f => f.Id == uploaded.Id);
+
+        var byProject = await ListAsync(client, $"/api/files?projectIds={world.ProjectId}");
+        Assert.DoesNotContain(byProject.Items, f => f.Id == uploaded.Id);
+
+        var attached = await ListAsync(client, "/api/files?standalone=false");
+        Assert.DoesNotContain(attached.Items, f => f.Id == uploaded.Id);
+    }
+
+    [Fact]
+    public async Task List_ProjectUnassigned_ReturnsOnlyProjectFilesWithoutAssignment()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var world = await SeedWorldAsync(app);
+        using var client = await LoginAsync(app, "member");
+
+        var projectFile = await UploadAsync(client, "project.txt", "project file", projectId: world.ProjectId);
+        var assignmentFile = await UploadAsync(client, "task.txt", "task file", assignmentId: world.AssignmentId);
+        var messageFile = await UploadAsync(client, "chat.txt", "attachment", messageId: world.MessageId);
+
+        var unassigned = await ListAsync(client, $"/api/files?projectIds={world.ProjectId}&unassigned=true");
+        Assert.Contains(unassigned.Items, f => f.Id == projectFile.Id);
+        Assert.DoesNotContain(unassigned.Items, f => f.Id == assignmentFile.Id);
+        Assert.DoesNotContain(unassigned.Items, f => f.Id == messageFile.Id);
+
+        var assigned = await ListAsync(client, $"/api/files?projectIds={world.ProjectId}&unassigned=false");
+        Assert.DoesNotContain(assigned.Items, f => f.Id == projectFile.Id);
+        Assert.Contains(assigned.Items, f => f.Id == assignmentFile.Id);
+        Assert.DoesNotContain(assigned.Items, f => f.Id == messageFile.Id);
     }
 
     [Fact]

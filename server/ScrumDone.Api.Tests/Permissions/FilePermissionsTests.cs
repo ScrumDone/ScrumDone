@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using ScrumDone.Api.Controllers.Consts;
+using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.Tests.Common;
@@ -12,7 +13,7 @@ namespace ScrumDone.Api.Tests.Permissions;
 public class FilePermissionsTests
 {
     private static async Task<Guid> SeedFileAsync(
-        ScrumDoneApiFactory app, string name, Guid authorId, Guid? projectId = null, Guid? assignmentId = null)
+        ScrumDoneApiFactory app, string name, Guid authorId, Guid? projectId = null, Guid? assignmentId = null, Guid? messageId = null)
     {
         var id = Guid.NewGuid();
         await app.SeedDatabaseAsync(db =>
@@ -20,7 +21,7 @@ public class FilePermissionsTests
             db.Files.Add(new StoredFile
             {
                 Id = id, OldFileName = name, FilePath = $"files/{id:N}", SizeBytes = 1, IsPublic = true,
-                AuthorId = authorId, ProjectId = projectId, AssignmentId = assignmentId
+                AuthorId = authorId, ProjectId = projectId, AssignmentId = assignmentId, MessageId = messageId
             });
             return Task.CompletedTask;
         });
@@ -79,6 +80,41 @@ public class FilePermissionsTests
             await client.GetAsync("/api/files?standalone=false"));
 
         Assert.Equal(expected, standalone.Items.Concat(attached.Items).Select(f => f.Name).Order());
+    }
+
+    [Fact]
+    public async Task List_MessageAttachments_AreHiddenUnlessRequestedByMessageIds()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var userId = await TestAuth.SeedUserWithPasswordAsync(app, "caller", "Caller", AppRoles.Standard);
+        var seed = await PermissionSeed.SeedProjectAsync(app, "Project", userId);
+        var messageId = Guid.NewGuid();
+        await PermissionSeed.QueryAsync(app, async db =>
+        {
+            db.Messages.Add(new Message
+            {
+                Id = messageId,
+                AssignmentId = seed.AssignmentId,
+                AuthorId = userId,
+                Text = "Hello"
+            });
+            await db.SaveChangesAsync();
+            return true;
+        });
+        await SeedFileAsync(app, "project-file", userId, projectId: seed.ProjectId);
+        await SeedFileAsync(app, "message-file", userId, messageId: messageId);
+        using var client = await TestAuth.CreateLoggedInClientAsync(app, "caller");
+
+        var attached = await TestResponse.ReadJsonAsync<PagedResultDto<FileDto>>(
+            await client.GetAsync("/api/files?standalone=false"));
+        var byProject = await TestResponse.ReadJsonAsync<PagedResultDto<FileDto>>(
+            await client.GetAsync($"/api/files?projectIds={seed.ProjectId}"));
+        var byMessage = await TestResponse.ReadJsonAsync<PagedResultDto<FileDto>>(
+            await client.GetAsync($"/api/files?messageIds={messageId}"));
+
+        Assert.Equal(new[] { "project-file" }, attached.Items.Select(f => f.Name).Order());
+        Assert.Equal(new[] { "project-file" }, byProject.Items.Select(f => f.Name).Order());
+        Assert.Equal(new[] { "message-file" }, byMessage.Items.Select(f => f.Name).Order());
     }
 
     [Theory]

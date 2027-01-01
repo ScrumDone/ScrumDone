@@ -170,8 +170,13 @@ namespace ScrumDone.Api.Services
             if (query.AssignmentIds?.Any() == true)
                 files = files.Where(f => f.AssignmentId != null && query.AssignmentIds.Contains(f.AssignmentId.Value));
 
-            if (query.MessageIds?.Any() == true)
-                files = files.Where(f => f.MessageId != null && query.MessageIds.Contains(f.MessageId.Value));
+            // Załączniki wiadomości są częścią konwersacji, nie repozytorium.
+            // Wychodzą na liście tylko przy jawnym filtrze messageIds.
+            var listingMessageAttachments = query.MessageIds?.Any() == true;
+            if (listingMessageAttachments)
+                files = files.Where(f => f.MessageId != null && query.MessageIds!.Contains(f.MessageId.Value));
+            else
+                files = files.Where(f => f.MessageId == null);
 
             if (query.LabelIds?.Any() == true)
             {
@@ -179,11 +184,20 @@ namespace ScrumDone.Api.Services
                 files = files.Where(f => f.Labels.Any(l => labelIds.Contains(l.FileLabelId)));
             }
 
-            if (query.Standalone.HasValue && query.Standalone.Value)
-                files = files.Where(f => f.ProjectId == null && f.AssignmentId == null && f.MessageId == null);
+            if (!listingMessageAttachments)
+            {
+                if (query.Standalone.HasValue && query.Standalone.Value)
+                    files = files.Where(f => f.ProjectId == null && f.AssignmentId == null && f.MessageId == null);
 
-            if (query.Standalone.HasValue && !query.Standalone.Value)
-                files = files.Where(f => f.ProjectId != null || f.AssignmentId != null || f.MessageId != null);
+                if (query.Standalone.HasValue && !query.Standalone.Value)
+                    files = files.Where(f => f.ProjectId != null || f.AssignmentId != null);
+
+                if (query.Unassigned == true)
+                    files = files.Where(f => f.AssignmentId == null);
+
+                if (query.Unassigned == false)
+                    files = files.Where(f => f.AssignmentId != null);
+            }
 
             var total = await files.CountAsync();
             var items = await files
