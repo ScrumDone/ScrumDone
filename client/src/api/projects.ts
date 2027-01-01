@@ -39,8 +39,8 @@ export function deleteProject(id: string) {
   return apiDelete(`/api/projects/${id}`);
 }
 
-export function getProjectMembers(id: string) {
-  return apiGet<UserSummary[]>(`/api/projects/${id}/members`);
+export function getProjectMembers(id: string, params: { page?: number; limit?: number } = {}) {
+  return apiGet<PagedResult<UserSummary>>(`/api/projects/${id}/members`, params);
 }
 
 export function addProjectMember(projectId: string, userId: string) {

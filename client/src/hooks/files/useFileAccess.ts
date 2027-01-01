@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getFileAccess, updateFileAccess } from '../../api/files';
+import { fetchAllPages, MAX_PAGE_SIZE } from '../../api/pagination';
 import { getProjectMembers } from '../../api/projects';
 import { getUsers } from '../../api/users';
 import type { ApiError } from '../../api/client';
@@ -19,11 +20,12 @@ export function useFileAccess(fileId: string, enabled = true) {
 export function useFileAccessCandidates(projectId: string | null, enabled = true) {
   return useQuery<UserSummary[], ApiError>({
     queryKey: ['file-access-candidates', projectId],
-    queryFn: async () => {
-      if (projectId) return getProjectMembers(projectId);
-      const page = await getUsers({ page: 1, limit: 100 });
-      return page.items;
-    },
+    queryFn: () =>
+      fetchAllPages((page) =>
+        projectId
+          ? getProjectMembers(projectId, { page, limit: MAX_PAGE_SIZE })
+          : getUsers({ page, limit: MAX_PAGE_SIZE }),
+      ),
     enabled,
   });
 }

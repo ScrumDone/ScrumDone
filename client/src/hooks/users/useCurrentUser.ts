@@ -2,6 +2,8 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { getCurrentUser } from '../../api/users';
 import { clearAuthSession, useAuthUserName } from '../../lib/authSession';
+import { FILES_QUERY_KEY } from '../files/useFiles';
+import { FILE_IMAGE_QUERY_KEY } from '../files/useFileImage';
 import { clearProfilePictureCache } from '../../lib/profilePictureCache';
 
 export const CURRENT_USER_QUERY_KEY = ['users', 'current'] as const;
@@ -19,6 +21,9 @@ export function invalidateLocalAuthSession(queryClient: QueryClient) {
     clearAuthSession();
     clearProfilePictureCache();
     queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+    // Następna osoba w tej karcie nie może zobaczyć plików poprzedniej.
+    queryClient.removeQueries({ queryKey: FILES_QUERY_KEY });
+    queryClient.removeQueries({ queryKey: FILE_IMAGE_QUERY_KEY });
 }
 
 export function useCurrentUser() {

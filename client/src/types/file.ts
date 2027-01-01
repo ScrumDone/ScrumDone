@@ -28,7 +28,8 @@ export type FilesQueryParams = {
   assignmentIds?: string[];
   messageIds?: string[];
   labelIds?: string[];
-  standalone?: boolean;
+  /** true – tylko ogólne, false – tylko przypięte, 'all' – jedne i drugie. Bez parametru backend przyjmuje false. */
+  standalone?: boolean | 'all';
   unassigned?: boolean;
   page?: number;
   /** 1–100, default 50 on backend. */

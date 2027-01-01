@@ -12,6 +12,19 @@ export function isImageExtension(extension: string): boolean {
   return ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension.toLowerCase());
 }
 
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
+/** Typ obrazu, który pokazujemy w aplikacji, albo null. Bez SVG: może zawierać skrypty, więc tylko go pobieramy. */
+export function getImageMimeType(extension: string): string | null {
+  return IMAGE_MIME_TYPES[extension.toLowerCase()] ?? null;
+}
+
 export function isPdfExtension(extension: string): boolean {
   return extension.toLowerCase() === 'pdf';
 }

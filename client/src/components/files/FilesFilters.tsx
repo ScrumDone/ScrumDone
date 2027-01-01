@@ -55,6 +55,8 @@ interface FilesFiltersProps {
     files: FileItem[]
     labelOptions?: FileLabelDto[]
     hideProjectFilter?: boolean
+    /** Wybrana etykieta idzie też do API, żeby filtr objął pliki, których jeszcze nie wczytano. */
+    onLabelChange?: (labelId: string | null) => void
     onFilteredFilesChange: (files: FileItem[]) => void
 }
 
@@ -193,6 +195,7 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({
     files,
     labelOptions,
     hideProjectFilter = false,
+    onLabelChange,
     onFilteredFilesChange,
 }) => {
     const [searchValue, setSearchValue] = useState('')
@@ -281,7 +284,10 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({
                     labelAll="Wszystkie etykiety"
                     options={labels}
                     selected={selectedLabel}
-                    onSelect={setSelectedLabel}
+                    onSelect={(name) => {
+                        setSelectedLabel(name)
+                        onLabelChange?.(labels.find((label) => label.name === name)?.id ?? null)
+                    }}
                 />
             </div>
         </section>

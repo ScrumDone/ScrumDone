@@ -31,7 +31,10 @@ function filesQueryToParams(params: FilesQueryParams): Record<string, QueryParam
       ? Math.min(Math.max(parsedLimit, 1), 100)
       : params.limit;
   }
-  if (params.standalone != null) result['standalone'] = params.standalone;
+  if (params.standalone != null) {
+    // Pusta wartość to na backendzie null, czyli brak tego filtra.
+    result['standalone'] = params.standalone === 'all' ? '' : params.standalone;
+  }
   if (params.unassigned != null) result['unassigned'] = params.unassigned;
   if (params.projectIds?.length) result['projectIds'] = params.projectIds;
   if (params.assignmentIds?.length) result['assignmentIds'] = params.assignmentIds;

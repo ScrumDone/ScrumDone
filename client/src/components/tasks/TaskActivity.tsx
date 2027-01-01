@@ -10,6 +10,7 @@ import { getMessageTextError } from '../../api/messages';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import { LIKE_EMOJI } from '../../constants/reactions';
 import { validateUploadFile } from '../../constants/files';
+import { toastApiError } from '../../lib/apiErrorMessage';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
 import { FILES_QUERY_KEY, useMessageFiles } from '../../hooks/files/useFiles';
 import { getInitialsFromName, useCurrentUser } from '../../hooks/users/useCurrentUser';
@@ -277,17 +278,17 @@ const MessageList = ({ assignmentId }: TaskActivityProps) => {
   } = useAssignmentMessages(assignmentId);
   const { currentUserId } = useCurrentUser();
   const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
-  const { data: messageFilesPage } = useMessageFiles(messageIds);
+  const { data: messageFiles } = useMessageFiles(messageIds);
   const filesByMessageId = useMemo(() => {
     const map = new Map<string, FileDto[]>();
-    for (const file of messageFilesPage?.items ?? []) {
+    for (const file of messageFiles ?? []) {
       if (!file.messageId) continue;
       const list = map.get(file.messageId) ?? [];
       list.push(file);
       map.set(file.messageId, list);
     }
     return map;
-  }, [messageFilesPage?.items]);
+  }, [messageFiles]);
   // Otwarty formularz odpowiedzi; naraz może być tylko jeden
   const [replyTarget, setReplyTarget] = useState<{ threadId: string; message: MessageDto } | null>(null);
   const [expandedThreadIds, setExpandedThreadIds] = useState<string[]>([]);
@@ -531,9 +532,9 @@ const MessageBlock = ({
                         <button
                           type="button"
                           onClick={() => {
-                            void downloadFile(file.id, file.name).then(({ blob, filename }) => {
-                              triggerBrowserDownload(blob, filename);
-                            });
+                            downloadFile(file.id, file.name)
+                              .then(({ blob, filename }) => triggerBrowserDownload(blob, filename))
+                              .catch((err: unknown) => toastApiError(err, 'Nie udało się pobrać pliku.'));
                           }}
                           className="text-sm text-scrumdone-blue-main hover:underline"
                         >

@@ -42,6 +42,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   const [isPublic, setIsPublic] = useState(true);
   const [labelIds, setLabelIds] = useState<string[]>([]);
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const projectDropdownRef = useRef<HTMLDivElement>(null);
@@ -151,7 +152,25 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
             />
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-center transition-colors hover:bg-slate-50"
+              onDragOver={(event) => {
+                event.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setIsDragging(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setIsDragging(false);
+                const dropped = event.dataTransfer.files[0];
+                if (!dropped || isSubmitting) return;
+                setSelectedFile(dropped);
+                setValidationError(null);
+              }}
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+                isDragging ? 'border-scrumdone-blue-main bg-slate-50' : 'border-slate-200 hover:bg-slate-50'
+              }`}
             >
               <ArrowUpTrayIcon className="mb-2 h-6 w-6 text-slate-400" />
               <p className="text-sm font-medium text-slate-600">

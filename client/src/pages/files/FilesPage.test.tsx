@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { apiUrl, problem, respond } from '../../test/api'
@@ -22,15 +22,19 @@ const file = (overrides: Partial<FileDto>): FileDto => ({
     ...overrides,
 })
 
-/** Repozytorium plików: pliki samodzielne i przypięte do projektów/zadań to dwa zapytania, plus autorzy i projekty. */
+/** Repozytorium plików: lista z filtrami API, plus autorzy i projekty. */
 function mockFilesPage(files: FileDto[]) {
     server.use(
         http.get(apiUrl('/api/files'), ({ request }) => {
             const params = new URL(request.url).searchParams
-            const standalone = params.get('standalone') === 'true'
+            // Jak na backendzie: pusta wartość to brak filtra.
+            const standalone = params.get('standalone')
+            const labelId = params.get('labelIds')
             const items = files.filter((f) => {
                 if (f.messageId) return false
-                return (f.projectId === null && f.assignmentId === null) === standalone
+                if (labelId && !f.labels.some((label) => label.id === labelId)) return false
+                if (standalone === '') return true
+                return (f.projectId === null && f.assignmentId === null) === (standalone === 'true')
             })
             return Response.json(paged(items))
         }),
@@ -57,6 +61,7 @@ describe('Pliki', () => {
         expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Pokaż też pliki projektów i zadań' }))
         expect(await screen.findByText('specyfikacja.pdf')).toBeInTheDocument()
+        expect(screen.getByText('umowa.docx')).toBeInTheDocument()
     })
 
     it('pusta lista: „Brak plików”', async () => {
@@ -154,6 +159,102 @@ describe('Pliki', () => {
         await user.click(screen.getByRole('button', { name: 'Dodaj osobę' }))
 
         expect(await screen.findByText('Ewa Nowak')).toBeInTheDocument()
+    })
+
+    it('więcej niż jedna strona: „Załaduj więcej” dokłada kolejne pliki', async () => {
+        mockFilesPage([])
+        server.use(
+            http.get(apiUrl('/api/files'), ({ request }) => {
+                const page = Number(new URL(request.url).searchParams.get('page'))
+                return Response.json(
+                    page === 1
+                        ? paged([file({})], { hasNextPage: true, totalCount: 2 })
+                        : paged([file({ id: 'f2', name: 'stary.txt' })], { page: 2, totalCount: 2 }),
+                )
+            }),
+        )
+        const { user } = renderApp('/files')
+
+        expect(await screen.findByText(/Wczytano 1 z 2 plików/)).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Załaduj więcej' }))
+
+        expect(await screen.findByText('stary.txt')).toBeInTheDocument()
+        expect(screen.getByText('umowa.docx')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Załaduj więcej' })).not.toBeInTheDocument()
+    })
+
+    it('filtr etykiety znajduje plik, którego nie ma na pierwszej stronie', async () => {
+        const label = { id: 'l1', name: 'Umowa', hexColor: '#112233' }
+        mockFilesPage([])
+        respond('get', '/api/file-labels', [label])
+        server.use(
+            http.get(apiUrl('/api/files'), ({ request }) =>
+                Response.json(
+                    new URL(request.url).searchParams.get('labelIds') === 'l1'
+                        ? paged([file({ id: 'f9', name: 'stara-umowa.txt', labels: [label] })])
+                        : paged([file({})], { hasNextPage: true, totalCount: 200 }),
+                ),
+            ),
+        )
+        const { user } = renderApp('/files')
+
+        await screen.findByText('umowa.docx')
+        await user.click(screen.getByRole('button', { name: 'Wszystkie etykiety' }))
+        await user.click(screen.getByRole('button', { name: 'Umowa' }))
+
+        expect(await screen.findByText('stara-umowa.txt')).toBeInTheDocument()
+    })
+
+    it('prywatny plik projektu: lista osób to członkowie projektu (odpowiedź stronicowana)', async () => {
+        mockFilesPage([file({ isPublic: false, projectId: 'p1' })])
+        respond('get', '/api/files/f1/access', [])
+        server.use(
+            http.get(apiUrl('/api/projects/p1/members'), ({ request }) =>
+                Response.json(
+                    new URL(request.url).searchParams.get('page') === '1'
+                        ? paged([{ id: 'user-2', name: 'Ewa Nowak' }], { hasNextPage: true })
+                        : paged([{ id: 'user-3', name: 'Jan Kowal' }], { page: 2 }),
+                ),
+            ),
+        )
+        const { user } = renderApp('/files')
+
+        await user.click(await screen.findByRole('button', { name: 'Pokaż też pliki projektów i zadań' }))
+        await user.click(await screen.findByRole('button', { name: /Edytuj/ }))
+
+        const select = await screen.findByLabelText('Osoba do dodania')
+        expect(await within(select).findByRole('option', { name: 'Ewa Nowak' })).toBeInTheDocument()
+        expect(within(select).getByRole('option', { name: 'Jan Kowal' })).toBeInTheDocument()
+    })
+
+    it('podgląd obrazu korzysta z pobranej miniatury, bez drugiego pobierania', async () => {
+        mockFilesPage([file({ name: 'zdjecie.png' })])
+        let downloads = 0
+        server.use(
+            http.get(apiUrl('/api/files/f1'), () => {
+                downloads++
+                return new Response('png')
+            }),
+        )
+        const { user } = renderApp('/files')
+
+        await screen.findByRole('img', { name: 'zdjecie.png' })
+        await user.click(screen.getByRole('button', { name: 'Otwórz plik zdjecie.png' }))
+
+        expect(await screen.findByRole('dialog')).toBeInTheDocument()
+        expect(downloads).toBe(1)
+    })
+
+    it('plik upuszczony w oknie dodawania zostaje wybrany', async () => {
+        mockFilesPage([])
+        const { user } = renderApp('/files')
+
+        await user.click(await screen.findByRole('button', { name: 'Dodaj plik' }))
+        fireEvent.drop(screen.getByText('Kliknij lub przeciągnij plik tutaj'), {
+            dataTransfer: { files: [new File(['x'], 'upuszczony.txt')] },
+        })
+
+        await waitFor(() => expect(screen.getByText('Wybrany plik: upuszczony.txt')).toBeInTheDocument())
     })
 
     it('zmiana nazwy etykiety otwiera modal zamiast promptu przeglądarki', async () => {

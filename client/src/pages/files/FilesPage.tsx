@@ -9,20 +9,19 @@ import FileCard from '../../components/files/FileCard'
 import FileAddModal, { type FileAddPayload } from '../../components/files/FileAddModal'
 import FileEditModal from '../../components/files/FileEditModal'
 import FileLabelsManager from '../../components/files/FileLabelsManager'
+import FilesListFooter from '../../components/files/FilesListFooter'
+import ImagePreviewModal from '../../components/files/ImagePreviewModal'
 import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files'
-import {
-  formatFileSize,
-  getFileExtension,
-  isImageExtension,
-  isPdfExtension,
-} from '../../constants/files'
+import { formatFileSize, getFileExtension } from '../../constants/files'
 import { FILES_QUERY_KEY, useLibraryFiles } from '../../hooks/files/useFiles'
+import { useImagePreview } from '../../hooks/files/useImagePreview'
 import { useDeleteFile } from '../../hooks/files/useDeleteFile'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
 import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useProjects } from '../../hooks/projects/useProjects'
 import { useFileLabels } from '../../hooks/files/useFileLabels'
+import { openFile as openStoredFile } from '../../lib/openFile'
 import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
 
@@ -78,7 +77,11 @@ const FilesPage: React.FC = () => {
   const [editingFile, setEditingFile] = useState<FileDto | null>(null)
   const [showAttachedFiles, setShowAttachedFiles] = useState(false)
 
-  const { items, isLoading, isError, error: listError } = useLibraryFiles(true, showAttachedFiles)
+  const [labelId, setLabelId] = useState<string | null>(null)
+  const { preview, openPreview, closePreview } = useImagePreview()
+
+  const { items, totalCount, isLoading, isError, error: listError, hasMore, isLoadingMore, loadMore } =
+    useLibraryFiles({ includeAttached: showAttachedFiles, labelId })
   const { data: fileLabels = [] } = useFileLabels()
   const deleteMutation = useDeleteFile()
   const { currentUserId } = useCurrentUser()
@@ -139,24 +142,9 @@ const FilesPage: React.FC = () => {
     setActionError(null)
     setBusyFileId(file.id)
     try {
-      const { blob, filename } = await downloadFile(file.id, file.name)
-      const extension = getFileExtension(filename)
-
-      if (isImageExtension(extension)) {
-        const url = URL.createObjectURL(blob)
-        window.open(url, '_blank', 'noopener,noreferrer')
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        return
-      }
-
-      if (isPdfExtension(extension)) {
-        const url = URL.createObjectURL(blob)
-        window.open(url, '_blank', 'noopener,noreferrer')
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-        return
-      }
-
-      triggerBrowserDownload(blob, filename)
+      await openStoredFile(queryClient, file, (blob) =>
+        openPreview(blob, file.name, [file.size, file.date].filter(Boolean).join(' · ')),
+      )
     } catch (err) {
       setActionError(getFileActionErrorMessage(err, 'Nie udało się otworzyć pliku.'))
     } finally {
@@ -232,6 +220,7 @@ const FilesPage: React.FC = () => {
           <FilesFilters
             files={allFiles}
             labelOptions={fileLabels}
+            onLabelChange={setLabelId}
             onFilteredFilesChange={handleFilteredFilesChange}
           />
 
@@ -277,10 +266,20 @@ const FilesPage: React.FC = () => {
                 <DocumentTextIcon className="mb-4 h-14 w-14 text-slate-400" />
                 <h3 className="text-xl font-semibold text-slate-800">Brak plików</h3>
                 <p className="mt-1 text-sm text-slate-500">
-                  Dodaj plik albo zmień filtry wyszukiwania.
+                  {hasMore
+                    ? 'Nie ma takich wśród wczytanych plików. Załaduj więcej albo zmień filtry.'
+                    : 'Dodaj plik albo zmień filtry wyszukiwania.'}
                 </p>
               </div>
             )}
+            <FilesListFooter
+              loadedCount={items.length}
+              totalCount={totalCount}
+              hasMore={hasMore}
+              isLoadingMore={isLoadingMore}
+              onLoadMore={loadMore}
+              localFilters="Wyszukiwanie oraz filtry projektu i typu"
+            />
           </section>
         </div>
       </main>
@@ -292,6 +291,15 @@ const FilesPage: React.FC = () => {
           if (!isUploading) setIsModalOpen(false)
         }}
         onSave={handleAddFile}
+      />
+
+      <ImagePreviewModal
+        isOpen={Boolean(preview)}
+        imageUrl={preview?.url ?? ''}
+        imageAlt={preview?.name ?? ''}
+        title={preview?.name ?? ''}
+        description={preview?.description ?? ''}
+        onClose={closePreview}
       />
 
       <FileEditModal file={editingFile} onClose={() => setEditingFile(null)} />
