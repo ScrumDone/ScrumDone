@@ -11,7 +11,8 @@ function hasFilesQueryContext(params: FilesQueryParams): boolean {
     params.assignmentIds?.length ||
       params.projectIds?.length ||
       params.messageIds?.length ||
-      params.standalone != null,
+      params.standalone != null ||
+      params.unassigned != null,
   );
 }
 
@@ -30,9 +31,13 @@ export function useAssignmentFiles(assignmentId: string, enabled = true) {
   );
 }
 
-export function useProjectFiles(projectId: string, enabled = true) {
+export function useProjectFiles(projectId: string, enabled = true, unassignedOnly = true) {
   return useFiles(
-    { projectIds: projectId ? [projectId] : [], limit: 50 },
+    {
+      projectIds: projectId ? [projectId] : [],
+      limit: 100,
+      ...(unassignedOnly ? { unassigned: true } : {}),
+    },
     enabled && Boolean(projectId),
   );
 }
@@ -44,16 +49,16 @@ export function useMessageFiles(messageIds: string[], enabled = true) {
   );
 }
 
-/** Global library: standalone + attached files (merged, de-duped). */
-export function useLibraryFiles(enabled = true) {
+/** Global library: default standalone files; attached files only when requested. */
+export function useLibraryFiles(enabled = true, includeAttached = false) {
   const standaloneQuery = useFiles({ standalone: true, limit: 100 }, enabled);
-  const attachedQuery = useFiles({ standalone: false, limit: 100 }, enabled);
+  const attachedQuery = useFiles({ standalone: false, limit: 100 }, enabled && includeAttached);
 
   const items = useMemo(() => {
     const byId = new Map<string, FileDto>();
     for (const file of [
       ...(standaloneQuery.data?.items ?? []),
-      ...(attachedQuery.data?.items ?? []),
+      ...(includeAttached ? (attachedQuery.data?.items ?? []) : []),
     ]) {
       byId.set(file.id, file);
     }
@@ -62,15 +67,18 @@ export function useLibraryFiles(enabled = true) {
       const bTime = new Date(b.createdAt).getTime();
       return bTime - aTime;
     });
-  }, [standaloneQuery.data?.items, attachedQuery.data?.items]);
+  }, [attachedQuery.data?.items, includeAttached, standaloneQuery.data?.items]);
 
   return {
     items,
-    isLoading: standaloneQuery.isLoading || attachedQuery.isLoading,
-    isError: standaloneQuery.isError || attachedQuery.isError,
-    error: standaloneQuery.error ?? attachedQuery.error ?? null,
+    isLoading: standaloneQuery.isLoading || (includeAttached && attachedQuery.isLoading),
+    isError: standaloneQuery.isError || (includeAttached && attachedQuery.isError),
+    error: standaloneQuery.error ?? (includeAttached ? attachedQuery.error : null) ?? null,
     refetch: async () => {
-      await Promise.all([standaloneQuery.refetch(), attachedQuery.refetch()]);
+      await Promise.all([
+        standaloneQuery.refetch(),
+        ...(includeAttached ? [attachedQuery.refetch()] : []),
+      ]);
     },
   };
 }

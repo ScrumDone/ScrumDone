@@ -2,40 +2,10 @@ import { MAX_FILE_SIZE_BYTES } from '../types/file';
 
 export { MAX_FILE_SIZE_BYTES };
 
-/** Client-side allowlist (backend currently enforces size only). */
-export const ALLOWED_FILE_EXTENSIONS = [
-  'pdf',
-  'doc',
-  'docx',
-  'xls',
-  'xlsx',
-  'ppt',
-  'pptx',
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'webp',
-  'svg',
-  'txt',
-  'csv',
-  'zip',
-  'rar',
-  '7z',
-] as const;
-
-export type AllowedFileExtension = (typeof ALLOWED_FILE_EXTENSIONS)[number];
-
-const ALLOWED_EXTENSION_SET = new Set<string>(ALLOWED_FILE_EXTENSIONS);
-
 export function getFileExtension(name: string): string {
   const parts = name.trim().split('.');
   if (parts.length < 2) return '';
   return (parts.at(-1) ?? '').toLowerCase();
-}
-
-export function isAllowedFileExtension(extension: string): extension is AllowedFileExtension {
-  return ALLOWED_EXTENSION_SET.has(extension.toLowerCase());
 }
 
 export function isImageExtension(extension: string): boolean {
@@ -62,11 +32,6 @@ export function validateUploadFile(file: File): string | null {
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
     return `Plik przekracza limit ${MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB.`;
-  }
-
-  const extension = getFileExtension(file.name);
-  if (!extension || !isAllowedFileExtension(extension)) {
-    return `Niedozwolony typ pliku.${extension ? ` (.${extension})` : ''} Dozwolone: ${ALLOWED_FILE_EXTENSIONS.join(', ')}.`;
   }
 
   return null;

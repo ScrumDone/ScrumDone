@@ -9,9 +9,11 @@ import {
   buildUrl,
   type QueryParamValue,
 } from './client';
+import type { UserSummary } from '../types/user';
 import type {
   FileDto,
   FileLabelDto,
+  FileAccessUpdateDto,
   FileLabelsUpdateDto,
   FileUpdateDto,
   FilesQueryParams,
@@ -30,6 +32,7 @@ function filesQueryToParams(params: FilesQueryParams): Record<string, QueryParam
       : params.limit;
   }
   if (params.standalone != null) result['standalone'] = params.standalone;
+  if (params.unassigned != null) result['unassigned'] = params.unassigned;
   if (params.projectIds?.length) result['projectIds'] = params.projectIds;
   if (params.assignmentIds?.length) result['assignmentIds'] = params.assignmentIds;
   if (params.messageIds?.length) result['messageIds'] = params.messageIds;
@@ -145,6 +148,14 @@ export function updateFileLabels(id: string, dto: FileLabelsUpdateDto) {
 
 export function deleteFile(id: string) {
   return apiDelete(`/api/files/${id}`);
+}
+
+export function getFileAccess(id: string) {
+  return apiGet<UserSummary[]>(`/api/files/${id}/access`);
+}
+
+export function updateFileAccess(id: string, dto: FileAccessUpdateDto) {
+  return apiPatch<UserSummary[], FileAccessUpdateDto>(`/api/files/${id}/access`, dto);
 }
 
 export function triggerBrowserDownload(blob: Blob, filename: string) {

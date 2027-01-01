@@ -6,6 +6,7 @@ import TopBar from '../../components/layout/TopBar';
 import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import ProjectFileRow from '../../components/files/ProjectFileCard';
 import ImagePreviewModal from '../../components/files/ImagePreviewModal';
+import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import {
   formatFileSize,
@@ -16,6 +17,7 @@ import {
   validateUploadFile,
 } from '../../constants/files';
 import { useProjectFiles } from '../../hooks/files/useFiles';
+import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { useFileUpload } from '../../hooks/files/useFileUpload';
 import { useDeleteFile } from '../../hooks/files/useDeleteFile';
 import { useCurrentUser } from '../../hooks/users/useCurrentUser';
@@ -31,6 +33,38 @@ type ImagePreviewState = {
   description: string;
 };
 
+const getTypeFromFilename = (name: string): FileType => {
+  const ext = getFileExtension(name);
+  switch (ext) {
+    case 'pdf':
+      return 'PDF';
+    case 'doc':
+    case 'docx':
+      return 'Word';
+    case 'xls':
+    case 'xlsx':
+      return 'Excel';
+    case 'ppt':
+    case 'pptx':
+      return 'PowerPoint';
+    case 'png':
+      return 'Obrazy (PNG)';
+    case 'jpg':
+    case 'jpeg':
+    case 'gif':
+    case 'webp':
+      return 'Obrazy (JPG)';
+    case 'svg':
+      return 'SVG';
+    case 'zip':
+    case 'rar':
+    case '7z':
+      return 'Archiwa';
+    default:
+      return 'Inne';
+  }
+};
+
 const ProjectFilesPage: React.FC = () => {
   const { projectId = '' } = useParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -41,13 +75,16 @@ const ProjectFilesPage: React.FC = () => {
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImagePreviewState | null>(null);
   const [editingFile, setEditingFile] = useState<FileDto | null>(null);
+  const [showTaskFiles, setShowTaskFiles] = useState(false);
+  const [filteredFiles, setFilteredFiles] = useState<FileItem[]>([]);
 
-  const { data, isLoading, isError, error: listError } = useProjectFiles(projectId);
+  const { data, isLoading, isError, error: listError } = useProjectFiles(projectId, true, !showTaskFiles);
   const { upload, cancel, progress, isUploading, error: uploadError, retry } = useFileUpload();
   const deleteMutation = useDeleteFile();
   const { currentUserId } = useCurrentUser();
   const isAdmin = useIsAdmin();
   const { data: usersPage } = useUsers(1, 100);
+  const { data: fileLabels = [] } = useFileLabels();
 
   const files = data?.items ?? [];
 
@@ -83,6 +120,33 @@ const ProjectFilesPage: React.FC = () => {
     },
     [authorNameById, currentUserId],
   );
+
+  const filterItems = useMemo<FileItem[]>(
+    () =>
+      files.map((file) => ({
+        id: file.id,
+        name: file.name,
+        project: null,
+        projectId: file.projectId,
+        type: getTypeFromFilename(file.name),
+        authorId: file.authorId,
+        sizeBytes: file.sizeBytes,
+        createdAt: file.createdAt,
+        isPublic: file.isPublic,
+        labels: file.labels ?? [],
+        ...(file.description ? { description: file.description } : {}),
+      })),
+    [files],
+  );
+
+  const visibleFiles = useMemo(() => {
+    const visibleIds = new Set(filteredFiles.map((file) => file.id));
+    return files.filter((file) => visibleIds.has(file.id));
+  }, [files, filteredFiles]);
+
+  const handleFilteredFilesChange = useCallback((next: FileItem[]) => {
+    setFilteredFiles(next);
+  }, []);
 
   const handleSelectedFiles = useCallback(
     async (fileList: FileList | File[]) => {
@@ -241,6 +305,23 @@ const ProjectFilesPage: React.FC = () => {
             Maks. {MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB na plik
           </p>
 
+          <div className="mb-4">
+            <FilesFilters
+              files={filterItems}
+              hideProjectFilter
+              labelOptions={fileLabels.map((label) => label.name)}
+              onFilteredFilesChange={handleFilteredFilesChange}
+            />
+            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={showTaskFiles}
+                onChange={(event) => setShowTaskFiles(event.target.checked)}
+              />
+              Pokaż pliki zadań
+            </label>
+          </div>
+
           {validationError ? <p className="mb-3 text-sm text-red-600">{validationError}</p> : null}
           {actionError ? <p className="mb-3 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (
@@ -262,15 +343,15 @@ const ProjectFilesPage: React.FC = () => {
               <div className="px-6 py-12 text-center text-sm text-slate-500 animate-pulse">
                 Ładowanie plików…
               </div>
-            ) : files.length === 0 ? (
+            ) : visibleFiles.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <DocumentTextIcon className="mb-3 h-12 w-12 text-slate-400" />
                 <h3 className="text-lg font-semibold text-slate-800">Brak plików w projekcie</h3>
-                <p className="mt-1 text-sm text-slate-500">Dodaj pierwszy plik przyciskiem powyżej.</p>
+                <p className="mt-1 text-sm text-slate-500">Dodaj pierwszy plik albo zmień filtry.</p>
               </div>
             ) : (
               <ul className="divide-y divide-slate-200">
-                {files.map((file) => (
+                {visibleFiles.map((file) => (
                   <ProjectFileRow
                     key={file.id}
                     file={file}

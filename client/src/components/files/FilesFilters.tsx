@@ -41,6 +41,7 @@ interface SelectFilterProps {
 interface FilesFiltersProps {
     files: FileItem[]
     labelOptions?: string[]
+    hideProjectFilter?: boolean
     onFilteredFilesChange: (files: FileItem[]) => void
 }
 
@@ -98,7 +99,12 @@ const SelectFilter: React.FC<SelectFilterProps> = ({ labelAll, options, selected
     )
 }
 
-const FilesFilters: React.FC<FilesFiltersProps> = ({ files, labelOptions, onFilteredFilesChange }) => {
+const FilesFilters: React.FC<FilesFiltersProps> = ({
+    files,
+    labelOptions,
+    hideProjectFilter = false,
+    onFilteredFilesChange,
+}) => {
     const [searchValue, setSearchValue] = useState('')
     const [selectedProject, setSelectedProject] = useState('')
     const [selectedType, setSelectedType] = useState('')
@@ -132,14 +138,15 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, labelOptions, onFilt
                 normalizedSearch.length === 0 ||
                 normalize(file.name).includes(normalizedSearch) ||
                 normalize(file.description ?? '').includes(normalizedSearch)
-            const matchesProject = selectedProject.length === 0 || projectName === selectedProject
+            const matchesProject =
+                hideProjectFilter || selectedProject.length === 0 || projectName === selectedProject
             const matchesType = selectedType.length === 0 || file.type === selectedType
             const matchesLabel =
                 selectedLabel.length === 0 || file.labels.some((label) => label.name === selectedLabel)
 
             return matchesSearch && matchesProject && matchesType && matchesLabel
         })
-    }, [files, searchValue, selectedProject, selectedType, selectedLabel])
+    }, [files, hideProjectFilter, searchValue, selectedProject, selectedType, selectedLabel])
 
     useEffect(() => {
         onFilteredFilesChange(filteredFiles)
@@ -158,12 +165,14 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({ files, labelOptions, onFilt
                     />
                 </div>
 
-                <SelectFilter
-                    labelAll="Wszystkie projekty"
-                    options={projects}
-                    selected={selectedProject}
-                    onSelect={setSelectedProject}
-                />
+                {hideProjectFilter ? null : (
+                    <SelectFilter
+                        labelAll="Wszystkie projekty"
+                        options={projects}
+                        selected={selectedProject}
+                        onSelect={setSelectedProject}
+                    />
+                )}
 
                 <SelectFilter
                     labelAll="Wszystkie typy"

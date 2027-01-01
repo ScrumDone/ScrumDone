@@ -7,7 +7,7 @@ import { MessageMenu } from './MessageMenu';
 import { ReactionCounts } from './ReactionCounts';
 import { ReactionPicker } from './ReactionPicker';
 import { getMessageTextError } from '../../api/messages';
-import { downloadFile, triggerBrowserDownload, uploadFile } from '../../api/files';
+import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import { LIKE_EMOJI } from '../../constants/reactions';
 import { validateUploadFile } from '../../constants/files';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
@@ -93,7 +93,6 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
   const [comment, setComment] = useState('');
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { currentUser, displayName } = useCurrentUser();
@@ -102,7 +101,10 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
   const text = comment.trim();
   const isSending = addMessage.isPending;
   const errorMessage = addMessage.error
-    ? (getMessageTextError(addMessage.error) ?? 'Nie udało się wysłać wiadomości. Spróbuj ponownie.')
+    ? (getMessageTextError(addMessage.error) ??
+      (pendingFiles.length > 0
+        ? 'Nie udało się wysłać wiadomości z załącznikami.'
+        : 'Nie udało się wysłać wiadomości. Spróbuj ponownie.'))
     : null;
 
   const changeComment = (value: string) => {
@@ -131,14 +133,12 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
     event.preventDefault();
     if (!text || isSending) return;
 
-    setUploadError(null);
-    let createdId: string | null = null;
     try {
-      const created = await addMessage.mutateAsync({ text, parentMessageId: replyTo?.id ?? null });
-      createdId = created.id;
-      for (const file of pendingFiles) {
-        await uploadFile({ file, messageId: created.id });
-      }
+      await addMessage.mutateAsync({
+        text,
+        parentMessageId: replyTo?.id ?? null,
+        files: pendingFiles,
+      });
       if (pendingFiles.length > 0) {
         await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
       }
@@ -146,10 +146,7 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
       setPendingFiles([]);
       onClose?.();
     } catch {
-      if (createdId) {
-        setUploadError('Wiadomość została wysłana, ale nie udało się dodać załączników.');
-        await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY });
-      }
+      // Komunikat bierze się z addMessage.error
     }
   };
 
@@ -245,7 +242,6 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
           ) : null}
 
           {fileError ? <p className="mt-2 text-sm text-red-600">{fileError}</p> : null}
-          {uploadError ? <p className="mt-2 text-sm text-red-600">{uploadError}</p> : null}
           {errorMessage ? (
             <p role="alert" className="mt-2 text-sm text-red-600">{errorMessage}</p>
           ) : null}

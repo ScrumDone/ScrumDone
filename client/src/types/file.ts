@@ -29,6 +29,7 @@ export type FilesQueryParams = {
   messageIds?: string[];
   labelIds?: string[];
   standalone?: boolean;
+  unassigned?: boolean;
   page?: number;
   /** 1–100, default 50 on backend. */
   limit?: number;
@@ -53,6 +54,11 @@ export type FileUpdateDto = {
 
 export type FileLabelsUpdateDto = {
   labelIds: string[];
+};
+
+export type FileAccessUpdateDto = {
+  add?: string[];
+  remove?: string[];
 };
 
 export type FileLabelCreateDto = {

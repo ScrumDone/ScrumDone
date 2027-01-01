@@ -26,8 +26,12 @@ const file = (overrides: Partial<FileDto>): FileDto => ({
 function mockFilesPage(files: FileDto[]) {
     server.use(
         http.get(apiUrl('/api/files'), ({ request }) => {
-            const standalone = new URL(request.url).searchParams.get('standalone') === 'true'
-            const items = files.filter((f) => (f.projectId === null && f.assignmentId === null) === standalone)
+            const params = new URL(request.url).searchParams
+            const standalone = params.get('standalone') === 'true'
+            const items = files.filter((f) => {
+                if (f.messageId) return false
+                return (f.projectId === null && f.assignmentId === null) === standalone
+            })
             return Response.json(paged(items))
         }),
     )
@@ -38,12 +42,21 @@ function mockFilesPage(files: FileDto[]) {
 }
 
 describe('Pliki', () => {
-    it('lista łączy pliki samodzielne i przypięte do zadań', async () => {
+    it('domyślnie pokazuje tylko pliki ogólne', async () => {
         mockFilesPage([file({}), file({ id: 'f2', name: 'specyfikacja.pdf', assignmentId: 't1' })])
         renderApp('/files')
 
         expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
-        expect(screen.getByText('specyfikacja.pdf')).toBeInTheDocument()
+        expect(screen.queryByText('specyfikacja.pdf')).not.toBeInTheDocument()
+    })
+
+    it('przełącznik dokłada pliki projektów i zadań', async () => {
+        mockFilesPage([file({}), file({ id: 'f2', name: 'specyfikacja.pdf', assignmentId: 't1' })])
+        const { user } = renderApp('/files')
+
+        expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
+        await user.click(screen.getByRole('checkbox', { name: 'Pokaż też pliki projektów i zadań' }))
+        expect(await screen.findByText('specyfikacja.pdf')).toBeInTheDocument()
     })
 
     it('pusta lista: „Brak plików”', async () => {
@@ -91,8 +104,9 @@ describe('Pliki', () => {
                 projectId: 'p1',
             }),
         ])
-        renderApp('/files')
+        const { user } = renderApp('/files')
 
+        await user.click(await screen.findByRole('checkbox', { name: 'Pokaż też pliki projektów i zadań' }))
         expect(await screen.findByText('cudzy.pdf')).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Edytuj/ })).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Usuń/ })).not.toBeInTheDocument()
@@ -115,6 +129,31 @@ describe('Pliki', () => {
 
         expect(screen.getByText('umowa.docx')).toBeInTheDocument()
         expect(screen.queryByText('notatka.txt')).not.toBeInTheDocument()
+    })
+
+    it('prywatny plik pozwala dodać osobę z dostępem', async () => {
+        mockFilesPage([file({ isPublic: false })])
+        const accessUsers: { id: string; name: string }[] = []
+        respond('get', '/api/users', paged([TEST_USER, { id: 'user-2', name: 'Ewa Nowak' }]))
+        server.use(
+            http.get(apiUrl('/api/files/f1/access'), () => Response.json(accessUsers)),
+            http.patch(apiUrl('/api/files/f1/access'), async ({ request }) => {
+                const body = (await request.json()) as { add?: string[] }
+                if (body.add?.includes('user-2')) {
+                    accessUsers.splice(0, accessUsers.length, { id: 'user-2', name: 'Ewa Nowak' })
+                }
+                return Response.json(accessUsers)
+            }),
+        )
+        const { user } = renderApp('/files')
+
+        await user.click(await screen.findByRole('button', { name: /Edytuj/ }))
+        expect(await screen.findByText('Na razie dostęp ma tylko autor.')).toBeInTheDocument()
+
+        await user.selectOptions(screen.getByLabelText('Osoba do dodania'), 'user-2')
+        await user.click(screen.getByRole('button', { name: 'Dodaj osobę' }))
+
+        expect(await screen.findByText('Ewa Nowak')).toBeInTheDocument()
     })
 
     it('zmiana nazwy etykiety otwiera modal zamiast promptu przeglądarki', async () => {

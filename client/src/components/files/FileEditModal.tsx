@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import { useFileLabels } from '../../hooks/files/useFileLabels'
 import { useUpdateFile, useUpdateFileLabels } from '../../hooks/files/useUpdateFile'
+import {
+  useFileAccess,
+  useFileAccessCandidates,
+  useUpdateFileAccess,
+} from '../../hooks/files/useFileAccess'
+import { getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
 import FileLabelsPicker from './FileLabelsPicker'
 
@@ -22,9 +28,26 @@ const FileEditModalForm = ({ file, onClose }: { file: FileDto; onClose: () => vo
   const [description, setDescription] = useState(file.description ?? '')
   const [isPublic, setIsPublic] = useState(file.isPublic)
   const [labelIds, setLabelIds] = useState(file.labels.map((label) => label.id))
+  const [selectedUserId, setSelectedUserId] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  const accessEnabled = !isPublic
+  const {
+    data: accessUsers = [],
+    isLoading: isAccessLoading,
+    isError: isAccessError,
+    error: accessQueryError,
+  } = useFileAccess(file.id, accessEnabled)
+  const { data: candidates = [] } = useFileAccessCandidates(file.projectId, accessEnabled)
+  const updateAccess = useUpdateFileAccess()
+
   const isSaving = updateFile.isPending || updateLabels.isPending
+  const isAccessBusy = updateAccess.isPending
+
+  const grantedIds = useMemo(() => new Set(accessUsers.map((user) => user.id)), [accessUsers])
+  const addableUsers = candidates.filter(
+    (user) => user.id !== file.authorId && !grantedIds.has(user.id),
+  )
 
   const handleSave = async () => {
     setError(null)
@@ -36,7 +59,27 @@ const FileEditModalForm = ({ file, onClose }: { file: FileDto; onClose: () => vo
       await updateLabels.mutateAsync({ id: file.id, labelIds })
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać zmian.')
+      setError(getFileActionErrorMessage(err, 'Nie udało się zapisać zmian.'))
+    }
+  }
+
+  const handleAddAccess = async () => {
+    if (!selectedUserId) return
+    setError(null)
+    try {
+      await updateAccess.mutateAsync({ id: file.id, dto: { add: [selectedUserId] } })
+      setSelectedUserId('')
+    } catch (err) {
+      setError(getFileActionErrorMessage(err, 'Nie udało się dodać osoby.'))
+    }
+  }
+
+  const handleRemoveAccess = async (userId: string) => {
+    setError(null)
+    try {
+      await updateAccess.mutateAsync({ id: file.id, dto: { remove: [userId] } })
+    } catch (err) {
+      setError(getFileActionErrorMessage(err, 'Nie udało się usunąć osoby.'))
     }
   }
 
@@ -73,6 +116,61 @@ const FileEditModalForm = ({ file, onClose }: { file: FileDto; onClose: () => vo
           />
           Plik publiczny
         </label>
+
+        {!isPublic ? (
+          <div className="mb-4 rounded-xl border border-slate-200 p-3">
+            <p className="mb-2 text-sm font-medium text-slate-700">Osoby z dostępem</p>
+            {isAccessLoading ? (
+              <p className="text-sm text-slate-500">Ładowanie listy…</p>
+            ) : isAccessError ? (
+              <p className="text-sm text-red-600">
+                {getFileActionErrorMessage(accessQueryError, 'Nie udało się pobrać listy dostępu.')}
+              </p>
+            ) : accessUsers.length === 0 ? (
+              <p className="text-sm text-slate-500">Na razie dostęp ma tylko autor.</p>
+            ) : (
+              <ul className="mb-3 space-y-1">
+                {accessUsers.map((user) => (
+                  <li key={user.id} className="flex items-center justify-between gap-2 text-sm text-slate-700">
+                    <span>{user.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveAccess(user.id)}
+                      disabled={isAccessBusy}
+                      className="text-slate-500 hover:text-red-600 disabled:opacity-60"
+                    >
+                      Usuń
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex gap-2">
+              <select
+                value={selectedUserId}
+                onChange={(event) => setSelectedUserId(event.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-sm"
+                aria-label="Osoba do dodania"
+              >
+                <option value="">Wybierz osobę</option>
+                {addableUsers.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => void handleAddAccess()}
+                disabled={!selectedUserId || isAccessBusy}
+                className="rounded-lg border border-slate-200 px-3 text-sm text-slate-700 disabled:opacity-60"
+              >
+                Dodaj osobę
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <p className="mb-2 text-sm font-medium text-slate-700">Etykiety</p>
         <FileLabelsPicker labels={labels} selectedIds={labelIds} onChange={setLabelIds} disabled={isSaving} />

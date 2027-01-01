@@ -75,8 +75,9 @@ const FilesPage: React.FC = () => {
   const [busyFileId, setBusyFileId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [editingFile, setEditingFile] = useState<FileDto | null>(null)
+  const [showAttachedFiles, setShowAttachedFiles] = useState(false)
 
-  const { items, isLoading, isError, error: listError } = useLibraryFiles()
+  const { items, isLoading, isError, error: listError } = useLibraryFiles(true, showAttachedFiles)
   const { data: fileLabels = [] } = useFileLabels()
   const deleteMutation = useDeleteFile()
   const { currentUserId } = useCurrentUser()
@@ -232,6 +233,15 @@ const FilesPage: React.FC = () => {
             labelOptions={fileLabels.map((label) => label.name)}
             onFilteredFilesChange={handleFilteredFilesChange}
           />
+
+          <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={showAttachedFiles}
+              onChange={(event) => setShowAttachedFiles(event.target.checked)}
+            />
+            Pokaż też pliki projektów i zadań
+          </label>
 
           {actionError ? <p className="mt-4 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (
