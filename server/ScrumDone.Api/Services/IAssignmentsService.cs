@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
@@ -28,6 +29,8 @@ namespace ScrumDone.Api.Services
 
         Task<PagedResultDto<MessageDto>> GetMessagesForAssignmentAsync(Guid id, MessagesQueryDto query, Guid userId, bool isStandardUser);
         Task<MessageDto> CreateMessageForAssignmentAsync(Guid id, MessageCreateDto dto, Guid authorId);
+        Task<MessageDto> CreateMessageWithFilesAsync(
+            Guid id, MessageCreateDto dto, IReadOnlyList<IFormFile> files, Guid authorId, CancellationToken ct);
 
         Task<IEnumerable<AssignmentStatusDto>> GetStatusesAsync();
         Task<IEnumerable<AssignmentPriorityDto>> GetPrioritiesAsync();

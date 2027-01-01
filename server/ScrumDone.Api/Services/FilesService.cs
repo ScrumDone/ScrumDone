@@ -487,7 +487,7 @@ namespace ScrumDone.Api.Services
                 file.AuthorId,
                 file.IsPublic,
                 file.Description,
-                file.ProjectId ?? file.Assignment?.ProjectId ?? file.Message?.Assignment.ProjectId,
+                file.ProjectId ?? file.Assignment?.ProjectId ?? file.Message?.Assignment?.ProjectId,
                 file.AssignmentId,
                 file.MessageId,
                 labels.Select(l => new FileLabelDto(l.Id, l.Name, l.HexColor)));

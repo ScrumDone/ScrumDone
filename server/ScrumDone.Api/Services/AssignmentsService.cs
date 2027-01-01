@@ -1,4 +1,5 @@
 ﻿using Bogus.DataSets;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,7 @@ using Microsoft.VisualBasic;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Exceptions;
@@ -20,10 +22,14 @@ namespace ScrumDone.Api.Services
     public class AssignmentsService : IAssignmentsService
     {
         private readonly AppDbContext _context;
+        private readonly IFilesService _filesService;
+        private readonly IMessagesService _messagesService;
 
-        public AssignmentsService(AppDbContext context)
+        public AssignmentsService(AppDbContext context, IFilesService filesService, IMessagesService messagesService)
         {
             _context = context;
+            _filesService = filesService;
+            _messagesService = messagesService;
         }
 
         public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto, Guid? userId = null)
@@ -547,6 +553,45 @@ namespace ScrumDone.Api.Services
             await _context.SaveChangesAsync();
 
             return message.ToDto(authorId);
+        }
+
+        public async Task<MessageDto> CreateMessageWithFilesAsync(
+            Guid id, MessageCreateDto dto, IReadOnlyList<IFormFile> files, Guid authorId, CancellationToken ct)
+        {
+            var message = await CreateMessageForAssignmentAsync(id, dto, authorId);
+            if (files.Count == 0)
+                return message;
+
+            var uploadedIds = new List<Guid>();
+            try
+            {
+                foreach (var file in files)
+                {
+                    var uploaded = await _filesService.UploadAsync(new FileUploadDto
+                    {
+                        File = file,
+                        MessageId = message.Id
+                    }, authorId, ct);
+                    uploadedIds.Add(uploaded.Id);
+                }
+
+                return message;
+            }
+            catch
+            {
+                foreach (var fileId in uploadedIds)
+                {
+                    try { await _filesService.RemoveAsync(fileId, authorId, isAdmin: false, CancellationToken.None); }
+                    catch { }
+                }
+
+                // Soft-deleted files stay tracked; saving the message delete would try to touch them.
+                _context.ChangeTracker.Clear();
+                try { await _messagesService.RemoveMessageAsync(message.Id, authorId, isAdmin: false); }
+                catch { }
+
+                throw;
+            }
         }
 
         // priorities
