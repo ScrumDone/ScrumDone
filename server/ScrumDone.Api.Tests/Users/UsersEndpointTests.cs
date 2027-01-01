@@ -255,6 +255,7 @@ public class UsersEndpointTests
         Assert.NotNull(result);
         Assert.Equal(user.Id, result.Id);
         Assert.Equal("Alice Wonderland", result.Name);
+        Assert.Null(result.ProfilePictureUrl);
     }
 
     // ─────────────────────────────────────────────────────────

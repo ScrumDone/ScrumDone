@@ -125,12 +125,14 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 });
 
 builder.Services.AddTransient<IFilesService, FilesService>();
+builder.Services.AddTransient<IFileLabelsService, FileLabelsService>();
 
 builder.Services.AddTransient<ICompaniesService, CompaniesService>();
 builder.Services.AddTransient<IProjectsService, ProjectsService>();
 builder.Services.AddTransient<IAssignmentsService, AssignmentsService>();
 builder.Services.AddTransient<ISprintsService, SprintsService>();
 builder.Services.AddTransient<IUsersService, UsersService>();
+builder.Services.AddTransient<IProfilePicturesService, ProfilePicturesService>();
 builder.Services.AddTransient<IAuthService, AuthService>();
 builder.Services.AddTransient<IMessagesService, MessagesService>();
 builder.Services.AddTransient<IReportsService, ReportsService>();

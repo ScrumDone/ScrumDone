@@ -8,6 +8,7 @@ using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Auth;
 using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.Tests.Common;
 using Xunit;
@@ -519,6 +520,166 @@ public class MessagesEndpointTests
         var response = await client.PostAsJsonAsync($"/api/assignments/{Guid.NewGuid()}/messages", request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateMessage_MultipartWithFiles_CreatesMessageAndAttachments()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent("Message with attachments"), "Text" }
+        };
+        content.Add(FilePart("notes.txt", "hello notes"), "Files", "notes.txt");
+        content.Add(FilePart("photo.txt", "hello photo"), "Files", "photo.txt");
+
+        var response = await client.PostAsync($"/api/assignments/{assignmentId}/messages", content);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await TestResponse.ReadJsonAsync<MessageDto>(response);
+        Assert.Equal("Message with attachments", created.Text);
+
+        var filesResponse = await client.GetAsync($"/api/files?messageIds={created.Id}");
+        Assert.Equal(HttpStatusCode.OK, filesResponse.StatusCode);
+        var files = await TestResponse.ReadJsonAsync<PagedResultDto<FileDto>>(filesResponse);
+        Assert.Equal(2, files.Items.Count());
+        Assert.All(files.Items, f => Assert.Equal(created.Id, f.MessageId));
+        Assert.Contains(files.Items, f => f.Name == "notes.txt");
+        Assert.Contains(files.Items, f => f.Name == "photo.txt");
+    }
+
+    [Fact]
+    public async Task CreateMessage_MultipartWithInvalidFile_DoesNotLeaveMessage()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent("Should not stay"), "Text" }
+        };
+        content.Add(FilePart("ok.txt", "kept until rollback"), "Files", "ok.txt");
+        content.Add(FilePart("empty.txt", ""), "Files", "empty.txt");
+
+        var response = await client.PostAsync($"/api/assignments/{assignmentId}/messages", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Messages.AnyAsync(m => m.AssignmentId == assignmentId));
+        Assert.False(await db.Files.AnyAsync());
+    }
+
+    [Fact]
+    public async Task CreateMessage_StorageFailure_LeavesNothingBehind()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        using var content = new MultipartFormDataContent { { new StringContent("Should not stay"), "Text" } };
+        content.Add(FilePart("ok.txt", "stored before the failure"), "Files", "ok.txt");
+        content.Add(FilePart("bad.txt", FakeS3Client.FailingContent), "Files", "bad.txt");
+
+        var response = await client.PostAsync($"/api/assignments/{assignmentId}/messages", content);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Soft-deleted rows count too: they would show up as "message deleted"
+        Assert.False(await db.Messages.IgnoreQueryFilters().AnyAsync(m => m.AssignmentId == assignmentId));
+        Assert.False(await db.Files.IgnoreQueryFilters().AnyAsync());
+        Assert.Empty(app.Storage.Keys);
+    }
+
+    [Fact]
+    public async Task DeleteMessage_WithAttachments_RemovesThemToo()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        using var content = new MultipartFormDataContent { { new StringContent("With attachment"), "Text" } };
+        content.Add(FilePart("notes.txt", "hello"), "Files", "notes.txt");
+        var created = await TestResponse.ReadJsonAsync<MessageDto>(
+            await client.PostAsync($"/api/assignments/{assignmentId}/messages", content));
+        Assert.Single(app.Storage.Keys);
+
+        var response = await client.DeleteAsync($"/api/messages/{created.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(await PermissionlessFilesExistAsync(app, created.Id));
+        Assert.Empty(app.Storage.Keys);
+    }
+
+    [Fact]
+    public async Task CreateMessage_JsonStillWorksWithoutFiles()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        var response = await client.PostAsJsonAsync(
+            $"/api/assignments/{assignmentId}/messages",
+            new MessageCreateDto { Text = "JSON message stays available" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await TestResponse.ReadJsonAsync<MessageDto>(response);
+        Assert.Equal("JSON message stays available", created.Text);
+        Assert.False(await PermissionlessFilesExistAsync(app, created.Id));
+    }
+
+    private static ByteArrayContent FilePart(string fileName, string body)
+    {
+        var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(body));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        _ = fileName;
+        return file;
+    }
+
+    private static async Task<bool> PermissionlessFilesExistAsync(ScrumDoneApiFactory app, Guid messageId)
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Files.AnyAsync(f => f.MessageId == messageId);
     }
 
     // ─────────────────────────────────────────────────────────

@@ -24,11 +24,16 @@ namespace ScrumDone.Api.Controllers
         // I would leave ony GET users for now
 
         private readonly IUsersService _usersService;
+        private readonly IProfilePicturesService _profilePicturesService;
         private readonly UserManager<User> _userManager;
 
-        public UsersController(IUsersService usersService, UserManager<User> userManager)
+        public UsersController(
+            IUsersService usersService,
+            IProfilePicturesService profilePicturesService,
+            UserManager<User> userManager)
         {
             _usersService = usersService;
+            _profilePicturesService = profilePicturesService;
             _userManager = userManager;
         }
 
@@ -85,6 +90,63 @@ namespace ScrumDone.Api.Controllers
             }
 
             return Ok(await _usersService.EditUserAsync(userId, dto));
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpPut("current/profile-picture")]
+        [Consumes("multipart/form-data")]
+        [RequestSizeLimit(ProfilePicturesService.MaxFileSizeBytes + 1024 * 1024)]
+        [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> UploadCurrentProfilePicture(
+            [FromForm] ProfilePictureUploadDto dto,
+            [FromServices] IValidator<ProfilePictureUploadDto> validator,
+            CancellationToken ct)
+        {
+            await validator.ValidateAndThrowAsync(dto);
+
+            var userIdString = _userManager.GetUserId(User);
+            if (!Guid.TryParse(userIdString, out var userId))
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _profilePicturesService.UploadAsync(userId, dto, ct));
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpDelete("current/profile-picture")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> DeleteCurrentProfilePicture(CancellationToken ct)
+        {
+            var userIdString = _userManager.GetUserId(User);
+            if (!Guid.TryParse(userIdString, out var userId))
+            {
+                return Unauthorized();
+            }
+
+            await _profilePicturesService.RemoveAsync(userId, ct);
+            return NoContent();
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpGet("{id:guid}/profile-picture")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetProfilePicture([FromRoute] Guid id, CancellationToken ct)
+        {
+            var userIdString = _userManager.GetUserId(User);
+            if (!Guid.TryParse(userIdString, out _))
+            {
+                return Unauthorized();
+            }
+
+            var (content, contentType) = await _profilePicturesService.DownloadAsync(id, ct);
+            Response.RegisterForDispose(content);
+            return File(content, contentType);
         }
 
         // Admin

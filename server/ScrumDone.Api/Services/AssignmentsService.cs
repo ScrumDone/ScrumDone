@@ -1,4 +1,5 @@
 ﻿using Bogus.DataSets;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,7 @@ using Microsoft.VisualBasic;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Exceptions;
@@ -20,10 +22,12 @@ namespace ScrumDone.Api.Services
     public class AssignmentsService : IAssignmentsService
     {
         private readonly AppDbContext _context;
+        private readonly IFilesService _filesService;
 
-        public AssignmentsService(AppDbContext context)
+        public AssignmentsService(AppDbContext context, IFilesService filesService)
         {
             _context = context;
+            _filesService = filesService;
         }
 
         public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto, Guid? userId = null)
@@ -125,7 +129,12 @@ namespace ScrumDone.Api.Services
                     t.Priority != null
                         ? new AssignmentPriorityDto(t.Priority.Id, t.Priority.Name, t.Priority.HexColor, t.Priority.Order)
                         : null,
-                    t.Assignees.Select(a => new UserSummaryDto(a.User.Id, a.User.Name)),
+                    t.Assignees.Select(a => new UserSummaryDto(
+                        a.User.Id,
+                        a.User.Name,
+                        a.User.ProfilePictureUrl != null && a.User.ProfilePictureUrl.StartsWith("avatars/")
+                            ? "/api/users/" + a.User.Id + "/profile-picture?v=" + a.User.UpdatedAt.UtcTicks
+                            : null)),
                     t.Labels.Select(l => new AssignmentLabelDto(
                         l.AssignmentLabel.Id,
                         l.AssignmentLabel.Name,
@@ -175,7 +184,12 @@ namespace ScrumDone.Api.Services
                     t.Priority != null
                         ? new AssignmentPriorityDto(t.Priority.Id, t.Priority.Name, t.Priority.HexColor, t.Priority.Order)
                         : null,
-                    t.Assignees.Select(a => new UserSummaryDto(a.User.Id, a.User.Name)),
+                    t.Assignees.Select(a => new UserSummaryDto(
+                        a.User.Id,
+                        a.User.Name,
+                        a.User.ProfilePictureUrl != null && a.User.ProfilePictureUrl.StartsWith("avatars/")
+                            ? "/api/users/" + a.User.Id + "/profile-picture?v=" + a.User.UpdatedAt.UtcTicks
+                            : null)),
                     t.Labels.Select(l => new AssignmentLabelDto(
                         l.AssignmentLabel.Id,
                         l.AssignmentLabel.Name,
@@ -386,9 +400,7 @@ namespace ScrumDone.Api.Services
                 .Where(u => dto.UserIds.Contains(u.Id))
                 .ToListAsync();
 
-            return users.Select(u => new UserSummaryDto(
-                u.Id, 
-                u.Name));
+            return users.Select(u => u.ToSummaryDto());
         }
 
         public async Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto, Guid? userId = null)
@@ -501,6 +513,26 @@ namespace ScrumDone.Api.Services
 
         public async Task<MessageDto> CreateMessageForAssignmentAsync(Guid id, MessageCreateDto dto, Guid authorId)
         {
+            var message = await BuildMessageAsync(id, dto, authorId);
+
+            _context.Messages.Add(message);
+            await _context.SaveChangesAsync();
+
+            return message.ToDto(authorId);
+        }
+
+        public async Task<MessageDto> CreateMessageWithFilesAsync(
+            Guid id, MessageCreateDto dto, IReadOnlyList<IFormFile> files, Guid authorId, CancellationToken ct)
+        {
+            var message = await BuildMessageAsync(id, dto, authorId);
+            await _filesService.SaveMessageWithFilesAsync(message, files, ct);
+
+            return message.ToDto(authorId);
+        }
+
+        // Checks access and the parent message; the caller saves the result.
+        private async Task<Message> BuildMessageAsync(Guid id, MessageCreateDto dto, Guid authorId)
+        {
             var assignmentExist = await _context.Assignments.AnyAsync(a => a.Id == id);
 
             if (!assignmentExist)
@@ -523,7 +555,7 @@ namespace ScrumDone.Api.Services
             }
 
 
-            var message = new Message
+            return new Message
             {
                 Id = Guid.NewGuid(),
                 AssignmentId = id,
@@ -534,11 +566,6 @@ namespace ScrumDone.Api.Services
                 UpdatedAt = DateTimeOffset.UtcNow,
                 IsDeleted = false
             };
-
-            _context.Messages.Add(message);
-            await _context.SaveChangesAsync();
-
-            return message.ToDto(authorId);
         }
 
         // priorities
