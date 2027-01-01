@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import SideBar from '../../components/layout/SideBar'
 import TopBar from '../../components/layout/TopBar'
 import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters'
+import FileVisibilityToggle from '../../components/files/FileVisibilityToggle'
 import FileCard from '../../components/files/FileCard'
 import FileAddModal, { type FileAddPayload } from '../../components/files/FileAddModal'
 import FileEditModal from '../../components/files/FileEditModal'
@@ -230,18 +231,15 @@ const FilesPage: React.FC = () => {
 
           <FilesFilters
             files={allFiles}
-            labelOptions={fileLabels.map((label) => label.name)}
+            labelOptions={fileLabels}
             onFilteredFilesChange={handleFilteredFilesChange}
           />
 
-          <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={showAttachedFiles}
-              onChange={(event) => setShowAttachedFiles(event.target.checked)}
-            />
-            Pokaż też pliki projektów i zadań
-          </label>
+          <FileVisibilityToggle
+            pressed={showAttachedFiles}
+            onPressedChange={setShowAttachedFiles}
+            label="Pokaż też pliki projektów i zadań"
+          />
 
           {actionError ? <p className="mt-4 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (

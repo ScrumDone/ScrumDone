@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { MagnifyingGlassIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
+import FileLabelChip from './FileLabelChip'
+import { hexToRgba } from '../../utils/color'
+import { normalizeHexColor } from '../../utils/labelDisplay'
+import type { FileLabelDto } from '../../types/file'
+
+const labelTint = (hexColor: string, alpha: number) => hexToRgba(normalizeHexColor(hexColor).replace('#', ''), alpha)
 
 export type FileType =
     | 'PDF'
@@ -28,7 +34,7 @@ export interface FileItem {
     sizeBytes: number
     createdAt: string
     isPublic: boolean
-    labels: { id: string; name: string; hexColor: string }[]
+    labels: FileLabelDto[]
 }
 
 interface SelectFilterProps {
@@ -38,9 +44,16 @@ interface SelectFilterProps {
     onSelect: (value: string) => void
 }
 
+interface LabelSelectFilterProps {
+    labelAll: string
+    options: FileLabelDto[]
+    selected: string
+    onSelect: (value: string) => void
+}
+
 interface FilesFiltersProps {
     files: FileItem[]
-    labelOptions?: string[]
+    labelOptions?: FileLabelDto[]
     hideProjectFilter?: boolean
     onFilteredFilesChange: (files: FileItem[]) => void
 }
@@ -99,6 +112,83 @@ const SelectFilter: React.FC<SelectFilterProps> = ({ labelAll, options, selected
     )
 }
 
+const LabelSelectFilter: React.FC<LabelSelectFilterProps> = ({ labelAll, options, selected, onSelect }) => {
+    const [isOpen, setIsOpen] = useState(false)
+    const selectedLabel = options.find((option) => option.name === selected) ?? null
+
+    const handleSelect = (value: string) => {
+        onSelect(value)
+        setIsOpen(false)
+    }
+
+    return (
+        <div className="relative flex-1">
+            <button
+                type="button"
+                onClick={() => setIsOpen((prev) => !prev)}
+                className="min-h-9 w-full rounded-lg px-3 py-2 text-left transition"
+                style={
+                    selectedLabel
+                        ? {
+                              backgroundColor: labelTint(selectedLabel.hexColor, 0.16) ?? '#F3F4F6',
+                              boxShadow: `inset 0 0 0 1px ${labelTint(selectedLabel.hexColor, 0.45) ?? '#E2E8F0'}`,
+                          }
+                        : { backgroundColor: '#F3F4F6' }
+                }
+            >
+                <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 flex-1">
+                        {selectedLabel ? (
+                            <FileLabelChip label={selectedLabel} />
+                        ) : (
+                            <span className="whitespace-normal break-words font-segoe-ui text-sm leading-5 tracking-[-0.15px] font-medium text-[#0A0A0A]">
+                                {labelAll}
+                            </span>
+                        )}
+                    </span>
+                    <ChevronDownIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                </span>
+            </button>
+
+            {isOpen ? (
+                <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                    <button
+                        type="button"
+                        onClick={() => handleSelect('')}
+                        className="flex min-h-10 w-full items-start justify-between gap-2 rounded-md bg-[#F3F4F6] px-3 py-2 text-left font-segoe-ui text-sm leading-5 tracking-[-0.15px] font-medium text-[#0A0A0A] transition hover:bg-slate-200"
+                    >
+                        <span className="min-w-0 flex-1 whitespace-normal break-words">{labelAll}</span>
+                        {selected === '' ? <span className="text-sm text-slate-500">✓</span> : null}
+                    </button>
+                    {options.map((option) => {
+                        const isSelected = selected === option.name
+                        return (
+                            <button
+                                key={option.id || option.name}
+                                type="button"
+                                onClick={() => handleSelect(option.name)}
+                                className="mt-1 flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left transition hover:brightness-95"
+                                style={{
+                                    backgroundColor: labelTint(option.hexColor, isSelected ? 0.28 : 0.14) ?? '#F8FAFC',
+                                }}
+                            >
+                                <span className="min-w-0 flex-1">
+                                    <FileLabelChip label={option} selected={isSelected} />
+                                </span>
+                                {isSelected ? (
+                                    <span className="text-sm font-semibold" style={{ color: option.hexColor }}>
+                                        ✓
+                                    </span>
+                                ) : null}
+                            </button>
+                        )
+                    })}
+                </div>
+            ) : null}
+        </div>
+    )
+}
+
 const FilesFilters: React.FC<FilesFiltersProps> = ({
     files,
     labelOptions,
@@ -123,10 +213,16 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({
     )
 
     const labels = useMemo(() => {
-        const fromFiles = files.flatMap((file) => file.labels.map((label) => label.name))
-        return Array.from(new Set([...(labelOptions ?? []), ...fromFiles])).sort((a, b) =>
-            a.localeCompare(b, 'pl-PL'),
-        )
+        const byName = new Map<string, FileLabelDto>()
+        for (const label of labelOptions ?? []) {
+            byName.set(label.name, label)
+        }
+        for (const file of files) {
+            for (const label of file.labels) {
+                if (!byName.has(label.name)) byName.set(label.name, label)
+            }
+        }
+        return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name, 'pl-PL'))
     }, [files, labelOptions])
 
     const filteredFiles = useMemo(() => {
@@ -181,7 +277,7 @@ const FilesFilters: React.FC<FilesFiltersProps> = ({
                     onSelect={setSelectedType}
                 />
 
-                <SelectFilter
+                <LabelSelectFilter
                     labelAll="Wszystkie etykiety"
                     options={labels}
                     selected={selectedLabel}

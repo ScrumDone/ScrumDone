@@ -55,7 +55,7 @@ describe('Pliki', () => {
         const { user } = renderApp('/files')
 
         expect(await screen.findByText('umowa.docx')).toBeInTheDocument()
-        await user.click(screen.getByRole('checkbox', { name: 'Pokaż też pliki projektów i zadań' }))
+        await user.click(screen.getByRole('button', { name: 'Pokaż też pliki projektów i zadań' }))
         expect(await screen.findByText('specyfikacja.pdf')).toBeInTheDocument()
     })
 
@@ -106,7 +106,7 @@ describe('Pliki', () => {
         ])
         const { user } = renderApp('/files')
 
-        await user.click(await screen.findByRole('checkbox', { name: 'Pokaż też pliki projektów i zadań' }))
+        await user.click(await screen.findByRole('button', { name: 'Pokaż też pliki projektów i zadań' }))
         expect(await screen.findByText('cudzy.pdf')).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Edytuj/ })).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /Usuń/ })).not.toBeInTheDocument()

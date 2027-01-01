@@ -7,6 +7,7 @@ import ProjectTopBar from '../../components/projects/ProjectTopBar';
 import ProjectFileRow from '../../components/files/ProjectFileCard';
 import ImagePreviewModal from '../../components/files/ImagePreviewModal';
 import FilesFilters, { type FileItem, type FileType } from '../../components/files/FilesFilters';
+import FileVisibilityToggle from '../../components/files/FileVisibilityToggle';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import {
   formatFileSize,
@@ -309,17 +310,14 @@ const ProjectFilesPage: React.FC = () => {
             <FilesFilters
               files={filterItems}
               hideProjectFilter
-              labelOptions={fileLabels.map((label) => label.name)}
+              labelOptions={fileLabels}
               onFilteredFilesChange={handleFilteredFilesChange}
             />
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={showTaskFiles}
-                onChange={(event) => setShowTaskFiles(event.target.checked)}
-              />
-              Pokaż pliki zadań
-            </label>
+            <FileVisibilityToggle
+              pressed={showTaskFiles}
+              onPressedChange={setShowTaskFiles}
+              label="Pokaż pliki zadań"
+            />
           </div>
 
           {validationError ? <p className="mb-3 text-sm text-red-600">{validationError}</p> : null}
