@@ -143,7 +143,8 @@ public class EndpointRolesTests
         // Random ids: the role is checked before anything is looked up
         var url = Regex.Replace(rule.Route, @"\{\w+\}", _ => Guid.NewGuid().ToString());
         var request = new HttpRequestMessage(new HttpMethod(rule.Method), "/" + url);
-        if (rule.Key is "POST api/files" or "PUT api/users/current/profile-picture")
+        if (rule.Key is "POST api/files" or "PUT api/users/current/profile-picture"
+            or "POST api/assignments/{id}/messages")
         {
             request.Content = new MultipartFormDataContent { { new StringContent("x"), "description" } };
         }

@@ -10,6 +10,7 @@ using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Services;
+using ScrumDone.Api.Validators.Messages;
 using ScrumDone.Api.Utilities;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
@@ -237,6 +238,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPost("{id:guid}/messages")]
+        [Consumes("application/json")]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -258,6 +260,38 @@ namespace ScrumDone.Api.Controllers
             return StatusCode(StatusCodes.Status201Created, result);
         }
 
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpPost("{id:guid}/messages")]
+        [Consumes("multipart/form-data")]
+        [RequestSizeLimit(FilesService.MaxFileSizeBytes * MessageCreateFormDtoValidator.MaxFiles + 1024 * 1024)]
+        [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> CreateMessageWithFiles(
+            [FromRoute] Guid id,
+            [FromForm] MessageCreateFormDto dto,
+            [FromServices] IValidator<MessageCreateFormDto> validator,
+            CancellationToken ct)
+        {
+            BindMessageFiles(dto);
+            await validator.ValidateAndThrowAsync(dto);
+
+            var userIdString = _userManager.GetUserId(User);
+            if (!Guid.TryParse(userIdString, out var authorId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await _assignmentsService.CreateMessageWithFilesAsync(
+                id,
+                new MessageCreateDto { Text = dto.Text, ParentMessageId = dto.ParentMessageId },
+                dto.Files,
+                authorId,
+                ct);
+
+            return StatusCode(StatusCodes.Status201Created, result);
+        }
+
 
         // /assignment-priorities
 
@@ -267,6 +301,20 @@ namespace ScrumDone.Api.Controllers
         public async Task<IActionResult> GetPriorities()
         {
             return Ok(await _assignmentsService.GetPrioritiesAsync());
+        }
+
+        // multipart clients send Files as repeated form fields; keep every uploaded part
+        private void BindMessageFiles(MessageCreateFormDto dto)
+        {
+            if (!Request.HasFormContentType) return;
+
+            var files = Request.Form.Files
+                .Where(f => f.Name.Equals("Files", StringComparison.OrdinalIgnoreCase)
+                    || f.Name.Equals("File", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (files.Count > 0)
+                dto.Files = files;
         }
 
         // statuses

@@ -1,4 +1,5 @@
-﻿using ScrumDone.Api.Data;
+﻿using Microsoft.AspNetCore.Http;
+using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Users;
 using System.Text.Json;
@@ -23,6 +24,13 @@ namespace ScrumDone.Api.DTOs.Messages
     {
         public Guid? ParentMessageId { get; set; }
         public required string Text { get; set; }
+    }
+
+    public class MessageCreateFormDto
+    {
+        public Guid? ParentMessageId { get; set; }
+        public string Text { get; set; } = "";
+        public List<IFormFile> Files { get; set; } = [];
     }
 
     public class MessageUpdateDto
