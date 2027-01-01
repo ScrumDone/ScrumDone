@@ -33,5 +33,7 @@ public sealed class AssignmentCreateDtoValidator : AbstractValidator<AssignmentC
             LabelIds = x.LabelIds.ToList()
         })
         .SetValidator(new AssignmentLabelsUpdateDtoValidator());
+
+        RuleFor(x => x.ParentAssignmentId).NotEqual(Guid.Empty).When(x => x.ParentAssignmentId != null);
     }
 }

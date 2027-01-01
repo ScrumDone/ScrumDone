@@ -85,6 +85,7 @@ public class EndpointRolesTests
         new("POST", "api/assignments", Access.Managers),
         new("PATCH", "api/assignments/{id}", Access.Everyone, MembershipRule: true),
         new("DELETE", "api/assignments/{id}", Access.Managers),
+        new("GET", "api/assignments/{id}/family", Access.Everyone),
         new("PUT", "api/assignments/{id}/assignees", Access.Managers),
         new("PUT", "api/assignments/{id}/labels", Access.Everyone),
         new("GET", "api/assignments/{id}/messages", Access.Everyone),
