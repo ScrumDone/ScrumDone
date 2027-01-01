@@ -12,10 +12,12 @@ namespace ScrumDone.Api.Services
     public class MessagesService : IMessagesService
     {
         private readonly AppDbContext _context;
+        private readonly IFilesService _filesService;
 
-        public MessagesService(AppDbContext context)
+        public MessagesService(AppDbContext context, IFilesService filesService)
         {
             _context = context;
+            _filesService = filesService;
         }
 
         public async Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto, Guid userId)
@@ -46,9 +48,13 @@ namespace ScrumDone.Api.Services
                 throw new UnauthorizedAccessException();
             }
 
+            // Attachments are part of the message, so they go with it
+            var files = await _context.Files.Where(f => f.MessageId == id).ToListAsync();
+            _context.Files.RemoveRange(files);
             _context.Messages.Remove(message);
             await _context.SaveChangesAsync();
-            return;
+
+            await _filesService.DeleteObjectsAsync(files);
         }
 
         public async Task<MessageDto> PostReactionAsync(Guid messageId, Guid authorId, ReactionCreateDto dto)

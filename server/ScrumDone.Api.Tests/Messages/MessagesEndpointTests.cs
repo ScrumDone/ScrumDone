@@ -590,6 +590,60 @@ public class MessagesEndpointTests
     }
 
     [Fact]
+    public async Task CreateMessage_StorageFailure_LeavesNothingBehind()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        using var content = new MultipartFormDataContent { { new StringContent("Should not stay"), "Text" } };
+        content.Add(FilePart("ok.txt", "stored before the failure"), "Files", "ok.txt");
+        content.Add(FilePart("bad.txt", FakeS3Client.FailingContent), "Files", "bad.txt");
+
+        var response = await client.PostAsync($"/api/assignments/{assignmentId}/messages", content);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Soft-deleted rows count too: they would show up as "message deleted"
+        Assert.False(await db.Messages.IgnoreQueryFilters().AnyAsync(m => m.AssignmentId == assignmentId));
+        Assert.False(await db.Files.IgnoreQueryFilters().AnyAsync());
+        Assert.Empty(app.Storage.Keys);
+    }
+
+    [Fact]
+    public async Task DeleteMessage_WithAttachments_RemovesThemToo()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var user = await SeedUser(app, "alice", "alice@example.com");
+        var assignmentId = Guid.Empty;
+        await app.SeedDatabaseAsync(db =>
+        {
+            assignmentId = SeedAssignment(db, user.Id);
+            return Task.CompletedTask;
+        });
+
+        using var client = await CreateAuthenticatedClient(app, "alice");
+        using var content = new MultipartFormDataContent { { new StringContent("With attachment"), "Text" } };
+        content.Add(FilePart("notes.txt", "hello"), "Files", "notes.txt");
+        var created = await TestResponse.ReadJsonAsync<MessageDto>(
+            await client.PostAsync($"/api/assignments/{assignmentId}/messages", content));
+        Assert.Single(app.Storage.Keys);
+
+        var response = await client.DeleteAsync($"/api/messages/{created.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(await PermissionlessFilesExistAsync(app, created.Id));
+        Assert.Empty(app.Storage.Keys);
+    }
+
+    [Fact]
     public async Task CreateMessage_JsonStillWorksWithoutFiles()
     {
         using var app = new ScrumDoneApiFactory();

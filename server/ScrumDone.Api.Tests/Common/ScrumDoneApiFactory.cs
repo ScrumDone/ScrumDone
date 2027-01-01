@@ -16,6 +16,8 @@ internal sealed class ScrumDoneApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"ScrumDoneTests-{Guid.NewGuid()}";
 
+    public FakeS3Client Storage => (FakeS3Client)Services.GetRequiredService<IAmazonS3>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");

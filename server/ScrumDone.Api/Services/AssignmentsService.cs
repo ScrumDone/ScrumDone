@@ -23,13 +23,11 @@ namespace ScrumDone.Api.Services
     {
         private readonly AppDbContext _context;
         private readonly IFilesService _filesService;
-        private readonly IMessagesService _messagesService;
 
-        public AssignmentsService(AppDbContext context, IFilesService filesService, IMessagesService messagesService)
+        public AssignmentsService(AppDbContext context, IFilesService filesService)
         {
             _context = context;
             _filesService = filesService;
-            _messagesService = messagesService;
         }
 
         public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto, Guid? userId = null)
@@ -515,6 +513,26 @@ namespace ScrumDone.Api.Services
 
         public async Task<MessageDto> CreateMessageForAssignmentAsync(Guid id, MessageCreateDto dto, Guid authorId)
         {
+            var message = await BuildMessageAsync(id, dto, authorId);
+
+            _context.Messages.Add(message);
+            await _context.SaveChangesAsync();
+
+            return message.ToDto(authorId);
+        }
+
+        public async Task<MessageDto> CreateMessageWithFilesAsync(
+            Guid id, MessageCreateDto dto, IReadOnlyList<IFormFile> files, Guid authorId, CancellationToken ct)
+        {
+            var message = await BuildMessageAsync(id, dto, authorId);
+            await _filesService.SaveMessageWithFilesAsync(message, files, ct);
+
+            return message.ToDto(authorId);
+        }
+
+        // Checks access and the parent message; the caller saves the result.
+        private async Task<Message> BuildMessageAsync(Guid id, MessageCreateDto dto, Guid authorId)
+        {
             var assignmentExist = await _context.Assignments.AnyAsync(a => a.Id == id);
 
             if (!assignmentExist)
@@ -537,7 +555,7 @@ namespace ScrumDone.Api.Services
             }
 
 
-            var message = new Message
+            return new Message
             {
                 Id = Guid.NewGuid(),
                 AssignmentId = id,
@@ -548,50 +566,6 @@ namespace ScrumDone.Api.Services
                 UpdatedAt = DateTimeOffset.UtcNow,
                 IsDeleted = false
             };
-
-            _context.Messages.Add(message);
-            await _context.SaveChangesAsync();
-
-            return message.ToDto(authorId);
-        }
-
-        public async Task<MessageDto> CreateMessageWithFilesAsync(
-            Guid id, MessageCreateDto dto, IReadOnlyList<IFormFile> files, Guid authorId, CancellationToken ct)
-        {
-            var message = await CreateMessageForAssignmentAsync(id, dto, authorId);
-            if (files.Count == 0)
-                return message;
-
-            var uploadedIds = new List<Guid>();
-            try
-            {
-                foreach (var file in files)
-                {
-                    var uploaded = await _filesService.UploadAsync(new FileUploadDto
-                    {
-                        File = file,
-                        MessageId = message.Id
-                    }, authorId, ct);
-                    uploadedIds.Add(uploaded.Id);
-                }
-
-                return message;
-            }
-            catch
-            {
-                foreach (var fileId in uploadedIds)
-                {
-                    try { await _filesService.RemoveAsync(fileId, authorId, isAdmin: false, CancellationToken.None); }
-                    catch { }
-                }
-
-                // Soft-deleted files stay tracked; saving the message delete would try to touch them.
-                _context.ChangeTracker.Clear();
-                try { await _messagesService.RemoveMessageAsync(message.Id, authorId, isAdmin: false); }
-                catch { }
-
-                throw;
-            }
         }
 
         // priorities
