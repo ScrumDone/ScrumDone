@@ -14,6 +14,12 @@ namespace ScrumDone.Api.DTOs.Files
         public IEnumerable<Guid>? LabelIds { get; set; }
         public bool? Standalone { get; set; } = false;
         public bool? Unassigned { get; set; }
+        /// <summary>Part of the file name or description, case-insensitive.</summary>
+        public string? Search { get; set; }
+        /// <summary>Without the dot, e.g. pdf.</summary>
+        public IEnumerable<string>? Extensions { get; set; }
+        /// <summary>For the "other types" filter; files without an extension stay on the list.</summary>
+        public IEnumerable<string>? ExcludedExtensions { get; set; }
         
         public int Page { get; set; } = 1;
         public int Limit { get; set; } = 50;
@@ -22,6 +28,8 @@ namespace ScrumDone.Api.DTOs.Files
     public class FileUploadDto
     {
         public required IFormFile File { get; set; }
+        /// <summary>Small preview made by the client. The server only stores it, files are never opened here.</summary>
+        public IFormFile? Thumbnail { get; set; }
         public string? Description { get; set; }
         public bool? IsPublic { get; set; }
         public Guid? ProjectId { get; set; }

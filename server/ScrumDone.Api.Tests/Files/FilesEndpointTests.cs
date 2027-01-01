@@ -290,6 +290,95 @@ public class FilesEndpointTests
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
     }
 
+    [Theory]
+    [InlineData("search=RAPORT", "Raport.PDF")]
+    [InlineData("search=kwartal", "Raport.PDF")]
+    [InlineData("search=100%25", "100%.txt")]
+    [InlineData("extensions=pdf&extensions=png", "Raport.PDF,photo.png")]
+    [InlineData("excludedExtensions=pdf&excludedExtensions=png", "100%.txt,README")]
+    [InlineData("search=raport&extensions=png", "")]
+    public async Task List_SearchAndTypeFilters_ReturnMatchingFiles(string query, string expected)
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedWorldAsync(app);
+        using var client = await LoginAsync(app, "member");
+
+        var report = await UploadAsync(client, "Raport.PDF", "a");
+        await client.PatchAsJsonAsync($"/api/files/{report.Id}", new { description = "Trzeci kwartal" });
+        await UploadAsync(client, "photo.png", "b");
+        await UploadAsync(client, "100%.txt", "c");
+        await UploadAsync(client, "README", "d");
+
+        var list = await ListAsync(client, $"/api/files?standalone=true&{query}");
+
+        Assert.Equal(
+            expected.Split(',', StringSplitOptions.RemoveEmptyEntries).Order(),
+            list.Items.Select(f => f.Name).Order());
+        Assert.Equal(list.Items.Count(), list.TotalCount);
+    }
+
+    [Fact]
+    public async Task List_InvalidExtension_ReturnsBadRequest()
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedWorldAsync(app);
+        using var client = await LoginAsync(app, "member");
+
+        var response = await client.GetAsync("/api/files?extensions=.pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Thumbnail_FollowsFileAccess_AndIsRemovedWithTheFile()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var world = await SeedWorldAsync(app);
+        using var member = await LoginAsync(app, "member");
+        using var outsider = await LoginAsync(app, "outsider");
+
+        using var content = FileContent("photo.png", "large image");
+        content.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("small image")), "Thumbnail", "thumbnail");
+        content.Add(new StringContent(world.ProjectId.ToString()), "ProjectId");
+        var upload = await member.PostAsync("/api/files", content);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var file = await TestResponse.ReadJsonAsync<FileDto>(upload);
+
+        var url = $"/api/files/{file.Id}/thumbnail";
+        Assert.Equal("small image", await member.GetStringAsync(url));
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync(url)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync($"/api/files/{file.Id}")).StatusCode);
+        Assert.Empty(app.Storage.Keys);
+    }
+
+    [Fact]
+    public async Task Thumbnail_Missing_ReturnsNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedWorldAsync(app);
+        using var client = await LoginAsync(app, "member");
+
+        var file = await UploadAsync(client, "notes.txt", "no preview");
+
+        var response = await client.GetAsync($"/api/files/{file.Id}/thumbnail");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Upload_TooLargeThumbnail_ReturnsBadRequest()
+    {
+        using var app = new ScrumDoneApiFactory();
+        await SeedWorldAsync(app);
+        using var client = await LoginAsync(app, "member");
+
+        using var content = FileContent("photo.png", "image");
+        content.Add(new ByteArrayContent(new byte[200 * 1024 + 1]), "Thumbnail", "thumbnail");
+
+        var response = await client.PostAsync("/api/files", content);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(app.Storage.Keys);
+    }
+
     private static async Task<SeedWorld> SeedWorldAsync(ScrumDoneApiFactory app)
     {
         var memberId = await TestAuth.SeedUserWithPasswordAsync(app, "member", "Member", AppRoles.Standard);

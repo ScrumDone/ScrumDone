@@ -79,6 +79,25 @@ namespace ScrumDone.Api.Controllers
             return File(response.ResponseStream, "application/octet-stream", name);   // a name makes it an attachment
         }
 
+        // (404 when the file has no thumbnail; the client then falls back to the file itself)
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpGet("{id:guid}/thumbnail")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DownloadThumbnail([FromRoute] Guid id, CancellationToken ct)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            var response = await _filesService.DownloadThumbnailAsync(
+                id, userId, User.IsInRole(AppRoles.Standard), User.IsInRole(AppRoles.Admin), ct);
+
+            Response.RegisterForDispose(response);
+            return File(response.ResponseStream, "application/octet-stream", "thumbnail");   // as above, never rendered from our origin
+        }
+
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(FileDto), StatusCodes.Status200OK)]
