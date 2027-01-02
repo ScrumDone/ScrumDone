@@ -55,6 +55,7 @@ namespace ScrumDone.Api.Services
         public async Task<CompanyDetailDto> GetCompanyByIdAsync(Guid id)
         {
             var company = await _context.Companies
+                .AsSingleQuery() // small result, splitting only adds round trips
                 .Include(c => c.ContactPeople
                     .OrderByDescending(cp => cp.IsPrimary)
                     .ThenBy(cp => cp.CreatedAt)
@@ -85,6 +86,7 @@ namespace ScrumDone.Api.Services
         public async Task<CompanyDetailDto> UpdateCompanyAsync(Guid id, CompanyUpdateDto dto)
         {
             var company = await _context.Companies
+                .AsSingleQuery() // small result, splitting only adds round trips
                 .Include(c => c.ContactPeople)
                 .Include(p => p.Projects)
                 .FirstOrDefaultAsync(c => c.Id == id)

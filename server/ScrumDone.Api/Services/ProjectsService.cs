@@ -27,6 +27,7 @@ namespace ScrumDone.Api.Services
         {
             var baseQuery = _context.Projects
                 .AsNoTracking()
+                .AsSplitQuery() // members x assignments multiply the rows
                 .Include(p => p.TeamMembers)
                 .Include(p => p.Assignments)
                     .ThenInclude(a => a.Status)

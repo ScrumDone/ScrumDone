@@ -274,6 +274,7 @@ namespace ScrumDone.Api.Services
             }
 
             var assignment = await _context.Assignments
+                .AsSingleQuery() // small result, splitting only adds round trips
                 .Where(t => t.Id == id)
                 .Select(t => new AssignmentDetailDto
                 (
