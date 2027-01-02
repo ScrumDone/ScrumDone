@@ -831,6 +831,7 @@ public class ReportsEndpointTests
         var projectAId = Guid.NewGuid();
         var projectBId = Guid.NewGuid();
         var otherCompanyProjectId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
 
         await app.SeedDatabaseAsync(db =>
         {
@@ -848,8 +849,8 @@ public class ReportsEndpointTests
             );
 
             db.Assignments.AddRange(
-                new Assignment { Name = "A Done 1", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-2) },
-                new Assignment { Name = "A Done 2", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 3m, CompletedAt = now.AddDays(-1) },
+                new Assignment { Id = parentId, Name = "A Done 1", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 5m, CompletedAt = now.AddDays(-2) },
+                new Assignment { ParentAssignmentId = parentId, Name = "A Done 2", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 3m, CompletedAt = now.AddDays(-1) },
                 new Assignment { Name = "B Done 1", ProjectId = projectBId, StatusId = statuses.DoneStatusId, TimeEstimate = 8m, CompletedAt = now.AddDays(-3) },
                 new Assignment { Name = "A Done Too Old", ProjectId = projectAId, StatusId = statuses.DoneStatusId, TimeEstimate = 10m, CompletedAt = now.AddDays(-30) },
                 new Assignment { Name = "A Todo", ProjectId = projectAId, StatusId = statuses.TodoStatusId, TimeEstimate = 4m, CompletedAt = now.AddDays(-1) },
@@ -878,6 +879,7 @@ public class ReportsEndpointTests
         var alpha = report.Projects.Single(p => p.ProjectId == projectAId);
         Assert.Equal(2, alpha.CompletedCount);
         Assert.Equal(8m, alpha.EstimateHours);
+        Assert.Equal(1, alpha.Assignments.Single(a => a.Id == parentId).ChildrenCount);
 
         var beta = report.Projects.Single(p => p.ProjectId == projectBId);
         Assert.Equal(1, beta.CompletedCount);

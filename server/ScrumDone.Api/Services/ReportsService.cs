@@ -477,6 +477,7 @@ namespace ScrumDone.Api.Services
                     .ThenInclude(au => au.User)
                 .Include(a => a.Labels)
                     .ThenInclude(al => al.AssignmentLabel)
+                .Include(a => a.SubAssignments)
                 .OrderBy(a => a.Project.Name)
                 .ThenByDescending(a => a.CompletedAt)
                 .ToListAsync();

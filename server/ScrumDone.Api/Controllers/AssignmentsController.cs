@@ -149,9 +149,27 @@ namespace ScrumDone.Api.Controllers
             return NoContent();
         }
 
-        // /assignments/{id:guid}/subtasks
-        // read-only convenience view — subtasks created via POST /projects/{id:guid}/assignments with parentAssignmentId
-        // returns AssignmentListItemDto[] which includes SubtaskIds for hover-highlight chaining
+        [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
+        [HttpGet("{id:guid}/family")]
+        [ProducesResponseType(typeof(AssignmentFamilyDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAssignmentFamily([FromRoute] Guid id)
+        {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            if (User.IsInRole(AppRoles.Standard))
+            {
+                return Ok(await _assignmentsService.GetFamilyAsync(id, userId));
+            }
+
+            else
+            {
+                return Ok(await _assignmentsService.GetFamilyAsync(id));
+            }
+        }
 
         //[HttpGet("{id:guid}/subtasks")]
         //[ProducesResponseType(typeof(IEnumerable<AssignmentListItemDto>), StatusCodes.Status200OK)]

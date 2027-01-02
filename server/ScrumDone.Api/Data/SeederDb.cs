@@ -213,6 +213,7 @@ public class DatabaseSeeder
         var assignments = assignmentFaker.Generate(1000);
         context.Assignments.AddRange(assignments);
 
+        /*
         var childAssignmentFaker = assignmentFaker.Clone()
             .RuleFor(a => a.ParentAssignmentId, f => f.PickRandom(assignments).Id)
             .RuleFor(a => a.ProjectId, (f, current) =>
@@ -232,7 +233,80 @@ public class DatabaseSeeder
             });;
 
         var childAssignments = childAssignmentFaker.Generate(200);
-        context.Assignments.AddRange(childAssignments);
+        */
+
+
+        var statusById = statuses.ToDictionary(s => s.Id);
+        var blockedId = statuses.First(s => s.Name == "Blocked").Id;
+        var doneId = statuses.First(s => s.Name == "Done").Id;
+        var firstStatusId = statuses.Where(s => s.Id != blockedId).OrderBy(s => s.Order).First().Id;
+
+        var subtasks = new List<Assignment>();
+
+        Assignment AddSubtask(Assignment parent)
+        {
+            var parentStatus = statusById[parent.StatusId];
+
+            // parent can't be further
+            var allowed = statuses
+                .Where(s => parentStatus.Id == blockedId || s.Id == blockedId || s.Order >= parentStatus.Order)
+                .ToList();
+
+            // ProjectId
+            var child = assignmentFaker.Clone()
+                .RuleFor(a => a.ProjectId, f => parent.ProjectId)
+                .RuleFor(a => a.ParentAssignmentId, f => parent.Id)
+                .RuleFor(a => a.StatusId, f => f.PickRandom(allowed).Id)
+                .Generate();
+
+            child.SprintId = parent.SprintId;
+            if (parent.SprintId != null)
+                child.DueDate = parent.DueDate;
+
+            subtasks.Add(child);
+            return child;
+        }
+
+        // size 
+        void BuildTree(Assignment root, int size, int maxDepth)
+        {
+            var nodes = new List<(Assignment Task, int Depth)> { (root, 0) };
+
+            while (nodes.Count < size)
+            {
+                var candidates = nodes.Where(n => n.Depth < maxDepth).ToList();
+                var parent = candidates[rnd.Next(candidates.Count)];
+                nodes.Add((AddSubtask(parent.Task), parent.Depth + 1));
+            }
+        }
+
+        var roots = new Queue<Assignment>(assignments.OrderBy(_ => rnd.Next()).Take(43));
+
+        // almost full tree
+        foreach (var size in new[] { 100, 99 })
+        {
+            var root = roots.Dequeue();
+            root.StatusId = firstStatusId;
+            root.Name = $"[TEST {size}/100] {root.Name}";
+            BuildTree(root, size, maxDepth: 3);
+        }
+
+        // deep tree
+        var chain = roots.Dequeue();
+        chain.StatusId = firstStatusId;
+        chain.Name = $"[TEST łańcuch] {chain.Name}";
+        for (var i = 0; i < 6; i++)
+            chain = AddSubtask(chain);
+
+        // small tree
+        while (roots.Count > 0)
+            BuildTree(roots.Dequeue(), size: rnd.Next(2, 9), maxDepth: 3);
+
+        context.Assignments.AddRange(subtasks);
+
+        foreach (var task in assignments.Concat(subtasks))
+            task.CompletedAt = task.StatusId == doneId ? now : null;
+
 
         var companyNoteFaker = new Faker<CompanyNote>("pl")
             .RuleFor(n => n.Id, f => f.Random.Guid())

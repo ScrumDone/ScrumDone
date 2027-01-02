@@ -30,6 +30,110 @@ namespace ScrumDone.Api.Services
             _filesService = filesService;
         }
 
+        public const int MaxFamilySize = 100;               // must not exceed the maximum page size
+        private const string BlockedStatusName = "Blocked"; // the only status outside the Kanban order
+
+        public sealed class FamilyRow
+        {
+            public Guid Id { get; set; }
+            public Guid? ParentAssignmentId { get; set; }
+            public int Depth { get; set; }
+        }
+
+        private Task<List<FamilyRow>> LoadFamilyRowsAsync(Guid memberId) =>
+            _context.Database.SqlQuery<FamilyRow>($"""
+            WITH RECURSIVE up AS (
+                SELECT "Id", "ParentAssignmentId", 0 AS hops
+                FROM "Assignments" WHERE "Id" = {memberId} AND "IsDeleted" = false
+                UNION ALL
+                SELECT a."Id", a."ParentAssignmentId", up.hops + 1
+                FROM "Assignments" a JOIN up ON a."Id" = up."ParentAssignmentId"
+                WHERE a."IsDeleted" = false AND up.hops < 100
+            ),
+            tree AS (
+                SELECT "Id", "ParentAssignmentId", 0 AS depth FROM up WHERE "ParentAssignmentId" IS NULL
+                UNION ALL
+                SELECT c."Id", c."ParentAssignmentId", t.depth + 1
+                FROM "Assignments" c JOIN tree t ON c."ParentAssignmentId" = t."Id"
+                WHERE c."IsDeleted" = false AND t.depth < 100
+            )
+            SELECT "Id", "ParentAssignmentId", depth AS "Depth" FROM tree
+            """).ToListAsync();
+
+        // ids of the task and everything below it
+        private static HashSet<Guid> SubtreeIds(Guid rootId, List<FamilyRow> family)
+        {
+            var byParent = family.Where(r => r.ParentAssignmentId != null)
+                .ToLookup(r => r.ParentAssignmentId!.Value, r => r.Id);
+            var result = new HashSet<Guid> { rootId };
+            var queue = new Queue<Guid>([rootId]);
+            while (queue.Count > 0)
+                foreach (var child in byParent[queue.Dequeue()])
+                    if (result.Add(child)) queue.Enqueue(child);
+            return result;
+        }
+
+        // a parent may not be further along than its child. Blocked is exempt on either side.
+        private static void EnsureNotAhead(string parentName, AssignmentStatus parent, string childName, AssignmentStatus child)
+        {
+            if (parent.Name == BlockedStatusName || child.Name == BlockedStatusName) return;
+            if (parent.Order > child.Order)
+                throw new ConflictException(
+                    $"'{parentName}' cannot be further along than its subtask '{childName}'. Move the subtask forward or the parent back first.");
+        }
+
+        // puts the task (with its subtree) under a new parent, or detaches it (null). The caller saves.
+        private async Task<Assignment?> MoveUnderAsync(Assignment task, Guid? newParentId)
+        {
+            Assignment? newParent = null;
+
+            if (newParentId is { } parentId)
+            {
+                newParent = await _context.Assignments.Include(a => a.Status).FirstOrDefaultAsync(a => a.Id == parentId)
+                    ?? throw new NotFoundException(nameof(Assignment), parentId);
+
+                if (newParent.ProjectId != task.ProjectId)
+                    throw new BadRequestException("A subtask must be in the same project as its parent.");
+
+                var subtree = SubtreeIds(task.Id, await LoadFamilyRowsAsync(task.Id));
+                if (subtree.Contains(parentId))
+                    throw new BadRequestException("A task cannot be placed under itself or under one of its own subtasks.");
+
+                // moving within the same tree doesn't change its size, only moving in from outside does
+                var target = await LoadFamilyRowsAsync(parentId);
+                if (target.All(r => r.Id != task.Id) && target.Count + subtree.Count > MaxFamilySize)
+                    throw new ConflictException($"A task family can have at most {MaxFamilySize} tasks.");
+            }
+
+            task.ParentAssignmentId = newParentId;
+            return newParent;
+        }
+
+        private async Task<Assignment?> LoadParentAsync(Assignment task) =>
+            task.ParentAssignmentId is { } parentId
+                ? await _context.Assignments.Include(a => a.Status).FirstAsync(a => a.Id == parentId)
+                : null;
+
+        // checks the status against the parent and the subtasks, then sets it if it differs. The caller saves.
+        private async Task ApplyStatusAsync(Assignment task, Guid statusId, Assignment? parent)
+        {
+            var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == statusId)
+                ?? throw new NotFoundException(nameof(AssignmentStatus), statusId);
+
+            if (parent != null)
+                EnsureNotAhead(parent.Name, parent.Status, task.Name, status);
+
+            if (task.StatusId == status.Id) return;
+
+            var children = await _context.Assignments.AsNoTracking().Include(a => a.Status)
+                .Where(a => a.ParentAssignmentId == task.Id).ToListAsync();
+            foreach (var child in children)
+                EnsureNotAhead(task.Name, status, child.Name, child.Status);
+
+            task.StatusId = status.Id;
+            task.CompletedAt = status.Name == "Done" ? DateTimeOffset.UtcNow : null;
+        }
+
         public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto, Guid? userId = null)
         {
             var q = _context.Assignments
@@ -139,11 +243,11 @@ namespace ScrumDone.Api.Services
                         l.AssignmentLabel.Id,
                         l.AssignmentLabel.Name,
                         l.AssignmentLabel.HexColor)),
-                    //t.Subtasks.Select(s => s.Id).ToList(),
                     t.ProjectId,
                     t.Project.Name,
-                    t.SprintId
-                //t.ParentAssignmentId
+                    t.SprintId,
+                    t.ParentAssignmentId,
+                    t.SubAssignments.Count()
                 ))
                 .AsSplitQuery()
                 .ToListAsync();
@@ -197,7 +301,10 @@ namespace ScrumDone.Api.Services
                     t.Project.Name,
                     t.ProjectId,
                     t.Sprint != null ? t.Sprint.Name : null,
-                    t.SprintId
+                    t.SprintId,
+                    t.ParentAssignment != null ? t.ParentAssignment.Name : null,
+                    t.ParentAssignmentId,
+                    t.SubAssignments.Count()
                 ))
                 .FirstOrDefaultAsync()
                 ?? throw new NotFoundException(nameof(Assignment), id);
@@ -229,6 +336,20 @@ namespace ScrumDone.Api.Services
 
             var now = DateTimeOffset.UtcNow;
 
+            Assignment? parent = null;
+            if (dto.ParentAssignmentId is { } parentId)
+            {
+                parent = await _context.Assignments.Include(a => a.Status).FirstOrDefaultAsync(a => a.Id == parentId)
+                    ?? throw new NotFoundException(nameof(Assignment), parentId);
+
+                if (parent.ProjectId != dto.ProjectId)
+                    throw new BadRequestException("A subtask must be in the same project as its parent.");
+                if ((await LoadFamilyRowsAsync(parent.Id)).Count >= MaxFamilySize)
+                    throw new ConflictException($"A task family can have at most {MaxFamilySize} tasks.");
+
+                EnsureNotAhead(parent.Name, parent.Status, dto.Name, status);   // a new subtask may not start behind its parent
+            }
+
             var assignment = new Assignment
             {
                 Id = Guid.NewGuid(),
@@ -237,6 +358,7 @@ namespace ScrumDone.Api.Services
                 DueDate = dto.DueDate,
                 TimeEstimate = dto.TimeEstimate,
                 ProjectId = dto.ProjectId,
+                ParentAssignmentId = parent?.Id,
                 SprintId = dto.SprintId,
                 StatusId = status.Id,
                 PriorityId = dto.PriorityId,
@@ -294,30 +416,31 @@ namespace ScrumDone.Api.Services
                     assignment.AddedToSprintAt = null;
                 }
 
-            } 
+            }
 
-            if (dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId)
+            var statusChanged = dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId;
+            var parentChanged = dto.SetProperties.Contains(nameof(dto.ParentAssignmentId))
+                                && assignment.ParentAssignmentId != dto.ParentAssignmentId;
+
+            // parent changes within a project run one at a time, otherwise two concurrent ones could form a cycle
+            await using var transaction = parentChanged ? await _context.Database.BeginTransactionAsync() : null;
+            if (parentChanged)
+                await _context.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtext({assignment.ProjectId.ToString()}))");
+
+            if (statusChanged || parentChanged)
             {
-                assignment.StatusId = dto.StatusId!.Value;
+                var parent = parentChanged
+                    ? await MoveUnderAsync(assignment, dto.ParentAssignmentId)
+                    : await LoadParentAsync(assignment);
 
-                var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == dto.StatusId.Value);
-                if (status == null)
-                {
-                    throw new NotFoundException(nameof(AssignmentStatus), dto.StatusId.Value);
-                }
-                
-                if (status.Name == "Done")
-                {
-                    assignment.CompletedAt = now;
-                }
-                else
-                {
-                    assignment.CompletedAt = null;
-                }
-            } 
+                // the task's status AFTER this request
+                await ApplyStatusAsync(assignment, statusChanged ? dto.StatusId!.Value : assignment.StatusId, parent);
+            }
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
 
             await _context.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
 
             return await GetAssignmentByIdAsync(assignment.Id);
         }
@@ -339,8 +462,6 @@ namespace ScrumDone.Api.Services
         // Only for StandardUser
         public async Task<AssignmentDetailDto> MinimalUpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto, Guid userId)
         {
-            var now = DateTimeOffset.UtcNow;
-            
             if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
             {
                 throw new UnauthorizedAccessException();
@@ -356,26 +477,11 @@ namespace ScrumDone.Api.Services
             if (dto.SetProperties.Contains(nameof(dto.TimeEstimate))) throw new UnauthorizedAccessException();
             if (dto.SetProperties.Contains(nameof(dto.PriorityId))) throw new UnauthorizedAccessException();
             if (dto.SetProperties.Contains(nameof(dto.SprintId))) throw new UnauthorizedAccessException();
+            if (dto.SetProperties.Contains(nameof(dto.ParentAssignmentId))) throw new UnauthorizedAccessException();
 
             if (dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId)
-            {
-                assignment.StatusId = dto.StatusId!.Value;
+                await ApplyStatusAsync(assignment, dto.StatusId!.Value, await LoadParentAsync(assignment));
 
-                var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == dto.StatusId.Value);
-                if (status == null)
-                {
-                    throw new NotFoundException(nameof(AssignmentStatus), dto.StatusId.Value);
-                }
-                
-                if (status.Name == "Done")
-                {
-                    assignment.CompletedAt = now;
-                }
-                else
-                {
-                    assignment.CompletedAt = null;
-                }
-            } 
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
 
             await _context.SaveChangesAsync();
@@ -389,10 +495,58 @@ namespace ScrumDone.Api.Services
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
 
-            _context.Assignments.Remove(assignment);
-            await _context.SaveChangesAsync();
+            // the children become root tasks of their own trees. No status check is needed, because they have no parent any more.
+            var children = await _context.Assignments.Where(a => a.ParentAssignmentId == id).ToListAsync();
+            foreach (var child in children) child.ParentAssignmentId = null;
 
-            return;
+            _context.Assignments.Remove(assignment);
+            await _context.SaveChangesAsync();   
+        }
+
+        public async Task<AssignmentFamilyDto> GetFamilyAsync(Guid id, Guid? userId = null)
+        {
+            if (userId is not null)
+            {
+                if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
+            var rows = await LoadFamilyRowsAsync(id);
+            if (rows.Count == 0) throw new NotFoundException(nameof(Assignment), id);
+
+            var ids = rows.Select(r => r.Id).ToList();
+            var details = await _context.Assignments.AsNoTracking()
+                .Where(a => ids.Contains(a.Id))
+                .Select(a => new
+                {
+                    a.Id,
+                    a.Name,
+                    a.SprintId,
+                    a.DueDate,
+                    Status = new AssignmentStatusDto(a.Status.Id, a.Status.Name, a.Status.HexColor, a.Status.Order)
+                })
+                .ToDictionaryAsync(a => a.Id);
+
+            // depth-first order: a parent, then each of its children with their own subtrees (no recursion)
+            var byParent = rows.Where(r => r.ParentAssignmentId != null).ToLookup(r => r.ParentAssignmentId!.Value);
+            var root = rows.First(r => r.Depth == 0);
+            var ordered = new List<FamilyRow>();
+            var stack = new Stack<FamilyRow>([root]);
+            while (stack.Count > 0)
+            {
+                var node = stack.Pop();
+                ordered.Add(node);
+                foreach (var child in byParent[node.Id].OrderByDescending(c => details[c.Id].Name))
+                    stack.Push(child);                       // pushed in reverse, so they come out alphabetically
+            }
+
+            var nodes = ordered.Select(r => new AssignmentFamilyNodeDto(
+                r.Id, details[r.Id].Name, r.ParentAssignmentId, r.Depth,
+                details[r.Id].Status, details[r.Id].SprintId, details[r.Id].DueDate)).ToList();
+
+            return new AssignmentFamilyDto(root.Id, nodes.Count, MaxFamilySize, nodes);
         }
 
         public async Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto)
