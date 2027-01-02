@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateAssignees } from '../../api/assignments';
 import type { Assignment, AssignmentAssigneesUpdateDto } from '../../types/assignment';
 import { withAssignmentsApiLog } from '../../utils/assignmentsApiDebug';
+import { invalidateReportData } from '../reports/invalidateReportData';
 
 export function useUpdateAssignees() {
   const queryClient = useQueryClient();
@@ -18,6 +19,7 @@ export function useUpdateAssignees() {
       );
       queryClient.invalidateQueries({ queryKey: ['assignment', id] });
       queryClient.invalidateQueries({ queryKey: ['assignments'] });
+      invalidateReportData(queryClient);
     },
   });
 }

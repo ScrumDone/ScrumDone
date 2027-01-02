@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { apiUrl, captureRequests, problem, respond } from '../../test/api'
 import {
     envelope,
@@ -114,6 +114,13 @@ describe('Zapisany raport', () => {
 })
 
 describe('Lista zapisanych raportów', () => {
+    // Kafelki „Szybki podgląd” są na tej samej stronie i mają własne zapytania.
+    beforeEach(() => {
+        respond('get', '/api/projects', paged([]))
+        respond('get', '/api/reports/risks-report', envelope({ generatedAt: '2026-05-20', summary: { atRisk: 0, watch: 0, onTrack: 0 }, projects: [] }))
+        respond('get', '/api/reports/completed-report', envelope(makeCompletedReport([])))
+    })
+
     const MINE = makeSavedReport({ id: 'r1', name: 'Mój raport' })
     const OTHER = makeSavedReport({ id: 'r2', name: 'Raport Bartka', author: { id: 'u2', name: 'Bartek Nowak' } })
 

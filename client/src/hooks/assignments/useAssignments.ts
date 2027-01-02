@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { createAssignment, getAssignments, getPriorities, getStatuses } from '../../api/assignments';
 import { ApiError } from '../../api/client';
 import type { AssignmentQueryParams, PaginatedAssignmentsResponse } from '../../types/assignment';
+import { invalidateReportData } from '../reports/invalidateReportData';
 import { useOptimisticAssignmentUpdate } from './useOptimisticAssignmentUpdate';
 
 // Zadania często się zmieniają, ale nie chcemy odpytywać serwera przy każdym renderze
@@ -16,7 +17,10 @@ export const useCreateAssignment = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createAssignment,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+    onSuccess: () => {
+      invalidateReportData(queryClient);
+      return queryClient.invalidateQueries({ queryKey: ['assignments'] });
+    },
   });
 };
 
