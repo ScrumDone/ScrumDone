@@ -418,7 +418,7 @@ namespace ScrumDone.Api.Services
                     .Include(s => s.Assignments)
                         .ThenInclude(a => a.Status)
                     .Where(s => s.ProjectId == id && s.IsKanban == !project.IsSetToScrum && s.StartDate <= now)
-                    .OrderBy(s => s.StartDate)
+                    .OrderByDescending(s => s.StartDate)
                     .FirstOrDefaultAsync();
             }
 
@@ -426,7 +426,7 @@ namespace ScrumDone.Api.Services
             {
                 currentSprint = await _context.Sprints
                     .AsNoTracking()
-                    .OrderByDescending(s => s.StartDate)
+                    .OrderBy(s => s.StartDate)
                     .Include(s => s.Assignments)
                         .ThenInclude(a => a.Status)
                     .Where(s => s.ProjectId == id && s.IsKanban == !project.IsSetToScrum)

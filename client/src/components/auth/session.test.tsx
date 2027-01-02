@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { apiUrl, captureRequests, problem } from '../../test/api'
+import { apiUrl, captureRequests, problem, respond } from '../../test/api'
 import { renderApp, TEST_USER } from '../../test/render'
 import { server } from '../../test/server'
 
@@ -33,6 +33,7 @@ describe('Sesja i dostęp do stron', () => {
                 return calls === 1 ? problem(500) : HttpResponse.json(TEST_USER)
             }),
         )
+        respond('get', `/api/users/${TEST_USER.id}/roles`, [])
         const { user } = renderApp('/nie-istnieje', { user: null })
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się potwierdzić sesji')

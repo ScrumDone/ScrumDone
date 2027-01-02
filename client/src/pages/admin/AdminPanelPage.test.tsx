@@ -125,8 +125,8 @@ describe('Panel admina – użytkownicy', () => {
 describe('Panel admina – role', () => {
     it('zaznaczone są obecne role; na własnym koncie rola Admin jest zablokowana', async () => {
         mockAdminPage()
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
         respond('get', `/api/users/${TEST_USER.id}/roles`, [{ id: 'r-admin', name: 'Admin' }])
-        const { user } = renderApp('/panel-administratora')
         const row = (await screen.findByRole('cell', { name: TEST_USER.name })).closest('tr')!
 
         await user.click(within(row).getByRole('button', { name: 'Role' }))

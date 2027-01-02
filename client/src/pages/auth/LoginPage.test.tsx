@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { apiUrl, captureRequests, problem } from '../../test/api'
+import { apiUrl, captureRequests, problem, respond } from '../../test/api'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
 
@@ -39,6 +39,7 @@ describe('Logowanie', () => {
     it('poprawne logowanie wraca na stronę, z której użytkownik został przekierowany', async () => {
         const requests = captureRequests('post', '/api/auth/login')
         server.use(http.get(apiUrl('/api/users/current'), () => HttpResponse.json({ id: 'u1', name: 'Anna' })))
+        respond('get', '/api/users/u1/roles', [])
         // Niezalogowany wchodzi na nieistniejącą (ale chronioną) stronę → logowanie → po zalogowaniu wraca tam.
         const { user } = renderApp('/jakas-strona', { user: null })
         expect(screen.getByTestId('location')).toHaveTextContent('/login')

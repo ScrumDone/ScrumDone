@@ -34,13 +34,16 @@ function LocationProbe() {
 type RenderAppOptions = {
     /** Zalogowany użytkownik (sesja w localStorage + GET /api/users/current). null = niezalogowany. */
     user?: UserSummary | null
+    /** Rola zalogowanego (GET /api/users/{id}/roles). Menu pokazuje „Raporty” tylko adminowi i managerowi. */
+    role?: 'Admin' | 'ProjectManager' | 'StandardUser'
 }
 
 /** Cała aplikacja (routing, RequireAuth, ErrorBoundary, toasty) otwarta pod podanym adresem. */
-export function renderApp(path: string, { user = TEST_USER }: RenderAppOptions = {}) {
+export function renderApp(path: string, { user = TEST_USER, role = 'ProjectManager' }: RenderAppOptions = {}) {
     if (user) {
         setAuthSession({ userName: 'anna.testowa' })
         respond('get', '/api/users/current', user)
+        respond('get', `/api/users/${user.id}/roles`, [{ id: `r-${role}`, name: role }])
     }
 
     const queryClient = createTestQueryClient()
