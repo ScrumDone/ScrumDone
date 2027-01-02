@@ -10,6 +10,7 @@ import {
   isAuthSessionError,
   useCurrentUser,
 } from '../../hooks/users/useCurrentUser';
+import { useAdminAccess } from '../../hooks/users/useManagerAccess';
 import { showToast } from '../../lib/toast';
 import { logout } from '../../api/auth';
 import logoutIcon from '../../assets/auth/logout.svg';
@@ -18,6 +19,7 @@ const TopBar: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { currentUser, displayName, isLoading, isError, error } = useCurrentUser();
+  const isAdmin = useAdminAccess() === 'allowed';
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -114,17 +116,19 @@ const TopBar: React.FC = () => {
                 <Cog6ToothIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                 Ustawienia
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  navigate('/panel-administratora');
-                }}
-                className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
-              >
-                <UserPlusIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                Panel administratora
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate('/panel-administratora');
+                  }}
+                  className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
+                >
+                  <UserPlusIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  Panel administratora
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}

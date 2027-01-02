@@ -209,6 +209,15 @@ namespace ScrumDone.Api.Services
 
             if (!result.Succeeded)
             {
+                // Identity reports a lockout before checking the password. Reveal the block only to someone
+                // who knows the password, otherwise anyone could probe which accounts exist.
+                if (result.IsLockedOut
+                    && await _userManager.FindByNameAsync(dto.UserName) is { } user
+                    && await _userManager.CheckPasswordAsync(user, dto.Password))
+                {
+                    throw new BadRequestException("This account is blocked.");
+                }
+
                 throw new BadRequestException("Incorrect username or password.");
             }
 
