@@ -38,6 +38,14 @@ services:
       AdminCredentials__Username: ${INITIAL_ADMIN_USERNAME}
       AdminCredentials__Name: ${INITIAL_ADMIN_NAME}
 
+      Email__Username: ${EMAIL_USERNAME}
+      Email__FromAddress: ${EMAIL_USERNAME}
+      Email__Password: ${EMAIL_PASSWORD}
+      Email__Host: ${EMAIL_HOST}
+      Email__Port: ${EMAIL_PORT}
+      Email__UseSsl: ${EMAIL_USE_SSL}
+      Email__FromName: ${EMAIL_FROM_NAME}
+      
       Storage__ServiceUrl: ${STORAGE_SERVICE_URL}
       Storage__Region: ${STORAGE_REGION}
       Storage__BucketName: ${STORAGE_BUCKET_NAME}

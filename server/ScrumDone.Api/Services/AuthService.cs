@@ -28,16 +28,18 @@ namespace ScrumDone.Api.Services
         private SignInManager<User> _signInManager;
         private RoleManager<IdentityRole<Guid>> _roleManager;
         private UserManager<User> _userManager;
+        private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
 
         public AuthService(AppDbContext context, UserManager<User> userManager, 
             RoleManager<IdentityRole<Guid>> roleManager, SignInManager<User> signInManager, 
-            IConfiguration configuration)
+            IEmailService emailService, IConfiguration configuration)
         {
             _context = context;
             _userManager = userManager;
             _roleManager = roleManager;
             _signInManager = signInManager;
+            _emailService = emailService;
             _configuration = configuration;
         }
 
@@ -90,8 +92,11 @@ namespace ScrumDone.Api.Services
             var baseUrl = _configuration["Frontend:BaseUrl"]!.TrimEnd('/');
             var invitationLink = $"{baseUrl}/auth/invite?id={invitation.Id}&token={token}";
 
-            Console.WriteLine($"This invitation is: {invitationLink}");
+            //Console.WriteLine($"This invitation is: {invitationLink}");
 
+            var mail = EmailService.Invitation(invitationLink, invitation.ExpiresAt);
+            await _emailService.SendAsync(email, mail.Subject, mail.Html, mail.Text);
+            
             return;
         }
 
@@ -166,8 +171,11 @@ namespace ScrumDone.Api.Services
             var baseUrl = _configuration["Frontend:BaseUrl"]!.TrimEnd('/');
             var resetLink = $"{baseUrl}/auth/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}";
 
-            Console.WriteLine(resetLink);
+            //Console.WriteLine(resetLink);
 
+            var mail = EmailService.PasswordReset(resetLink);
+            await _emailService.SendAsync(user.Email!, mail.Subject, mail.Html, mail.Text);
+            
             return;
         }
 

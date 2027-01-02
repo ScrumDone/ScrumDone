@@ -4,6 +4,7 @@ using FluentValidation;
 using MicroElements.AspNetCore.OpenApi.FluentValidation;
 using MicroElements.OpenApi.FluentValidation;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -105,6 +106,8 @@ builder.Services.AddRouting(options =>
 {
     options.LowercaseUrls = true;
 });
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.AddTransient<IEmailService, EmailService>();
 
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
 
@@ -224,5 +227,16 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// to remove, test only endpoint
+app.MapPost("/dev/test-email", async (string to, IEmailService sender) =>
+{
+    await sender.SendAsync(
+        to,
+        "ScrumDone test",
+        "<p>It works.</p>",
+        "It works.");
+    return Results.Ok();
+});
 
 app.Run();
