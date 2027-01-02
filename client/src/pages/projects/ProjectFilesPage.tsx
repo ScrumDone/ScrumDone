@@ -155,7 +155,7 @@ const ProjectFilesPage: React.FC = () => {
       <SideBar />
       <TopBar />
 
-      <main className="ml-64 pt-(--app-header-h)">
+      <main className="lg:ml-64 pt-(--app-header-h)">
         <ProjectTopBar projectId={projectId} />
 
         <div className="mx-auto w-full max-w-work px-6 py-6">
