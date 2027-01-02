@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16
     container_name: scrumdone-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -10,6 +11,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
+      - postgres-data:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d
     networks:
       - scrumdone-net
@@ -48,6 +50,11 @@ services:
       - "8080:8080"
     networks:
       - scrumdone-net
+
+# a fixed name, so that the data outlives the container (only `down -v` removes it)
+volumes:
+  postgres-data:
+    name: scrumdone-postgres-data
 
 networks:
   scrumdone-net:
