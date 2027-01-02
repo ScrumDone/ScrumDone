@@ -34,7 +34,7 @@ function LocationProbe() {
 type RenderAppOptions = {
     /** Zalogowany użytkownik (sesja w localStorage + GET /api/users/current). null = niezalogowany. */
     user?: UserSummary | null
-    /** Rola zalogowanego (GET /api/users/{id}/roles). Menu pokazuje „Raporty” tylko adminowi i managerowi. */
+    /** Rola zalogowanego (GET /api/users/{id}/roles). Menu pokazuje „Firmy” i „Raporty” tylko adminowi i managerowi. */
     role?: 'Admin' | 'ProjectManager' | 'StandardUser'
 }
 

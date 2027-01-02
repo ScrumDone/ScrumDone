@@ -67,7 +67,8 @@ describe('Wylogowanie', () => {
         await user.click(screen.getByRole('button', { name: 'Wyloguj' }))
 
         expect(await screen.findByText(/Nie udało się wylogować na serwerze/)).toBeInTheDocument()
-        expect(screen.getByTestId('location')).toHaveTextContent('/login')
+        // Toast pojawia się tuż przed przejściem na /login, więc na adres trzeba poczekać.
+        await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/login'))
         expect(localStorage.getItem(SESSION_KEY)).toBeNull()
     })
 })

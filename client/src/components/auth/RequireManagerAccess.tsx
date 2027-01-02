@@ -1,11 +1,11 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import { useReportsAccess } from '../../hooks/users/useReportsAccess';
+import { useManagerAccess } from '../../hooks/users/useManagerAccess';
 import ForbiddenPage from '../../pages/errors/ForbiddenPage';
 
-/** Strony raportów tylko dla admina i managera. Zwykły użytkownik po wpisaniu adresu widzi „brak dostępu”. */
-const RequireReportsAccess: React.FC = () => {
-    const access = useReportsAccess();
+/** Strony firm i raportów tylko dla admina i managera. Zwykły użytkownik po wpisaniu adresu widzi „brak dostępu”. */
+const RequireManagerAccess: React.FC = () => {
+    const access = useManagerAccess();
 
     if (access === 'loading') {
         return (
@@ -18,4 +18,4 @@ const RequireReportsAccess: React.FC = () => {
     return access === 'allowed' ? <Outlet /> : <ForbiddenPage />;
 };
 
-export default RequireReportsAccess;
+export default RequireManagerAccess;

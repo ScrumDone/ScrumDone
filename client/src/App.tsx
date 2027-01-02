@@ -23,7 +23,7 @@ import RegisterInvitationPage from './pages/auth/RegisterInvitationPage'
 import AdminPanelPage from './pages/admin/AdminPanelPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import RequireAuth from './components/auth/RequireAuth'
-import RequireReportsAccess from './components/auth/RequireReportsAccess'
+import RequireManagerAccess from './components/auth/RequireManagerAccess'
 import NotFoundPage from './pages/errors/NotFoundPage'
 import ForbiddenPage from './pages/errors/ForbiddenPage'
 
@@ -52,10 +52,10 @@ const App: React.FC = () => {
         <Route path="/projects/:projectId/kalendarz" element={<ProjectCalendarPage />} />
         <Route path="/projects/:projectId/sprinty" element={<ProjectSprintsPage />} />
         <Route path="/projects/:projectId/repozytorium-plikow" element={<ProjectFilesPage />} />
-        <Route path="/companies" element={<CompaniesPage />} />
-        <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
-        <Route element={<RequireReportsAccess />}>
+        <Route element={<RequireManagerAccess />}>
+          <Route path="/companies" element={<CompaniesPage />} />
+          <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/reports/saved/:reportId" element={<SavedReportPage />} />
           <Route path="/reports/:reportType" element={<ReportDetailsPage />} />

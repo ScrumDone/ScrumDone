@@ -8,6 +8,7 @@ import { useUpdateProject } from '../../hooks/projects/useUpdateProject';
 import { useUpdateProjectMembers } from '../../hooks/projects/useUpdateProjectMembers';
 import { useDeleteProject } from '../../hooks/projects/useDeleteProject';
 import { useCompanies } from '../../hooks/companies/useCompanies';
+import { useManagerAccess } from '../../hooks/users/useManagerAccess';
 import { useUsers } from '../../hooks/users/useUsers';
 import {
   haveSameMemberIds,
@@ -65,7 +66,9 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
   const navigate = useNavigate();
   const { data: projectData, isLoading, isError, error } = useProject(projectId);
   const { data: usersData } = useUsers(1, 100);
-  const { data: companiesData } = useCompanies(1, 100);
+  // Zwykły użytkownik nie ma dostępu do firm ani edycji projektu (backend odpowiada 403).
+  const canManage = useManagerAccess() === 'allowed';
+  const { data: companiesData } = useCompanies(1, 100, { enabled: canManage });
   const {
     mutate: updateProject,
     isPending: isSavingProject,
@@ -339,6 +342,37 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
     );
   }
 
+  // Wspólne dla widoku kompaktowego i pełnego.
+  const companyId = projectData?.companyId;
+  let clientElement: React.ReactNode = null;
+  if (companyId && canManage) {
+    clientElement = (
+      <Link
+        to={`/companies/${companyId}`}
+        className="w-fit shrink-0 text-sm leading-5 tracking-[-0.15] text-scrumdone-blue-main hover:underline"
+      >
+        {displayedProject.clientName}
+      </Link>
+    );
+  } else if (companyId) {
+    clientElement = (
+      <span className="w-fit shrink-0 text-sm leading-5 tracking-[-0.15] text-slate-600">
+        {displayedProject.clientName}
+      </span>
+    );
+  } else if (canManage) {
+    clientElement = (
+      <button
+        type="button"
+        onClick={handleChangeClient}
+        className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg border border-scrumdone-blue-main/30 bg-scrumdone-blue-main/10 px-2.5 py-1 text-sm font-medium leading-5 tracking-[-0.15] text-scrumdone-blue-main hover:bg-scrumdone-blue-main/15"
+      >
+        <BuildingOffice2Icon className="h-4 w-4" />
+        Podepnij klienta
+      </button>
+    );
+  }
+
   return (
     <section className="bg-white border-b border-slate-200">
       <div className={`border-b border-slate-200 px-4 sm:px-6 transition-[padding] duration-200 ${isCompact ? 'py-3' : 'py-5'}`}>
@@ -361,20 +395,7 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
 
               {isCompact ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1">
-                  {projectData?.companyId ? (
-                    <a className="w-fit shrink-0 text-sm leading-5 tracking-[-0.15] text-scrumdone-blue-main">
-                      {displayedProject.clientName}
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleChangeClient}
-                      className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg border border-scrumdone-blue-main/30 bg-scrumdone-blue-main/10 px-2.5 py-1 text-sm font-medium leading-5 tracking-[-0.15] text-scrumdone-blue-main hover:bg-scrumdone-blue-main/15"
-                    >
-                      <BuildingOffice2Icon className="h-4 w-4" />
-                      Podepnij klienta
-                    </button>
-                  )}
+                  {clientElement}
                   <div className="flex flex-wrap items-center gap-4 text-slate-600 sm:gap-6">
                     <div className="inline-flex items-center gap-2 text-sm leading-5 tracking-[-0.15]">
                       <CalendarDaysIcon className="h-4 w-4" />
@@ -388,20 +409,7 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
                 </div>
               ) : (
                 <>
-                  {projectData?.companyId ? (
-                    <a className="w-fit text-sm leading-5 tracking-[-0.15] text-scrumdone-blue-main">
-                      {displayedProject.clientName}
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleChangeClient}
-                      className="inline-flex w-fit items-center gap-2 rounded-lg border border-scrumdone-blue-main/30 bg-scrumdone-blue-main/10 px-2.5 py-1 text-sm font-medium leading-5 tracking-[-0.15] text-scrumdone-blue-main hover:bg-scrumdone-blue-main/15"
-                    >
-                      <BuildingOffice2Icon className="h-4 w-4" />
-                      Podepnij projekt
-                    </button>
-                  )}
+                  {clientElement}
                   <p className="text-[16px] tracking-[-0.31px] text-slate-600">
                     {displayedProject.description}
                   </p>
@@ -421,7 +429,7 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
           </div>
 
           <div className={`flex w-full items-stretch sm:w-auto ${isCompact ? 'flex-col gap-2 sm:flex-row sm:items-center' : 'flex-col gap-3'}`}>
-            {isCompact ? (
+            {canManage && isCompact ? (
               <button
                 type="button"
                 onClick={openEditModal}
@@ -449,7 +457,7 @@ const ProjectTopBar: React.FC<ProjectTopBarProps> = ({ projectId }) => {
               </button>
             </div>
 
-            {!isCompact ? (
+            {canManage && !isCompact ? (
               <button
                 type="button"
                 onClick={openEditModal}
