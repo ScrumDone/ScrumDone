@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
-import { getApiErrorMessage } from '../../lib/apiErrorMessage'
+import { getApiErrorMessage, toastApiError } from '../../lib/apiErrorMessage'
 import { getRoles, type AuthRole } from '../../api/auth'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useUserRoles } from '../../hooks/users/useUserRoles'
@@ -11,6 +11,7 @@ import {
     useAdminUpdateUser,
     useBlockUser,
     useSetUserRoles,
+    useUnblockUser,
 } from '../../hooks/users/useAdminUserMutations'
 import type { UserSummary, UserUpdateAsAdminDto } from '../../types/user'
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit'
@@ -126,6 +127,7 @@ const AdminUsersTable: React.FC = () => {
     const { data, isLoading, isError } = useUsers(page, PAGE_SIZE)
     const { mutate: updateUser, isPending: isUpdating } = useAdminUpdateUser()
     const { mutate: blockSelectedUser, isPending: isBlocking } = useBlockUser()
+    const { mutate: unblockSelectedUser, isPending: isUnblocking } = useUnblockUser()
     const { mutate: saveRoles, isPending: isSavingRoles } = useSetUserRoles()
 
     const { data: roles = [] } = useQuery({
@@ -278,6 +280,14 @@ const AdminUsersTable: React.FC = () => {
         })
     }
 
+    const handleUnblock = (user: UserSummary) => {
+        setStatusMessage(null)
+        unblockSelectedUser(user.id, {
+            onSuccess: () => setStatusMessage(`Odblokowano użytkownika ${user.name}.`),
+            onError: (error) => toastApiError(error, 'Nie udało się odblokować użytkownika.'),
+        })
+    }
+
     const toggleRole = (roleId: string) => {
         if (isOwnAdminLocked && roleId === adminRoleId) return
         setSelectedRoleIds(
@@ -353,16 +363,16 @@ const AdminUsersTable: React.FC = () => {
                 <p className="mt-6 font-segoe-ui text-[14px] leading-5 text-[#64748B]">Brak użytkowników.</p>
             ) : (
                 <div className="mt-6 overflow-x-auto">
-                    <table className="w-full border-collapse text-left">
+                    <table className="w-full min-w-[40rem] table-fixed border-collapse text-left">
                         <thead>
                             <tr className="border-b border-[#E5E7EB]">
-                                <th className="pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
+                                <th className="w-[40%] pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
                                     Imię
                                 </th>
-                                <th className="pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
+                                <th className="w-[30%] pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
                                     Id
                                 </th>
-                                <th className="pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
+                                <th className="w-[30%] pb-3 font-segoe-ui text-[13px] font-semibold leading-5 text-[#64748B]">
                                     Akcje
                                 </th>
                             </tr>
@@ -370,10 +380,19 @@ const AdminUsersTable: React.FC = () => {
                         <tbody>
                             {users.map((user) => (
                                 <tr key={user.id} className="border-b border-[#F1F5F9] last:border-b-0">
-                                    <td className="py-3 font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
-                                        {user.name}
+                                    <td className="py-3 pr-4 font-segoe-ui text-[14px] leading-5 text-[#0A0A0A]">
+                                        <div className="flex items-center gap-2">
+                                            <span className="truncate" title={user.name}>
+                                                {user.name}
+                                            </span>
+                                            {user.isBlocked && (
+                                                <span className="-my-0.5 shrink-0 rounded-full bg-scrumdone-red-100 px-2 py-0.5 text-[12px] leading-4 text-[#c10007]">
+                                                    Zablokowany
+                                                </span>
+                                            )}
+                                        </div>
                                     </td>
-                                    <td className="max-w-[16rem] py-3 font-segoe-ui text-[13px] leading-5 text-[#94A3B8]">
+                                    <td className="py-3 pr-4 font-segoe-ui text-[13px] leading-5 text-[#94A3B8]">
                                         <span className="block truncate font-mono" title={user.id}>
                                             {user.id}
                                         </span>
@@ -390,17 +409,30 @@ const AdminUsersTable: React.FC = () => {
                                             >
                                                 Role
                                             </button>
-                                            <button
-                                                type="button"
-                                                className="font-segoe-ui text-[13px] leading-5 text-[#e7000b] hover:text-[#c10007]"
-                                                onClick={() => {
-                                                    setStatusMessage(null)
-                                                    setBlockError(null)
-                                                    setBlockingUser(user)
-                                                }}
-                                            >
-                                                Zablokuj
-                                            </button>
+                                            {user.isBlocked ? (
+                                                <button
+                                                    type="button"
+                                                    className={actionButtonClassName}
+                                                    disabled={isUnblocking}
+                                                    onClick={() => handleUnblock(user)}
+                                                >
+                                                    Odblokuj
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className="font-segoe-ui text-[13px] leading-5 text-[#e7000b] hover:text-[#c10007] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-[#e7000b]"
+                                                    disabled={user.id === currentUserId}
+                                                    title={user.id === currentUserId ? 'Nie możesz zablokować własnego konta.' : undefined}
+                                                    onClick={() => {
+                                                        setStatusMessage(null)
+                                                        setBlockError(null)
+                                                        setBlockingUser(user)
+                                                    }}
+                                                >
+                                                    Zablokuj
+                                                </button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -530,7 +562,7 @@ const AdminUsersTable: React.FC = () => {
             {blockingUser && (
                 <Overlay title="Zablokować użytkownika?" onClose={() => setBlockingUser(null)}>
                     <p className="font-segoe-ui text-[14px] leading-5 text-[#334155]">
-                        {blockingUser.name} nie będzie mógł się zalogować. Tej operacji nie da się cofnąć z panelu.
+                        {blockingUser.name} nie będzie mógł się zalogować. Konto możesz później odblokować.
                     </p>
                     {blockError && (
                         <p className="mt-4 font-segoe-ui text-[14px] leading-5 text-[#e7000b]" role="alert">

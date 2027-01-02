@@ -31,7 +31,7 @@ namespace ScrumDone.Api.Services
             _userManager = userManager;
         }
 
-        public async Task<PagedResultDto<UserSummaryDto>> GetUsersAsync(UserQueryDto query)
+        public async Task<PagedResultDto<UserListItemDto>> GetUsersAsync(UserQueryDto query, bool includeBlocked)
         {
             var usersFromDb = await _context.Users
                 .OrderByDescending(u => u.Name)
@@ -43,9 +43,9 @@ namespace ScrumDone.Api.Services
             var users = usersFromDb
                 .Skip((query.Page -1) * query.Limit)
                 .Take(query.Limit)
-                .Select(u => u.ToSummaryDto());
+                .Select(u => u.ToListItemDto(includeBlocked));
 
-            return new PagedResultDto<UserSummaryDto>(users, query.Page, query.Limit, total);
+            return new PagedResultDto<UserListItemDto>(users, query.Page, query.Limit, total);
         }
 
         public async Task<UserSummaryDto> GetUserAsync(Guid userId)
@@ -127,8 +127,14 @@ namespace ScrumDone.Api.Services
             return user.ToSummaryDto();
         }
 
-        public async Task BlockUserAsync(Guid id)
+        public async Task BlockUserAsync(Guid id, Guid currentUserId)
         {
+            // Jedyny admin po zablokowaniu siebie nie miałby jak się odblokować.
+            if (id == currentUserId)
+            {
+                throw new BadRequestException("You cannot block your own account.");
+            }
+
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
 
             if (user is null)
@@ -141,6 +147,16 @@ namespace ScrumDone.Api.Services
             await _userManager.UpdateSecurityStampAsync(user);
             await transaction.CommitAsync();
         } 
+
+        public async Task UnblockUserAsync(Guid id)
+        {
+            var user = await _userManager.FindByIdAsync(id.ToString())
+                ?? throw new NotFoundException(nameof(User), id);
+
+            var result = await _userManager.SetLockoutEndDateAsync(user, null);
+            if (!result.Succeeded)
+                throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
 
         public async Task<IEnumerable<RoleDto>> GetRolesOfUserAsync(Guid userId)
         {

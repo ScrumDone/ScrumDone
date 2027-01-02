@@ -3,6 +3,7 @@ import type { PagedResult } from '../types/api';
 import type {
   RoleSummary,
   UserAddRolesDto,
+  UserListItem,
   UserQueryParams,
   UserSummary,
   UserUpdateAsAdminDto,
@@ -12,7 +13,7 @@ import type {
 /** Lista użytkowników (paginowana) — GET /api/users */
 export function getUsers(params: UserQueryParams = {}) {
   const { page = 1, limit = 10 } = params;
-  return apiGet<PagedResult<UserSummary>>('/api/users', { page, limit });
+  return apiGet<PagedResult<UserListItem>>('/api/users', { page, limit });
 }
 
 /** Jeden użytkownik po id — GET /api/users/{id} */
@@ -54,6 +55,11 @@ export function adminUpdateUser(id: string, dto: UserUpdateAsAdminDto) {
  */
 export function blockUser(id: string) {
   return apiPut<void, null>(`/api/users/${id}/block`, null);
+}
+
+/** Admin: odblokowanie konta — PUT /api/users/{id}/unblock */
+export function unblockUser(id: string) {
+  return apiPut<void, null>(`/api/users/${id}/unblock`, null);
 }
 
 /**

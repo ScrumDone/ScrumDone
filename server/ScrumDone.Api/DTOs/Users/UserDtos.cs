@@ -9,6 +9,14 @@ namespace ScrumDone.Api.DTOs.Users
         string? ProfilePictureUrl = null
     );
 
+    /// <summary>User on the GET /api/users list. IsBlocked is filled in only for an admin, null for everyone else.</summary>
+    public record UserListItemDto(
+        Guid Id,
+        string Name,
+        string? ProfilePictureUrl,
+        bool? IsBlocked
+    );
+
     public class ProfilePictureUploadDto
     {
         public required IFormFile File { get; set; }
