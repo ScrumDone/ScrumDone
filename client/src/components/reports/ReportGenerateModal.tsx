@@ -31,7 +31,7 @@ const SELECT_CLASS = `${FIELD_CLASS} cursor-pointer appearance-none`
 
 const ReportGenerateModal: React.FC<ReportGenerateModalProps> = ({ onClose }) => {
     const [name, setName] = useState('')
-    const [type, setType] = useState<ReportTypeId>('TeamWorkload')
+    const [type, setType] = useState<ReportTypeId>('ProjectPortfolio')
     const [sprintCount, setSprintCount] = useState(DEFAULT_SPRINT_COUNT)
     const [completedFilters, setCompletedFilters] = useState(defaultCompletedFilters)
     const navigate = useNavigate()

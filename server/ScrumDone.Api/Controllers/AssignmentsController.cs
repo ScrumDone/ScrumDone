@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
+using ScrumDone.Api.Middleware;
 using ScrumDone.Api.Services;
 using ScrumDone.Api.Validators.Messages;
 using ScrumDone.Api.Utilities;
@@ -296,6 +298,7 @@ namespace ScrumDone.Api.Controllers
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPost("{id:guid}/messages")]
         [Consumes("multipart/form-data")]
+        [EnableRateLimiting(RateLimits.Uploads)]
         [RequestSizeLimit(FilesService.MaxFileSizeBytes * MessageCreateFormDtoValidator.MaxFiles + 1024 * 1024)]
         [ProducesResponseType(typeof(MessageDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

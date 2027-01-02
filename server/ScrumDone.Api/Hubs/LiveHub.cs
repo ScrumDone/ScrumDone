@@ -14,31 +14,43 @@ namespace ScrumDone.Api.Hubs
     public class LiveHub : Hub
     {
         private readonly AppDbContext _context;
+        private readonly AssignmentConnections _connections;
+        private readonly AssignmentBroadcaster _broadcaster;
 
-        public LiveHub(AppDbContext context)
+        public LiveHub(AppDbContext context, AssignmentConnections connections, AssignmentBroadcaster broadcaster)
         {
             _context = context;
+            _connections = connections;
+            _broadcaster = broadcaster;
         }
 
-        public static string AssignmentGroup(Guid assignmentId) => $"assignment-{assignmentId}";
-
-        // same access as GET /assignments/{id}/messages
+        // the access is checked again on every event, see AssignmentBroadcaster
         public async Task JoinAssignment(Guid assignmentId)
         {
-            var userId = Context.User!.GetUserId();
-            var isStandardUser = Context.User!.IsInRole(AppRoles.Standard);
-
-            if (!await _context.Assignments.AnyAsync(a => a.Id == assignmentId
-                    && (!isStandardUser || a.Project.TeamMembers.Any(tm => tm.UserId == userId))))
+            if (Context.User!.GetUserId() is not Guid userId
+                || !await _context.Assignments.AnyAsync(a => a.Id == assignmentId)
+                || (await _broadcaster.GetAllowedUserIdsAsync(assignmentId, [userId])).Count == 0)
             {
                 throw new HubException("Assignment not found or access denied.");
             }
 
-            await Groups.AddToGroupAsync(Context.ConnectionId, AssignmentGroup(assignmentId));
+            _connections.Add(assignmentId, Context.ConnectionId, userId);
+
+            // the connection may have closed during the check, then OnDisconnectedAsync will not clean up after it
+            if (Context.ConnectionAborted.IsCancellationRequested) _connections.RemoveAll(Context.ConnectionId);
         }
 
-        public Task LeaveAssignment(Guid assignmentId) =>
-            Groups.RemoveFromGroupAsync(Context.ConnectionId, AssignmentGroup(assignmentId));
+        public Task LeaveAssignment(Guid assignmentId)
+        {
+            _connections.Remove(assignmentId, Context.ConnectionId);
+            return Task.CompletedTask;
+        }
+
+        public override Task OnDisconnectedAsync(Exception? exception)
+        {
+            _connections.RemoveAll(Context.ConnectionId);
+            return base.OnDisconnectedAsync(exception);
+        }
     }
 
     // names of the events sent to clients

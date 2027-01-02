@@ -111,6 +111,20 @@ namespace ScrumDone.Api.Data
                     .HasFilter("\"IsDeleted\" = false");
             });
 
+            modelBuilder.Entity<FileFileLabelMTMRelation>(entity =>
+            {
+                entity.HasIndex(x => new { x.FileId, x.FileLabelId })
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = false");
+            });
+
+            modelBuilder.Entity<FileAccessMTMRelation>(entity =>
+            {
+                entity.HasIndex(x => new { x.FileId, x.UserId })
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = false");
+            });
+
             // Automaticaly disable soft deleted data from queries unless overriden
             foreach (var entityType in modelBuilder.Model.GetEntityTypes())
             {

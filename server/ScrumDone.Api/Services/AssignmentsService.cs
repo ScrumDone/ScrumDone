@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualBasic;
 using ScrumDone.Api.Controllers.Consts;
@@ -27,16 +26,16 @@ namespace ScrumDone.Api.Services
         private readonly AppDbContext _context;
         private readonly IFilesService _filesService;
         private readonly INotificationsService _notificationsService;
-        private readonly IHubContext<LiveHub> _hub;
+        private readonly AssignmentBroadcaster _broadcaster;
 
         public AssignmentsService(
             AppDbContext context, IFilesService filesService,
-            INotificationsService notificationsService, IHubContext<LiveHub> hub)
+            INotificationsService notificationsService, AssignmentBroadcaster broadcaster)
         {
             _context = context;
             _filesService = filesService;
             _notificationsService = notificationsService;
-            _hub = hub;
+            _broadcaster = broadcaster;
         }
 
         public const int MaxFamilySize = 100;               // must not exceed the maximum page size
@@ -310,6 +309,7 @@ namespace ScrumDone.Api.Services
             }
 
             var assignment = await _context.Assignments
+                .AsSingleQuery() // small result, splitting only adds round trips
                 .Where(t => t.Id == id)
                 .Select(t => new AssignmentDetailDto
                 (
@@ -424,7 +424,10 @@ namespace ScrumDone.Api.Services
             // I think extra roundtrip justified here bacause of many relationships created
             // Side benefit is adding fault tolerance
             // Eliminate this db hit by calling all needed data right away in case of performance issues
-            return await GetAssignmentByIdAsync(assignment.Id);
+            var result = await GetAssignmentByIdAsync(assignment.Id);
+            await NotifyIfBlockedAsync(result, userId);
+
+            return result;
         }
 
         public async Task<AssignmentDetailDto> UpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto, Guid userId)
@@ -552,6 +555,12 @@ namespace ScrumDone.Api.Services
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
 
+            var files = await _context.Files
+                .Where(f => f.AssignmentId == id || f.Message!.AssignmentId == id)
+                .ToListAsync();
+
+            _context.Files.RemoveRange(files);
+
             // the children become root tasks of their own trees. No status check is needed, because they have no parent any more.
             var children = await _context.Assignments.Where(a => a.ParentAssignmentId == id).ToListAsync();
             foreach (var child in children) child.ParentAssignmentId = null;
@@ -563,6 +572,8 @@ namespace ScrumDone.Api.Services
 
             _context.Assignments.Remove(assignment);
             await _context.SaveChangesAsync();
+
+            await _filesService.DeleteObjectsAsync(files);
 
             // the assignment cannot be opened anymore, its project can
             await _notificationsService.NotifyAsync(NotificationTypeNames.AssignmentDeleted, assigneeIds, userId, null,
@@ -787,7 +798,7 @@ namespace ScrumDone.Api.Services
         {
             var id = message.AssignmentId;
             var result = message.ToDto(message.AuthorId);
-            await _hub.Clients.Group(LiveHub.AssignmentGroup(id)).SendAsync(LiveEvents.MessageCreated, id, result);
+            await _broadcaster.SendAsync(id, LiveEvents.MessageCreated, result);
 
             var assignment = await _context.Assignments
                 .Where(a => a.Id == id)

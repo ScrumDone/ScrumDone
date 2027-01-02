@@ -19,6 +19,7 @@ const file = (overrides: Partial<FileDto>): FileDto => ({
     assignmentId: null,
     messageId: null,
     labels: [],
+    canManage: true,
     ...overrides,
 })
 
@@ -116,6 +117,7 @@ describe('Pliki', () => {
                 authorId: 'user-2',
                 isPublic: true,
                 projectId: 'p1',
+                canManage: false,
             }),
         ])
         const { user } = renderApp('/files')

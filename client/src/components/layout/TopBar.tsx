@@ -10,6 +10,7 @@ import {
   isAuthSessionError,
   useCurrentUser,
 } from '../../hooks/users/useCurrentUser';
+import { useAdminAccess } from '../../hooks/users/useManagerAccess';
 import { showToast } from '../../lib/toast';
 import { logout } from '../../api/auth';
 import logoutIcon from '../../assets/auth/logout.svg';
@@ -18,6 +19,7 @@ const TopBar: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { currentUser, displayName, isLoading, isError, error } = useCurrentUser();
+  const isAdmin = useAdminAccess() === 'allowed';
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -68,8 +70,8 @@ const TopBar: React.FC = () => {
   };
 
   return (
-    <header className="fixed inset-x-0 left-64 top-0 z-30 h-18 border-b border-slate-200 bg-white">
-      <div className="flex h-full items-center justify-end gap-4 px-6">
+    <header className="fixed inset-x-0 top-0 lg:left-64 z-30 h-18 border-b border-slate-200 bg-white">
+      <div className="flex h-full items-center justify-end gap-2 px-4 sm:gap-4 sm:px-6">
         <button
           type="button"
           className="relative mr-4 rounded-md p-1.5 text-slate-600 transition-colors hover:text-slate-900"
@@ -92,7 +94,8 @@ const TopBar: React.FC = () => {
           >
             <Avatar initials={displayInitials} size="md" imageSrc={currentUser?.profilePictureUrl ?? null} />
 
-            <div className="leading-tight">
+            {/* Na telefonie sam awatar: długie imię nie zmieściłoby się obok przycisku menu */}
+            <div className="hidden leading-tight sm:block">
               <p className="font-segoe-ui text-sm font-medium text-slate-800">
                 {isLoading && !shownName ? 'Ładowanie...' : shownName}
               </p>
@@ -113,17 +116,19 @@ const TopBar: React.FC = () => {
                 <Cog6ToothIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                 Ustawienia
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  navigate('/panel-administratora');
-                }}
-                className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
-              >
-                <UserPlusIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                Panel administratora
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate('/panel-administratora');
+                  }}
+                  className="flex h-10 w-full items-center gap-2 whitespace-nowrap px-4 text-left font-segoe-ui text-sm text-[#334155]"
+                >
+                  <UserPlusIcon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  Panel administratora
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}

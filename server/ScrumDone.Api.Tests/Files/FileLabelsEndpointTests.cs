@@ -51,7 +51,7 @@ public class FileLabelsEndpointTests
     public async Task UpdateAndDelete_ExistingLabel_Succeeds()
     {
         using var app = new ScrumDoneApiFactory();
-        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author", AppRoles.Standard);
+        await TestAuth.SeedUserWithPasswordAsync(app, "author", "Author", AppRoles.Manager);
         using var client = await TestAuth.CreateLoggedInClientAsync(app, "author");
 
         var createdResponse = await client.PostAsJsonAsync("/api/file-labels", new FileLabelCreateDto

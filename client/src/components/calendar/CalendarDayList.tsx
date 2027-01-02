@@ -98,6 +98,9 @@ const CalendarDayList: React.FC<CalendarDayListProps> = ({ days, tasks, dayTotal
                     onShowMore={onShowMore}
                 />
             ))}
+            {items.length < days.length ? (
+                <p className="text-center font-segoe-ui text-[12px] leading-4 text-slate-500">Dni bez zadań są ukryte</p>
+            ) : null}
         </div>
     )
 }

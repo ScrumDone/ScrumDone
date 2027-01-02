@@ -6,6 +6,9 @@ type ApiErrorBody = {
   detail?: string;
 };
 
+/** Przekroczony limit zapytań (429). Serwer odpowiada po angielsku, a część stron pokazuje treść błędu wprost. */
+export const TOO_MANY_REQUESTS_MESSAGE = 'Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.';
+
 export class ApiError extends Error {
   status: number;
   title?: string;
@@ -93,6 +96,8 @@ function formatValidationMessage(errors: ApiValidationErrors): string {
         message = title;
       }
     }
+
+    if (status === 429) message = TOO_MANY_REQUESTS_MESSAGE;
 
     return new ApiError(message, status, {
       ...(title ? { title } : {}),

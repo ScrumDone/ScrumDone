@@ -17,12 +17,11 @@ import { FILES_QUERY_KEY, NO_FILE_FILTERS, useLibraryFiles, type FileFilters } f
 import { useImagePreview } from '../../hooks/files/useImagePreview'
 import { useDeleteFile } from '../../hooks/files/useDeleteFile'
 import { useCurrentUser } from '../../hooks/users/useCurrentUser'
-import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import { useUsers } from '../../hooks/users/useUsers'
 import { useProjects } from '../../hooks/projects/useProjects'
 import { useFileLabels } from '../../hooks/files/useFileLabels'
 import { openFile as openStoredFile } from '../../lib/openFile'
-import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
+import { getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
 
 const formatDateLabel = (iso: string): string => {
@@ -54,7 +53,6 @@ const FilesPage: React.FC = () => {
     useLibraryFiles(showAttachedFiles, { ...filters, labelId })
   const deleteMutation = useDeleteFile()
   const { currentUserId } = useCurrentUser()
-  const isAdmin = useIsAdmin()
   const { data: usersPage } = useUsers(1, 100)
   const { data: projectsPage } = useProjects({ page: 1, limit: 100 })
 
@@ -96,6 +94,7 @@ const FilesPage: React.FC = () => {
         ...(file.description ? { description: file.description } : {}),
         isPublic: file.isPublic,
         labels: file.labels ?? [],
+        canManage: file.canManage,
       }
     },
     [authorNameById, currentUserId, projectNameById],
@@ -150,7 +149,6 @@ const FilesPage: React.FC = () => {
   }
 
   const handleAddFile = async (payload: FileAddPayload) => {
-    setActionError(null)
     setIsUploading(true)
     try {
       await uploadFile({
@@ -162,9 +160,6 @@ const FilesPage: React.FC = () => {
       })
       await queryClient.invalidateQueries({ queryKey: FILES_QUERY_KEY })
       setIsModalOpen(false)
-    } catch (err) {
-      setActionError(getFileActionErrorMessage(err, 'Nie udało się dodać pliku.'))
-      throw err
     } finally {
       setIsUploading(false)
     }
@@ -174,7 +169,7 @@ const FilesPage: React.FC = () => {
     <div className="min-h-screen w-full bg-[#F9FAFB]">
       <SideBar />
       <TopBar />
-      <main className="ml-64 pt-(--app-header-h)">
+      <main className="lg:ml-64 pt-(--app-header-h)">
         <div className="mx-auto max-w-list px-4 py-6 sm:px-8 3xl:max-w-list-wide">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-8">
             <h1 className="font-segoe-ui text-[1.5rem] leading-8 font-normal tracking-tight text-black antialiased">
@@ -225,7 +220,7 @@ const FilesPage: React.FC = () => {
                     key={file.id}
                     file={file}
                     currentUserId={currentUserId}
-                    canManage={canManageFile(file, currentUserId, isAdmin)}
+                    canManage={file.canManage}
                     isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}

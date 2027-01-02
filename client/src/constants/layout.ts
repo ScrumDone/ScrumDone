@@ -1,5 +1,6 @@
 // Wspólne progi układu. Klasy Tailwinda w stronach mają trzymać te same wartości.
-// Sidebar 256 px jest zawsze widoczny; treść zaczyna się od ml-64.
+// Sidebar 256 px jest widoczny od 1024 px (Tailwind lg) i wtedy treść zaczyna się od lg:ml-64.
+// Na węższych ekranach jest schowany pod przyciskiem ☰ i treść zajmuje całą szerokość.
 export const SIDEBAR_WIDTH_PX = 256
 
 // Od tej szerokości okna strona zadania kładzie panel 384 px obok treści (Tailwind xl).

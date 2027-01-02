@@ -1,3 +1,4 @@
+using System.Net;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.EntityFrameworkCore;
@@ -71,9 +72,17 @@ namespace ScrumDone.Api.Services
             if (!ProfilePictureUrls.IsStoredAvatar(user.ProfilePictureUrl))
                 throw new NotFoundException(nameof(User), userId);
 
-            using var response = await _s3.GetObjectAsync(_options.BucketName, user.ProfilePictureUrl, ct);
             var copy = new MemoryStream();
-            await response.ResponseStream.CopyToAsync(copy, ct);
+            try
+            {
+                using var response = await _s3.GetObjectAsync(_options.BucketName, user.ProfilePictureUrl, ct);
+                await response.ResponseStream.CopyToAsync(copy, ct);
+            }
+            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new NotFoundException(nameof(User), userId);
+            }
+
             var contentType = DetectImageContentType(copy.ToArray());
             copy.Position = 0;
             return (copy, contentType);

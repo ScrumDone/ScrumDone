@@ -1,5 +1,4 @@
 ﻿using EmojiText;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualBasic;
 using ScrumDone.Api.Data;
@@ -16,16 +15,16 @@ namespace ScrumDone.Api.Services
         private readonly AppDbContext _context;
         private readonly IFilesService _filesService;
         private readonly INotificationsService _notificationsService;
-        private readonly IHubContext<LiveHub> _hub;
+        private readonly AssignmentBroadcaster _broadcaster;
 
         public MessagesService(
             AppDbContext context, IFilesService filesService,
-            INotificationsService notificationsService, IHubContext<LiveHub> hub)
+            INotificationsService notificationsService, AssignmentBroadcaster broadcaster)
         {
             _context = context;
             _filesService = filesService;
             _notificationsService = notificationsService;
-            _hub = hub;
+            _broadcaster = broadcaster;
         }
 
         public async Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto, Guid userId)
@@ -113,7 +112,7 @@ namespace ScrumDone.Api.Services
         }
 
         private Task BroadcastAsync(Guid assignmentId, string eventName, object data) =>
-            _hub.Clients.Group(LiveHub.AssignmentGroup(assignmentId)).SendAsync(eventName, assignmentId, data);
+            _broadcaster.SendAsync(assignmentId, eventName, data);
 
         private async Task NotifyAboutReactionAsync(Message message, Guid userId)
         {

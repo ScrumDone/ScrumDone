@@ -17,16 +17,19 @@ namespace ScrumDone.Api.Services
     {
         private readonly AppDbContext _context;
         private readonly INotificationsService _notificationsService;
+        private readonly IFilesService _filesService;
 
-        public ProjectsService(AppDbContext context, INotificationsService notificationsService)
+        public ProjectsService(AppDbContext context, INotificationsService notificationsService, IFilesService filesService)
         {
             _context = context;
             _notificationsService = notificationsService;
+            _filesService = filesService;
         }
         public async Task<PagedResultDto<ProjectListItemDto>> GetProjectsAsync(ProjectQueryDto query, Guid userId, bool isStandardUser) // I could add Guid? standardUserGuid and then filter only their projects
         {
             var baseQuery = _context.Projects
                 .AsNoTracking()
+                .AsSplitQuery() // members x assignments multiply the rows
                 .Include(p => p.TeamMembers)
                 .Include(p => p.Assignments)
                     .ThenInclude(a => a.Status)
@@ -282,8 +285,17 @@ namespace ScrumDone.Api.Services
             var projectToDelete = await _context.Projects.FirstOrDefaultAsync(p => p.Id == id)
                 ?? throw new NotFoundException(nameof(Project), id);
 
+            var files = await _context.Files
+                .Where(f => f.ProjectId == id
+                    || f.Assignment!.ProjectId == id
+                    || f.Message!.Assignment.ProjectId == id)
+                .ToListAsync();
+
+            _context.Files.RemoveRange(files);
             _context.Projects.Remove(projectToDelete);
             await _context.SaveChangesAsync();
+
+            await _filesService.DeleteObjectsAsync(files);
 
             return;
         }

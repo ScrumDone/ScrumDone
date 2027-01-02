@@ -1,4 +1,4 @@
-import { ApiError } from '../api/client'
+import { ApiError, TOO_MANY_REQUESTS_MESSAGE } from '../api/client'
 import { showToast } from './toast'
 
 /**
@@ -12,6 +12,7 @@ export function getApiErrorReason(error: unknown): string {
         if (error.status === 403) return 'Nie masz uprawnień do tej operacji.'
         if (error.status === 404) return 'Nie znaleziono danych – mogły zostać usunięte.'
         if (error.status === 409) return 'Dane zmieniły się w międzyczasie. Odśwież stronę i spróbuj ponownie.'
+        if (error.status === 429) return TOO_MANY_REQUESTS_MESSAGE
         if (error.status >= 500) return 'Błąd serwera. Spróbuj ponownie za chwilę.'
         return 'Spróbuj ponownie.'
     }

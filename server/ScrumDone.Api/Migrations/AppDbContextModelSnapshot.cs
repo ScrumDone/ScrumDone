@@ -647,9 +647,11 @@ namespace ScrumDone.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FileId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("FileId", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("FileAccessMTMTable");
                 });
@@ -680,9 +682,11 @@ namespace ScrumDone.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FileId");
-
                     b.HasIndex("FileLabelId");
+
+                    b.HasIndex("FileId", "FileLabelId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("FileFileLabelMTMTable");
                 });

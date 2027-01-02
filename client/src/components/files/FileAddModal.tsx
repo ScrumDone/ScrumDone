@@ -7,6 +7,8 @@ import {
 import { useProjects } from '../../hooks/projects/useProjects';
 import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { MAX_FILE_SIZE_BYTES, validateUploadFile } from '../../constants/files';
+import { useCurrentUser } from '../../hooks/users/useCurrentUser';
+import { getFileUploadErrorMessage } from '../../lib/fileAccess';
 import { getEnterToSubmitProps } from '../../utils/enterToSubmit';
 import FileLabelsPicker from './FileLabelsPicker';
 
@@ -22,7 +24,8 @@ type FileAddModalProps = {
   isOpen: boolean;
   isSubmitting?: boolean;
   onClose: () => void;
-  onSave: (payload: FileAddPayload) => void | Promise<void>;
+  /** Odrzucony Promise zostawia okno otwarte i pokazuje w nim błąd. */
+  onSave: (payload: FileAddPayload) => Promise<void>;
 };
 
 const FileAddModal: React.FC<FileAddModalProps> = ({
@@ -31,7 +34,12 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const { data: projectsData } = useProjects({ page: 1, limit: 100 }, { enabled: isOpen });
+  const { currentUserId } = useCurrentUser();
+  // Pliki do projektu dodają tylko jego członkowie, także admin i manager.
+  const { data: projectsData } = useProjects(
+    { page: 1, limit: 100, ...(currentUserId ? { userId: currentUserId } : {}) },
+    { enabled: isOpen && Boolean(currentUserId) },
+  );
   const { data: labels = [] } = useFileLabels(isOpen);
   const projects = projectsData?.items ?? [];
 
@@ -43,7 +51,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   const [labelIds, setLabelIds] = useState<string[]>([]);
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const projectDropdownRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -71,7 +79,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
     setDescription('');
     setIsPublic(true);
     setLabelIds([]);
-    setValidationError(null);
+    setError(null);
     setIsProjectDropdownOpen(false);
   };
 
@@ -84,30 +92,35 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) {
       setSelectedFile(e.target.files[0]);
-      setValidationError(null);
+      setError(null);
     }
   };
 
   const handleSave = async () => {
     if (!selectedFile) {
-      setValidationError('Wybierz plik do dodania.');
+      setError('Wybierz plik do dodania.');
       return;
     }
 
     const message = validateUploadFile(selectedFile);
     if (message) {
-      setValidationError(message);
+      setError(message);
       return;
     }
 
-    await onSave({
-      file: selectedFile,
-      ...(projectId ? { projectId } : {}),
-      ...(description.trim() ? { description: description.trim() } : {}),
-      isPublic,
-      ...(labelIds.length ? { labelIds } : {}),
-    });
-    resetForm();
+    setError(null);
+    try {
+      await onSave({
+        file: selectedFile,
+        ...(projectId ? { projectId } : {}),
+        ...(description.trim() ? { description: description.trim() } : {}),
+        isPublic,
+        ...(labelIds.length ? { labelIds } : {}),
+      });
+      resetForm();
+    } catch (err) {
+      setError(getFileUploadErrorMessage(err));
+    }
   };
 
   const dropdownButtonClassName =
@@ -166,7 +179,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
                 const dropped = event.dataTransfer.files[0];
                 if (!dropped || isSubmitting) return;
                 setSelectedFile(dropped);
-                setValidationError(null);
+                setError(null);
               }}
               className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
                 isDragging ? 'border-scrumdone-blue-main bg-slate-50' : 'border-slate-200 hover:bg-slate-50'
@@ -265,7 +278,7 @@ const FileAddModal: React.FC<FileAddModalProps> = ({
             <FileLabelsPicker labels={labels} selectedIds={labelIds} onChange={setLabelIds} disabled={isSubmitting} />
           </div>
 
-          {validationError ? <p className="text-sm text-red-600">{validationError}</p> : null}
+          {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">

@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Auth;
 using ScrumDone.Api.DTOs.Common;
+using ScrumDone.Api.Middleware;
 using ScrumDone.Api.Services;
 
 namespace ScrumDone.Api.Controllers
@@ -38,6 +40,7 @@ namespace ScrumDone.Api.Controllers
         // register actually
         [AllowAnonymous]
         [HttpPost("register/{id:guid}")]
+        [EnableRateLimiting(RateLimits.AccountLinks)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Register(
             [FromRoute] Guid id,
@@ -52,6 +55,7 @@ namespace ScrumDone.Api.Controllers
 
         [AllowAnonymous]
         [HttpPost("forgot-password")]
+        [EnableRateLimiting(RateLimits.ForgotPassword)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> ForgotPassword(
             [FromBody] ForgotPasswordDto dto,
@@ -65,6 +69,7 @@ namespace ScrumDone.Api.Controllers
 
         [AllowAnonymous]
         [HttpPost("reset-password")]
+        [EnableRateLimiting(RateLimits.AccountLinks)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> ResetPassword(
             [FromBody] ResetPasswordDto dto,
@@ -78,6 +83,7 @@ namespace ScrumDone.Api.Controllers
 
         [AllowAnonymous]
         [HttpPost("login")]
+        [EnableRateLimiting(RateLimits.Login)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Login(
             [FromBody] LoginDto dto)

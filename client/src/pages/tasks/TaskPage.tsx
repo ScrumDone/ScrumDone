@@ -201,7 +201,7 @@ const TaskPage: React.FC = () => {
             <SideBar />
             <TopBar />
 
-            <main className="ml-64 pt-(--app-header-h)">
+            <main className="lg:ml-64 pt-(--app-header-h)">
                 <div className="mx-auto w-full max-w-work px-4 py-6 sm:px-8">
                     {assignmentId && isLoading ? (
                         <TaskPageSkeleton />

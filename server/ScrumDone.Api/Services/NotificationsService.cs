@@ -14,6 +14,9 @@ namespace ScrumDone.Api.Services
         private static readonly TimeZoneInfo TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
         private const int ReminderHour = 7;
 
+        // Merging reads a notification and writes it back, so at the same time two would lose each other's items
+        private static readonly SemaphoreSlim MergeLock = new(1, 1);
+
         private readonly AppDbContext _context;
         private readonly IHubContext<LiveHub> _hub;
         private readonly ILogger<NotificationsService> _logger;
@@ -88,43 +91,52 @@ namespace ScrumDone.Api.Services
                 var type = await _context.NotificationTypes.FirstAsync(t => t.Name == typeName);
                 var author = await _context.Users.FirstOrDefaultAsync(u => u.Id == authorId);
 
-                // an unread notification about the same thing is moved to the top instead of adding another one
-                var notifications = resourceId == null ? [] : await _context.Notifications
-                    .Where(n => recipientIds.Contains(n.NotifiedId) && !n.IsRead
-                                && n.NotificationTypeId == type.Id && n.ResourceId == resourceId)
-                    .ToListAsync();
-
-                foreach (var userId in recipientIds.Except(notifications.Select(n => n.NotifiedId)).ToList())
+                List<Notification> notifications;
+                await MergeLock.WaitAsync();
+                try
                 {
-                    var notification = new Notification
-                    {
-                        Id = Guid.NewGuid(),
-                        NotificationTypeId = type.Id,
-                        ResourceId = resourceId,
-                        NotifiedId = userId
-                    };
-                    _context.Notifications.Add(notification);
-                    notifications.Add(notification);
-                }
+                    // an unread notification about the same thing is moved to the top instead of adding another one
+                    notifications = resourceId == null ? [] : await _context.Notifications
+                        .Where(n => recipientIds.Contains(n.NotifiedId) && !n.IsRead
+                                    && n.NotificationTypeId == type.Id && n.ResourceId == resourceId)
+                        .ToListAsync();
 
-                foreach (var notification in notifications)
+                    foreach (var userId in recipientIds.Except(notifications.Select(n => n.NotifiedId)).ToList())
+                    {
+                        var notification = new Notification
+                        {
+                            Id = Guid.NewGuid(),
+                            NotificationTypeId = type.Id,
+                            ResourceId = resourceId,
+                            NotifiedId = userId
+                        };
+                        _context.Notifications.Add(notification);
+                        notifications.Add(notification);
+                    }
+
+                    foreach (var notification in notifications)
+                    {
+                        notification.CreatedAt = now;
+                        notification.AuthorId = authorId;
+
+                        // keep what was mentioned before, so that it can still be opened
+                        notification.Items.RemoveAll(old => items.Any(i => i.ResourceId == old.ResourceId));
+                        notification.Items.AddRange(items.Select(i => new NotificationItem
+                        {
+                            ResourceType = i.ResourceType,
+                            ResourceId = i.ResourceId,
+                            Name = i.Name,
+                            AssignmentId = i.AssignmentId,
+                            ProjectId = i.ProjectId
+                        }));
+                    }
+
+                    await _context.SaveChangesAsync();
+                }
+                finally
                 {
-                    notification.CreatedAt = now;
-                    notification.AuthorId = authorId;
-
-                    // keep what was mentioned before, so that it can still be opened
-                    notification.Items.RemoveAll(old => items.Any(i => i.ResourceId == old.ResourceId));
-                    notification.Items.AddRange(items.Select(i => new NotificationItem
-                    {
-                        ResourceType = i.ResourceType,
-                        ResourceId = i.ResourceId,
-                        Name = i.Name,
-                        AssignmentId = i.AssignmentId,
-                        ProjectId = i.ProjectId
-                    }));
+                    MergeLock.Release();
                 }
-
-                await _context.SaveChangesAsync();
 
                 foreach (var notification in notifications)
                 {

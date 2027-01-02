@@ -140,9 +140,12 @@ builder.Services.AddTransient<IAuthService, AuthService>();
 builder.Services.AddTransient<IMessagesService, MessagesService>();
 builder.Services.AddTransient<IReportsService, ReportsService>();
 builder.Services.AddTransient<INotificationsService, NotificationsService>();
+builder.Services.AddSingleton<AssignmentConnections>();
+builder.Services.AddTransient<AssignmentBroadcaster>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.AddRateLimits();
 
 var app = builder.Build();
 
@@ -225,6 +228,13 @@ if (!app.Environment.IsEnvironment("Testing"))
 app.UseCors("AllowFrontend");
 
 app.UseAuthentication();
+
+// After CORS, so the browser can read a 429, and after authentication, so users are counted separately
+if (!isTesting)
+{
+    app.UseRateLimiter();
+}
+
 app.UseAuthorization();
 
 app.MapControllers();

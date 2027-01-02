@@ -27,10 +27,8 @@ import {
 } from '../../constants/files'
 import { FILES_QUERY_KEY, useAssignmentFiles } from '../../hooks/files/useFiles'
 import { useImagePreview } from '../../hooks/files/useImagePreview'
-import { useCurrentUser } from '../../hooks/users/useCurrentUser'
-import { useIsAdmin } from '../../hooks/users/useIsAdmin'
 import { openFile, showPdf } from '../../lib/openFile'
-import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess'
+import { getFileActionErrorMessage } from '../../lib/fileAccess'
 import type { FileDto } from '../../types/file'
 import FileThumbnail from '../files/FileThumbnail'
 import ImagePreviewModal from '../files/ImagePreviewModal'
@@ -94,8 +92,6 @@ export const TaskDescriptionFiles = forwardRef<
   const [isCommitting, setIsCommitting] = useState(false)
 
   const { data, isLoading, isError, error: listError } = useAssignmentFiles(assignmentId)
-  const { currentUserId } = useCurrentUser()
-  const isAdmin = useIsAdmin()
 
   const serverFiles = useMemo(() => data ?? [], [data])
 
@@ -280,7 +276,6 @@ export const TaskDescriptionFiles = forwardRef<
           displayItems.map((item) => {
             if (item.kind === 'remote') {
               const { file } = item
-              const canDelete = canManageFile(file, currentUserId, isAdmin)
               const isBusy = busyFileId === file.id || isCommitting
 
               return (
@@ -305,7 +300,7 @@ export const TaskDescriptionFiles = forwardRef<
                     </div>
                   </button>
 
-                  {isEditing && canDelete ? (
+                  {isEditing && file.canManage ? (
                     <button
                       type="button"
                       title="Usuń plik"

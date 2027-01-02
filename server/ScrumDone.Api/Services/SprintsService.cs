@@ -22,6 +22,7 @@ namespace Scrumdone.Api.Services
             var sprint = await _context.Sprints
                 .OrderByDescending(s => s.StartDate)
                 .AsNoTracking()
+                .AsSingleQuery() // small result, splitting only adds round trips
                 .Include(s => s.Assignments)
                     .ThenInclude(a => a.Status) 
                 .Include(s => s.Assignments)

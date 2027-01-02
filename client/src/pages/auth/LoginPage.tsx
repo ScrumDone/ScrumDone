@@ -76,11 +76,13 @@ const LoginPage: React.FC = () => {
                     } catch (error) {
                         const message =
                             error instanceof ApiError ? error.message : 'Nie udało się zalogować.';
-                        setErrorMessage(
-                            /incorrect username or password/i.test(message)
-                                ? 'Nieprawidłowy login lub hasło.'
-                                : message,
-                        );
+                        if (/incorrect username or password/i.test(message)) {
+                            setErrorMessage('Nieprawidłowy login lub hasło.');
+                        } else if (/account is blocked/i.test(message)) {
+                            setErrorMessage('Twoje konto jest zablokowane. Skontaktuj się z administratorem.');
+                        } else {
+                            setErrorMessage(message);
+                        }
                     } finally {
                         setIsSubmitting(false);
                     }

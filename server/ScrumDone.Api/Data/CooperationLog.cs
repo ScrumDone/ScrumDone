@@ -14,6 +14,7 @@ namespace ScrumDone.Api.Data
 
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
+        public bool IsEdited => UpdatedAt > CreatedAt;   // computed, not a column
         public bool IsDeleted { get; set; }
         public DateTimeOffset? DeletedAt { get; set; }
 

@@ -186,7 +186,7 @@ const ProjectCalendarContent: React.FC = () => {
     <div className="min-h-screen w-full bg-[#F9FAFB]">
       <SideBar />
       <TopBar />
-      <main className="ml-64 pt-(--app-header-h)">
+      <main className="lg:ml-64 pt-(--app-header-h)">
         <DndContext
           sensors={sensors}
           onDragStart={handleDragStart}
