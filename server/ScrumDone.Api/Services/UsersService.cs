@@ -34,7 +34,7 @@ namespace ScrumDone.Api.Services
         public async Task<PagedResultDto<UserListItemDto>> GetUsersAsync(UserQueryDto query, bool includeBlocked)
         {
             var usersFromDb = await _context.Users
-                .OrderByDescending(u => u.Name)
+                .OrderBy(u => u.Name)
                 .ThenBy(u => u.Id)
                 .ToListAsync();
             
