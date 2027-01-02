@@ -7,7 +7,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   pointerWithin,
   useSensor,
@@ -193,11 +194,12 @@ type SprintTaskRowProps = {
   onClick?: () => void;
 };
 
-const sprintRowClass = 'flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border bg-white px-4 py-3 box-border transition-colors';
+// Na telefonie osoba, status i data idą pod nazwę zadania. Obok nie zostałoby na nią miejsca.
+const sprintRowClass = 'flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex-nowrap rounded-lg border bg-white px-4 py-3 box-border transition-colors';
 
 const SprintTaskRowContent: React.FC<{ task: SprintTaskItem }> = ({ task }) => (
   <>
-    <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1">
       <span
         className="h-2 w-2 shrink-0 rounded-full bg-slate-300"
         style={task.priorityHexColor ? { backgroundColor: task.priorityHexColor } : undefined}
@@ -209,7 +211,7 @@ const SprintTaskRowContent: React.FC<{ task: SprintTaskItem }> = ({ task }) => (
         {task.name}
       </p>
     </div>
-    <div className="flex shrink-0 items-center gap-3">
+    <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 sm:shrink-0 sm:flex-nowrap">
       <Avatar initials={task.assigneeInitials} size="xs" />
       <span className="font-segoe-ui text-xs text-slate-700">{task.assigneeName}</span>
       <span
@@ -985,7 +987,9 @@ const ProjectSprintsPage: React.FC = () => {
   };
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // Na dotyku: przytrzymanie zaczyna przeciąganie, szybki ruch palcem przewija stronę
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor),
   );
 
@@ -1084,10 +1088,11 @@ const ProjectSprintsPage: React.FC = () => {
       <SideBar />
       <TopBar />
 
-      <main className="ml-64 flex h-screen flex-col overflow-hidden pt-(--app-header-h)">
+      {/* Kolumny przewijają się osobno dopiero od xl. Niżej przewija się cała strona, bo nagłówek projektu zająłby cały ekran telefonu. */}
+      <main className="lg:ml-64 flex min-h-screen flex-col pt-(--app-header-h) xl:h-screen xl:overflow-hidden">
         <ProjectTopBar projectId={projectId} />
 
-        <section className="mx-auto mt-6 mb-6 flex min-h-0 w-full max-w-work flex-1 flex-col overflow-y-auto px-6 xl:overflow-hidden">
+        <section className="mx-auto mt-6 mb-6 flex min-h-0 w-full max-w-work flex-1 flex-col px-4 sm:px-6 xl:overflow-hidden">
           <AssignmentMoveErrorBanner message={moveError} />
           <DndContext
             sensors={sensors}
@@ -1101,9 +1106,9 @@ const ProjectSprintsPage: React.FC = () => {
             }}
             onDragEnd={handleDragEnd}
           >
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="grid min-h-0 flex-1 gap-6 overflow-hidden xl:grid-cols-[minmax(0,1fr)_18rem]">
-            <div className="min-h-0 min-w-0 space-y-6 overflow-y-auto overscroll-contain pr-1">
+            <div className="flex min-h-0 flex-1 flex-col xl:overflow-hidden">
+            <div className="grid min-h-0 flex-1 gap-6 xl:overflow-hidden xl:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="min-h-0 min-w-0 space-y-6 xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="font-segoe-ui text-[18px] leading-7 font-medium tracking-[-0.44px] text-slate-900 antialiased">
                   Wszystkie sprinty ({sprintCount})
@@ -1124,7 +1129,7 @@ const ProjectSprintsPage: React.FC = () => {
             </div>
 
             {/* Filtry po prawej */}
-            <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain pl-1">
+            <aside className="flex min-h-0 flex-col gap-4 xl:overflow-y-auto xl:overscroll-contain xl:pl-1">
               {/* Backlog */}
               <BacklogDropZone>
                 <div className="mb-3 flex items-center justify-between">

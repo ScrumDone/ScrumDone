@@ -22,7 +22,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   pointerWithin,
   useSensor,
@@ -401,7 +402,9 @@ const ProjectKanbanPage: React.FC = () => {
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // Na dotyku: przytrzymanie zaczyna przeciąganie, szybki ruch palcem przewija stronę
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor)
   );
 
@@ -513,7 +516,7 @@ const ProjectKanbanPage: React.FC = () => {
         onClose={closeEditModal}
       />
 
-      <main className="ml-64 pt-(--app-header-h)">
+      <main className="lg:ml-64 pt-(--app-header-h)">
         <div className="flex w-full flex-col">
           <ProjectTopBar projectId={projectId} />
 

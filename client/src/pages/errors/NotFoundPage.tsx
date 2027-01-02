@@ -8,7 +8,7 @@ const NotFoundPage: React.FC = () => (
     <div className="min-h-screen w-full bg-[#F9FAFB] font-segoe-ui antialiased">
         <SideBar />
         <TopBar />
-        <main className="ml-64 pt-(--app-header-h)">
+        <main className="lg:ml-64 pt-(--app-header-h)">
             <div className="px-4 py-6 sm:px-8">
                 <NotFoundState />
             </div>

@@ -84,6 +84,7 @@ describe('Popup „Wygeneruj raport” – wybór osób', () => {
     it('domyślnie wszystkie osoby: w adresie nie ma userId', async () => {
         mockPeople()
         const { user } = renderModal()
+        await user.selectOptions(screen.getByLabelText('Typ raportu'), 'TeamWorkload')
 
         expect(await screen.findByText('Wszystkie osoby (2)')).toBeInTheDocument()
         await user.click(generate())
@@ -94,6 +95,7 @@ describe('Popup „Wygeneruj raport” – wybór osób', () => {
     it('po odznaczeniu części osób do adresu trafiają tylko wybrane', async () => {
         mockPeople()
         const { user } = renderModal()
+        await user.selectOptions(screen.getByLabelText('Typ raportu'), 'TeamWorkload')
 
         await screen.findByText('Wszystkie osoby (2)')
         await user.click(screen.getByLabelText('Osoby'))
@@ -106,6 +108,7 @@ describe('Popup „Wygeneruj raport” – wybór osób', () => {
     it('nikt nie jest wybrany: „Wygeneruj” jest zablokowane', async () => {
         mockPeople()
         const { user } = renderModal()
+        await user.selectOptions(screen.getByLabelText('Typ raportu'), 'TeamWorkload')
 
         await screen.findByText('Wszystkie osoby (2)')
         await user.click(screen.getByLabelText('Osoby'))

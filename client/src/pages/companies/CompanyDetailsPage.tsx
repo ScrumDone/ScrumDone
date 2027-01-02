@@ -393,7 +393,7 @@ const CompanyDetailsContent: React.FC = () => {
       <div className="min-h-screen w-full bg-[#F9FAFB]">
         <SideBar />
         <TopBar />
-        <main className="ml-64 pt-(--app-header-h)">
+        <main className="lg:ml-64 pt-(--app-header-h)">
           <section className="mx-4 sm:mx-8 mt-6 rounded-[14px] border border-gray-200 bg-white p-6 text-sm text-slate-500">
             Ładowanie...
           </section>
@@ -407,7 +407,7 @@ const CompanyDetailsContent: React.FC = () => {
       <div className="min-h-screen w-full bg-[#F9FAFB]">
         <SideBar />
         <TopBar />
-        <main className="ml-64 pt-(--app-header-h)">
+        <main className="lg:ml-64 pt-(--app-header-h)">
           <section className="mx-4 sm:mx-8 mt-6 rounded-[14px] border border-red-200 bg-white p-6 text-red-700">
             Błąd: {error.message}
           </section>
@@ -422,7 +422,7 @@ const CompanyDetailsContent: React.FC = () => {
         <SideBar />
         <TopBar />
 
-        <main className="ml-64 pt-(--app-header-h)">
+        <main className="lg:ml-64 pt-(--app-header-h)">
           <section className="mx-4 sm:mx-8 mt-6 rounded-[14px] border border-red-200 bg-white p-6 text-red-700">
             Nie znaleziono firmy o podanym adresie.
           </section>
@@ -798,7 +798,7 @@ const CompanyDetailsContent: React.FC = () => {
       <SideBar />
       <TopBar />
 
-      <main className="ml-64 pt-(--app-header-h)">
+      <main className="lg:ml-64 pt-(--app-header-h)">
         <div className="mx-auto flex w-full max-w-work flex-col">
           <>
             <div className="mx-4 sm:mx-8 mt-6">

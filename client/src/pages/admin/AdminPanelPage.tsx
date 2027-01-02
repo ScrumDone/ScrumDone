@@ -288,7 +288,7 @@ const AdminPanelPage: React.FC = () => {
             <SideBar />
             <TopBar />
 
-            <main className="ml-64 pt-(--app-header-h)">
+            <main className="lg:ml-64 pt-(--app-header-h)">
                 <div className="px-8 py-6">
                     <h1 className="mb-6 font-segoe-ui text-[24px] leading-8 font-normal text-[#0A0A0A] antialiased">
                         Panel administratora

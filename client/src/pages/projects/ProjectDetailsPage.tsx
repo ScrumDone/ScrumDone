@@ -12,7 +12,7 @@ const ProjectDetailsPage: React.FC = () => {
       <SideBar />
       <TopBar />
 
-      <main className="ml-64 pt-(--app-header-h)">
+      <main className="lg:ml-64 pt-(--app-header-h)">
         <div className="flex w-full flex-col">
           <ProjectTopBar projectId={projectId} />
         </div>
