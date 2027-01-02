@@ -25,7 +25,7 @@ describe('Panel admina – zaproszenie', () => {
     it('walidacja loginu i e-maila: błędy pod polami, bez wysyłania', async () => {
         mockAdminPage()
         const requests = captureRequests('post', '/api/auth/invite')
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
 
         await user.type(await screen.findByLabelText('Login'), 'zły login!')
         await user.type(screen.getByLabelText('E-mail'), 'nie-mail')
@@ -39,7 +39,7 @@ describe('Panel admina – zaproszenie', () => {
     it('sukces: wysyła wybraną rolę, pokazuje link rejestracyjny i czyści formularz', async () => {
         mockAdminPage()
         const requests = captureRequests('post', '/api/auth/invite', () => HttpResponse.text('3f2c6a1e-8b7d-4c2a-9e1f-0a1b2c3d4e5f'))
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
 
         await user.type(await screen.findByLabelText('Login'), 'bartek')
         await user.type(screen.getByLabelText('E-mail'), 'bartek@firma.pl')
@@ -54,7 +54,7 @@ describe('Panel admina – zaproszenie', () => {
     it('zajęty login/e-mail (409): komunikat z serwera pod polem e-mail', async () => {
         mockAdminPage()
         server.use(http.post(apiUrl('/api/auth/invite'), () => problem(409, 'User with this username or email already exists.')))
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
 
         await user.type(await screen.findByLabelText('Login'), 'anna')
         await user.type(screen.getByLabelText('E-mail'), 'anna@firma.pl')
@@ -79,7 +79,7 @@ describe('Panel admina – użytkownicy', () => {
                 )
             }),
         )
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
 
         expect(await screen.findByRole('cell', { name: TEST_USER.name })).toBeInTheDocument()
         expect(screen.getByText('Strona 1 z 2')).toBeInTheDocument()
@@ -94,7 +94,7 @@ describe('Panel admina – użytkownicy', () => {
     it('edycja: zły e-mail blokuje zapis, błąd serwera jest pokazany w okienku', async () => {
         mockAdminPage()
         server.use(http.patch(apiUrl(`/api/users/${OTHER.id}`), () => problem(500)))
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
         const row = (await screen.findByRole('cell', { name: OTHER.name })).closest('tr')!
 
         await user.click(within(row).getByRole('button', { name: 'Edytuj' }))
@@ -110,7 +110,7 @@ describe('Panel admina – użytkownicy', () => {
     it('blokada wymaga potwierdzenia: najpierw okienko, dopiero „Zablokuj” w nim wysyła żądanie', async () => {
         mockAdminPage()
         const requests = captureRequests('put', `/api/users/${OTHER.id}/block`)
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
         const row = (await screen.findByRole('cell', { name: OTHER.name })).closest('tr')!
 
         await user.click(within(row).getByRole('button', { name: 'Zablokuj' }))
@@ -142,7 +142,7 @@ describe('Panel admina – role', () => {
         mockAdminPage()
         respond('get', `/api/users/${OTHER.id}/roles`, [{ id: 'r-std', name: 'StandardUser' }])
         const requests = captureRequests('put', `/api/users/${OTHER.id}/roles`, () => HttpResponse.json([]))
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
         const row = (await screen.findByRole('cell', { name: OTHER.name })).closest('tr')!
 
         await user.click(within(row).getByRole('button', { name: 'Role' }))
@@ -159,7 +159,7 @@ describe('Panel admina – role', () => {
             { id: 'r-pm', name: 'ProjectManager' },
         ])
         const requests = captureRequests('put', `/api/users/${OTHER.id}/roles`, () => HttpResponse.json([]))
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
         const row = (await screen.findByRole('cell', { name: OTHER.name })).closest('tr')!
 
         await user.click(within(row).getByRole('button', { name: 'Role' }))
@@ -182,7 +182,7 @@ describe('Panel admina – role', () => {
 describe('Panel admina – stany listy użytkowników', () => {
     it('ładowanie, a potem komunikat o braku użytkowników', async () => {
         mockAdminPage([])
-        renderApp('/panel-administratora')
+        renderApp('/panel-administratora', { role: 'Admin' })
 
         expect(await screen.findByText('Ładowanie użytkowników...')).toBeInTheDocument()
         expect(await screen.findByText('Brak użytkowników.')).toBeInTheDocument()
@@ -191,7 +191,7 @@ describe('Panel admina – stany listy użytkowników', () => {
     it('błąd pobierania: komunikat zamiast tabeli', async () => {
         mockAdminPage()
         server.use(http.get(apiUrl('/api/users'), () => problem(500)))
-        renderApp('/panel-administratora')
+        renderApp('/panel-administratora', { role: 'Admin' })
 
         expect(await screen.findByText('Nie udało się pobrać listy użytkowników.')).toHaveAttribute('role', 'alert')
         expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -201,7 +201,7 @@ describe('Panel admina – stany listy użytkowników', () => {
 describe('Panel admina – akcje w tabeli', () => {
     /** Otwiera panel i klika akcję w wierszu Bartka. */
     async function openAction(action: 'Edytuj' | 'Role' | 'Zablokuj') {
-        const { user } = renderApp('/panel-administratora')
+        const { user } = renderApp('/panel-administratora', { role: 'Admin' })
         const row = (await screen.findByRole('cell', { name: OTHER.name })).closest('tr')!
         await user.click(within(row).getByRole('button', { name: action }))
         return user

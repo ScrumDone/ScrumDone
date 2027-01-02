@@ -23,7 +23,7 @@ import RegisterInvitationPage from './pages/auth/RegisterInvitationPage'
 import AdminPanelPage from './pages/admin/AdminPanelPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import RequireAuth from './components/auth/RequireAuth'
-import RequireManagerAccess from './components/auth/RequireManagerAccess'
+import RequireManagerAccess, { RequireAdminAccess } from './components/auth/RequireManagerAccess'
 import NotFoundPage from './pages/errors/NotFoundPage'
 import ForbiddenPage from './pages/errors/ForbiddenPage'
 
@@ -62,7 +62,9 @@ const App: React.FC = () => {
         </Route>
         <Route path="/task/:assignmentId" element={<TaskPage />} />
         <Route path="/files" element={<FilesPage />} />
-        <Route path="/panel-administratora" element={<AdminPanelPage />} />
+        <Route element={<RequireAdminAccess />}>
+          <Route path="/panel-administratora" element={<AdminPanelPage />} />
+        </Route>
         <Route path="/ustawienia" element={<SettingsPage />} />
         <Route path="/403" element={<ForbiddenPage />} />
         {/* Każdy inny adres. Wewnątrz RequireAuth: niezalogowany trafi najpierw na logowanie. */}
