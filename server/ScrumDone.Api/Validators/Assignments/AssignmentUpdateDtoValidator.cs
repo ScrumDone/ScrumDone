@@ -30,5 +30,8 @@ public sealed class AssignmentUpdateDtoValidator : AbstractValidator<AssignmentU
         RuleFor(x => x.StatusId)
             .NotEmpty()
             .When(x => x.SetProperties.Contains(nameof(AssignmentUpdateDto.StatusId)));
+
+        RuleFor(x => x.ParentAssignmentId).NotEqual(Guid.Empty)
+            .When(x => x.SetProperties.Contains(nameof(AssignmentUpdateDto.ParentAssignmentId)) && x.ParentAssignmentId != null);
     }
 }

@@ -13,6 +13,7 @@ namespace ScrumDone.Api.Mappers
         // [MapProperty(nameof(Assignment.SubAssignments), nameof(AssignmentListItemDto.SubtaskIds), Use=nameof(GetSubtasksIds))]
         [MapProperty(nameof(Assignment.Assignees), nameof(AssignmentListItemDto.Assignees), Use=nameof(MapUsers))]
         [MapProperty(nameof(Assignment.Labels), nameof(AssignmentListItemDto.Labels), Use=nameof(MapLabels))]
+        [MapProperty("SubAssignments.Count", nameof(AssignmentListItemDto.ChildrenCount))]
         public static partial AssignmentListItemDto ToListItemDto(this Assignment assignment);
 
         public static IEnumerable<Guid> GetSubtasksIds(ICollection<Assignment> assignment) => assignment.Select(a => a.Id);

@@ -69,8 +69,9 @@ namespace ScrumDone.Api.DTOs.Assignments
         //IEnumerable<Guid> SubtaskIds,
         Guid ProjectId,
         string ProjectName,
-        Guid? SprintId
-        //Guid? ParentAssignmentId
+        Guid? SprintId,
+        Guid? ParentAssignmentId,
+        int ChildrenCount
     );
 
     public record AssignmentDetailDto(
@@ -91,9 +92,10 @@ namespace ScrumDone.Api.DTOs.Assignments
         string ProjectName,
         Guid ProjectId,
         string? SprintName,
-        Guid? SprintId
-        //string? ParentAssignmentName,
-        //Guid? ParentAssignmentId
+        Guid? SprintId,
+        string? ParentAssignmentName,
+        Guid? ParentAssignmentId,
+        int ChildrenCount
     );
 
     public class AssignmentCreateDto
@@ -106,9 +108,10 @@ namespace ScrumDone.Api.DTOs.Assignments
         public DateTimeOffset? DueDate { get; set; }
         public decimal? TimeEstimate { get; set; }
         public Guid? SprintId { get; set; }
-        //public Guid? ParentAssignmentId { get; set; }
+        public Guid? ParentAssignmentId { get; set; }
         public IEnumerable<Guid> AssigneeIds { get; set; } = [];
         public IEnumerable<Guid> LabelIds { get; set; } = [];
+
     }
 
     public class AssignmentUpdateDto
@@ -163,11 +166,11 @@ namespace ScrumDone.Api.DTOs.Assignments
             get => field;
             set { field = value; _setProperties.Add(nameof(SprintId)); }
         }
-        //public Guid? ParentAssignmentId
-        //{
-        //    get => field;
-        //    set { field = value; _setProperties.Add(nameof(ParentAssignmentId)); }
-        //}
+        public Guid? ParentAssignmentId
+        {
+            get => field;
+            set { field = value; _setProperties.Add(nameof(ParentAssignmentId)); }
+        }
     }
 
     public class AssignmentQueryDto
@@ -203,4 +206,10 @@ namespace ScrumDone.Api.DTOs.Assignments
     {
         public List<Guid> UserIds { get; set; } = [];
     }
+
+    public record AssignmentFamilyNodeDto(
+        Guid Id, string Name, Guid? ParentAssignmentId, int Depth,
+        AssignmentStatusDto Status, Guid? SprintId, DateTimeOffset? DueDate);
+
+    public record AssignmentFamilyDto(Guid RootId, int Size, int MaxSize, IEnumerable<AssignmentFamilyNodeDto> Nodes);
 }
