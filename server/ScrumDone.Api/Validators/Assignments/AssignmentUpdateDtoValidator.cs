@@ -19,7 +19,7 @@ public sealed class AssignmentUpdateDtoValidator : AbstractValidator<AssignmentU
                 x.SetProperties.Contains(nameof(AssignmentUpdateDto.Description)));
 
         RuleFor(x => x.TimeEstimate)
-            .LessThanOrEqualTo(100)
+            .InclusiveBetween(0, 100)
             .When(x =>
                 x.SetProperties.Contains(nameof(AssignmentUpdateDto.TimeEstimate)));
 
