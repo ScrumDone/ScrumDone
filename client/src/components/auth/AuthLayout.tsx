@@ -1,4 +1,5 @@
 import React from 'react';
+import logo from '../../assets/logo.png';
 
 type AuthLayoutProps = {
     title: string;
@@ -25,14 +26,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, children }) =>
 
             <main className="relative flex flex-1 items-center justify-center px-4 py-10">
                 <section className="flex w-full max-w-[420px] flex-col gap-6 rounded-[16px] border border-[#E2E8F0] bg-white p-10 shadow-[0_24px_60px_rgba(15,23,42,0.06)]">
-                    <div className="flex items-center">
-                        <span className="text-[20px] leading-[30px] font-normal tracking-[0.8px] text-[#00BFFF]">
-                            scrum
-                        </span>
-                        <span className="text-[20px] leading-[30px] font-normal tracking-[0.8px] text-[#111827]">
-                            done
-                        </span>
-                    </div>
+                    <img src={logo} alt="ScrumDone" width={636} height={391} className="h-20 w-auto self-start" />
 
                     <header className="flex flex-col gap-2">
                         <h1 className="text-[24px] leading-[30px] font-medium text-[#0F172A]">{title}</h1>

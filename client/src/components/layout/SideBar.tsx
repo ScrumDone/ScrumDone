@@ -12,6 +12,7 @@ import {
     FolderIcon
 } from '@heroicons/react/24/outline'
 import { useManagerAccess } from '../../hooks/users/useManagerAccess'
+import logo from '../../assets/logo.png'
 
 const SideBar: React.FC = () => {
         const isManager = useManagerAccess() === 'allowed'
@@ -64,9 +65,8 @@ const SideBar: React.FC = () => {
         >
             <div className="h-full flex flex-col">
                 <div className="flex h-(--app-header-h) shrink-0 items-center justify-between border-b border-slate-200 px-6">
-                    <Link to="/" onClick={close} className="flex gap-2">
-                        <h1 className="font-segoe-ui text-scrumdone-blue-main text-[1rem] leading-6 font-normal tracking-[0em] antialiased">scrum</h1>
-                        <h1 className="font-segoe-ui text-black text-[1rem] leading-6 font-normal tracking-[0em] antialiased">done</h1>
+                    <Link to="/" onClick={close} className="shrink-0">
+                        <img src={logo} alt="ScrumDone" width={636} height={391} className="h-12 w-auto" />
                     </Link>
                     <button
                         ref={closeButtonRef}
