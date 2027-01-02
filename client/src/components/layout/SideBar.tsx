@@ -9,14 +9,16 @@ import {
     DocumentChartBarIcon,
     FolderIcon
 } from '@heroicons/react/24/outline'
+import { useReportsAccess } from '../../hooks/users/useReportsAccess'
 
 const SideBar: React.FC = () => {
+        const canViewReports = useReportsAccess() === 'allowed'
         const navItems: NavItemConfig[] = [
                 { key: 'home', icon: HomeIcon, label: 'Strona główna', url : '/' },
                 { key: 'calendar', icon: CalendarIcon, label: 'Kalendarz', url : '/calendar' },
                 { key: 'projects', icon: BriefcaseIcon, label: 'Projekty', url : '/projects' },
                 { key: 'companies', icon: BuildingOffice2Icon, label: 'Firmy', url : '/companies' },
-                { key: 'reports', icon: DocumentChartBarIcon, label: 'Raporty', url : '/reports' },
+                ...(canViewReports ? [{ key: 'reports' as const, icon: DocumentChartBarIcon, label: 'Raporty', url : '/reports' }] : []),
                 { key: 'files', icon: FolderIcon, label: 'Pliki', url : '/files'},
         ]
 
