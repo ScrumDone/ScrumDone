@@ -21,6 +21,8 @@ export type FileDto = {
   assignmentId: string | null;
   messageId: string | null;
   labels: FileLabelDto[];
+  /** Czy zalogowana osoba może plik edytować, udostępniać i usuwać. Decyduje backend. */
+  canManage: boolean;
 };
 
 export type FilesQueryParams = {

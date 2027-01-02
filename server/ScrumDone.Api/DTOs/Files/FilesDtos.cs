@@ -78,6 +78,7 @@ namespace ScrumDone.Api.DTOs.Files
         Guid? ProjectId, 
         Guid? AssignmentId, 
         Guid? MessageId,
-        IEnumerable<FileLabelDto> Labels
+        IEnumerable<FileLabelDto> Labels,
+        bool CanManage // may the caller edit, share and delete the file
     );
 }

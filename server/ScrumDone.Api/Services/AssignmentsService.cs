@@ -389,8 +389,15 @@ namespace ScrumDone.Api.Services
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
 
+            var files = await _context.Files
+                .Where(f => f.AssignmentId == id || f.Message!.AssignmentId == id)
+                .ToListAsync();
+
+            _context.Files.RemoveRange(files);
             _context.Assignments.Remove(assignment);
             await _context.SaveChangesAsync();
+
+            await _filesService.DeleteObjectsAsync(files);
 
             return;
         }

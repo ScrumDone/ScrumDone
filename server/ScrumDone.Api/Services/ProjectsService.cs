@@ -16,10 +16,12 @@ namespace ScrumDone.Api.Services
     public class ProjectsService : IProjectsService
     {
         private readonly AppDbContext _context;
+        private readonly IFilesService _filesService;
 
-        public ProjectsService(AppDbContext context)
+        public ProjectsService(AppDbContext context, IFilesService filesService)
         {
             _context = context;
+            _filesService = filesService;
         }
         public async Task<PagedResultDto<ProjectListItemDto>> GetProjectsAsync(ProjectQueryDto query, Guid userId, bool isStandardUser) // I could add Guid? standardUserGuid and then filter only their projects
         {
@@ -278,8 +280,17 @@ namespace ScrumDone.Api.Services
             var projectToDelete = await _context.Projects.FirstOrDefaultAsync(p => p.Id == id)
                 ?? throw new NotFoundException(nameof(Project), id);
 
+            var files = await _context.Files
+                .Where(f => f.ProjectId == id
+                    || f.Assignment!.ProjectId == id
+                    || f.Message!.Assignment.ProjectId == id)
+                .ToListAsync();
+
+            _context.Files.RemoveRange(files);
             _context.Projects.Remove(projectToDelete);
             await _context.SaveChangesAsync();
+
+            await _filesService.DeleteObjectsAsync(files);
 
             return;
         }

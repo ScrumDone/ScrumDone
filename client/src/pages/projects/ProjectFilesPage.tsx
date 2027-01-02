@@ -22,19 +22,22 @@ import { useFileLabels } from '../../hooks/files/useFileLabels';
 import { useFileUpload } from '../../hooks/files/useFileUpload';
 import { useDeleteFile } from '../../hooks/files/useDeleteFile';
 import { useCurrentUser } from '../../hooks/users/useCurrentUser';
-import { useIsAdmin } from '../../hooks/users/useIsAdmin';
 import { useUsers } from '../../hooks/users/useUsers';
 import FileEditModal from '../../components/files/FileEditModal';
 import { openFile as openStoredFile } from '../../lib/openFile';
-import { canManageFile, getFileActionErrorMessage } from '../../lib/fileAccess';
+import { getFileActionErrorMessage, getFileUploadErrorMessage } from '../../lib/fileAccess';
 import type { FileDto } from '../../types/file';
+
+/** Plik, którego nie dodano. Za duży albo pusty (canRetry: false) nie ma po co wysyłać drugi raz. */
+type FailedUpload = { file: File; message: string; canRetry: boolean };
 
 const ProjectFilesPage: React.FC = () => {
   const { projectId = '' } = useParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
+  const [isSendingFiles, setIsSendingFiles] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
   const { preview, openPreview, closePreview } = useImagePreview();
@@ -52,10 +55,9 @@ const ProjectFilesPage: React.FC = () => {
     isLoadingMore,
     loadMore,
   } = useProjectFiles(projectId, showTaskFiles, filters);
-  const { upload, cancel, progress, isUploading, error: uploadError, retry } = useFileUpload();
+  const { upload, cancel, progress, isUploading } = useFileUpload();
   const deleteMutation = useDeleteFile();
   const { currentUserId } = useCurrentUser();
-  const isAdmin = useIsAdmin();
   const { data: usersPage } = useUsers(1, 100);
   const { data: fileLabels = [] } = useFileLabels();
 
@@ -81,27 +83,37 @@ const ProjectFilesPage: React.FC = () => {
       const selected = Array.from(fileList);
       if (selected.length === 0) return;
 
-      setValidationError(null);
+      setFailedUploads([]);
       setActionError(null);
+      setIsSendingFiles(true);
 
-      for (const file of selected) {
-        const message = validateUploadFile(file);
-        if (message) {
-          setValidationError(message);
-          continue;
-        }
+      try {
+        for (const file of selected) {
+          const message = validateUploadFile(file);
+          if (message) {
+            setFailedUploads((prev) => [...prev, { file, message, canRetry: false }]);
+            continue;
+          }
 
-        try {
-          await upload({ file, projectId });
-        } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') return;
-          setActionError(getFileActionErrorMessage(err, 'Nie udało się wgrać pliku.'));
-          return;
+          try {
+            await upload({ file, projectId });
+          } catch (err) {
+            // „Anuluj” przerywa całą kolejkę, a błąd jednego pliku nie zatrzymuje pozostałych.
+            if (err instanceof DOMException && err.name === 'AbortError') return;
+            setFailedUploads((prev) => [
+              ...prev,
+              { file, message: getFileUploadErrorMessage(err), canRetry: true },
+            ]);
+          }
         }
+      } finally {
+        setIsSendingFiles(false);
       }
     },
     [projectId, upload],
   );
+
+  const retryableFiles = failedUploads.filter((failed) => failed.canRetry).map((failed) => failed.file);
 
   const openFile = async (file: FileDto) => {
     setActionError(null);
@@ -152,7 +164,7 @@ const ProjectFilesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading || !projectId}
+              disabled={isSendingFiles || !projectId}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-scrumdone-blue-main px-4 py-2 text-sm font-medium text-white transition hover:bg-[#00A0DD] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <PlusIcon className="h-4 w-4" />
@@ -193,18 +205,25 @@ const ProjectFilesPage: React.FC = () => {
             </div>
           ) : null}
 
-          {uploadError && !isUploading ? (
-            <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-red-600">
-              <span>{uploadError.message}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  void retry().catch(() => undefined);
-                }}
-                className="font-medium underline"
-              >
-                Ponów
-              </button>
+          {failedUploads.length > 0 ? (
+            <div role="alert" className="mb-4 text-sm text-red-600">
+              <p>Nie dodano plików:</p>
+              <ul className="list-disc pl-5">
+                {failedUploads.map(({ file, message }, index) => (
+                  <li key={`${file.name}-${index}`} className="wrap-anywhere">
+                    {file.name}: {message}
+                  </li>
+                ))}
+              </ul>
+              {retryableFiles.length > 0 && !isSendingFiles ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSelectedFiles(retryableFiles)}
+                  className="mt-1 font-medium underline"
+                >
+                  Ponów
+                </button>
+              ) : null}
             </div>
           ) : null}
 
@@ -221,7 +240,6 @@ const ProjectFilesPage: React.FC = () => {
             />
           </div>
 
-          {validationError ? <p className="mb-3 text-sm text-red-600">{validationError}</p> : null}
           {actionError ? <p className="mb-3 text-sm text-red-600">{actionError}</p> : null}
           {isError ? (
             <p className="mb-3 text-sm text-red-600">
@@ -258,8 +276,8 @@ const ProjectFilesPage: React.FC = () => {
                     file={file}
                     authorLabel={resolveAuthor(file.authorId)}
                     currentUserId={currentUserId}
-                    canManage={canManageFile(file, currentUserId, isAdmin)}
-                    isBusy={busyFileId === file.id || deleteMutation.isPending || isUploading}
+                    canManage={file.canManage}
+                    isBusy={busyFileId === file.id || deleteMutation.isPending || isSendingFiles}
                     onOpen={(f) => void openFile(f)}
                     onDownload={(f) => void handleDownload(f)}
                     onEdit={setEditingFile}

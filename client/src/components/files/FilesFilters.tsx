@@ -26,6 +26,7 @@ export interface FileItem {
     createdAt: string
     isPublic: boolean
     labels: FileLabelDto[]
+    canManage: boolean
 }
 
 interface SelectOption {

@@ -1,7 +1,6 @@
 using Bogus;
 using ScrumDone.Api.Data;
 using Assignment = ScrumDone.Api.Data.Assignment;
-using File = ScrumDone.Api.Data.File;
 using Company = ScrumDone.Api.Data.Company;
 using ScrumDone.Api.Utilities;
 using Microsoft.AspNetCore.Identity;
@@ -441,96 +440,6 @@ public class DatabaseSeeder
 
         var sprints = sprintsFaker.Generate(30);        
         context.Sprints.AddRange(sprints);
-
-        var filesBaseFaker = new Faker<File>("pl")
-            .RuleFor(f => f.Id, f => f.Random.Guid())
-            .RuleFor(f => f.Description, f => 
-            {
-                if (f.Random.Bool())
-                    return f.Lorem.Sentence();
-                else
-                    return null;
-            })
-            .RuleFor(f => f.OldFileName, f => f.Lorem.Word())
-            .RuleFor(f => f.FilePath, f => f.Image.PicsumUrl())
-            .RuleFor(f => f.IsPublic, f => true)
-            .RuleFor(f => f.Labels, (f, currentFile) =>
-            {
-               var SelectedLabels = f.PickRandom(fileLabels, f.Random.Int(0,Math.Min(3, fileLabels.Count())));
-
-               return SelectedLabels.Select(fileLabel => new FileFileLabelMTMRelation
-               {
-                   FileId = currentFile.Id,
-                   FileLabelId = fileLabel.Id
-               }).ToList();
-            })
-            .RuleFor(l => l.CreatedAt, f => now)
-            .RuleFor(l => l.UpdatedAt, f => 
-            {
-                if (f.Random.Bool())
-                    return DateTimeOffset.Now;
-                else
-                    return now;
-            });
-
-        var filesGeneralFaker = filesBaseFaker.Clone()
-            .RuleFor(f => f.AuthorId, f => f.PickRandom(users).Id)
-            .RuleFor(f => f.IsPublic, f => f.Random.Bool())
-            .RuleFor(f => f.PermitedUsers, (f, currentFile) =>
-            {
-                if(currentFile.IsPublic) 
-                    return new List<FileAccessMTMRelation>();
-
-                var SelectedUsers = f.PickRandom(users, f.Random.Int(3,6)).ToList();
-                if(!SelectedUsers.Any(u => u.Id == currentFile.AuthorId))
-                {
-                    var author = users.First(u => u.Id == currentFile.AuthorId);
-                    SelectedUsers.Add(author);
-                }
-
-                return SelectedUsers.Select(member => new FileAccessMTMRelation
-                {
-                    UserId = member.Id,
-                    FileId = currentFile.Id
-                }).ToList();
-            });
-        var general_files = filesGeneralFaker.Generate(10);
-        context.Files.AddRange(general_files);
-
-        var fileAssignmentsFaker = filesBaseFaker.Clone();
-        fileAssignmentsFaker.RuleFor(f => f.AssignmentId, f => f.PickRandom(assignments).Id)
-        .RuleFor(f => f.ProjectId, (f, current) =>
-        {
-            return assignments.First(t => t.Id ==current.AssignmentId).ProjectId;
-        })
-        .RuleFor(f => f.AuthorId, (f, currentFile) => 
-            {
-                var selectedTeam = projects.First(p => p.Id == currentFile.ProjectId).TeamMembers.ToList();
-                return f.PickRandom(selectedTeam).UserId;
-            });
-        var assignmentsFiles = fileAssignmentsFaker.Generate(4);
-        context.Files.AddRange(assignmentsFiles);
-
-        var fileProjectFaker = filesBaseFaker.Clone();
-        fileProjectFaker
-            .RuleFor(f => f.ProjectId, f => f.PickRandom(projects).Id)
-            .RuleFor(f => f.AuthorId, (f, currentFile) => 
-            {
-                var selectedTeam = projects.First(p => p.Id == currentFile.ProjectId).TeamMembers.ToList();
-                return f.PickRandom(selectedTeam).UserId;
-            });
-        var projectFiles = fileProjectFaker.Generate(4);
-        context.Files.AddRange(projectFiles);
-
-        var fileMessageFaker = filesBaseFaker.Clone();
-        fileMessageFaker
-            .RuleFor(f => f.MessageId, f => f.PickRandom(messages).Id)
-            .RuleFor(f => f.AuthorId, (f, currentFile) => 
-            {
-                return messages.First(m => m.Id == currentFile.MessageId).AuthorId;
-            });
-        var messageFiles = fileMessageFaker.Generate(4);
-        context.Files.AddRange(messageFiles);
 
         Func<Notification, List<Guid>> getValidUserIdsForResource = (n) => 
         {

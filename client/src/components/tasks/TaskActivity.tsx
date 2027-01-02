@@ -9,7 +9,7 @@ import { ReactionPicker } from './ReactionPicker';
 import { getMessageTextError } from '../../api/messages';
 import { downloadFile, triggerBrowserDownload } from '../../api/files';
 import { LIKE_EMOJI } from '../../constants/reactions';
-import { validateUploadFile } from '../../constants/files';
+import { MAX_MESSAGE_FILES, validateUploadFile } from '../../constants/files';
 import { toastApiError } from '../../lib/apiErrorMessage';
 import { useAssignmentMessages } from '../../hooks/assignments/useAssignmentMessages';
 import { FILES_QUERY_KEY, useMessageFiles } from '../../hooks/files/useFiles';
@@ -116,18 +116,21 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
 
   const addPendingFiles = (fileList: FileList | File[]) => {
     const next: File[] = [];
+    let error: string | null = null;
     for (const file of Array.from(fileList)) {
       const message = validateUploadFile(file);
       if (message) {
-        setFileError(message);
+        error = message;
         continue;
+      }
+      if (pendingFiles.length + next.length >= MAX_MESSAGE_FILES) {
+        error = `Do wiadomości można dodać najwyżej ${MAX_MESSAGE_FILES} załączników.`;
+        break;
       }
       next.push(file);
     }
-    if (next.length > 0) {
-      setFileError(null);
-      setPendingFiles((prev) => [...prev, ...next]);
-    }
+    setFileError(error);
+    if (next.length > 0) setPendingFiles((prev) => [...prev, ...next]);
   };
 
   const submitComment = async (event: FormEvent) => {
@@ -145,6 +148,7 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
       }
       setComment('');
       setPendingFiles([]);
+      setFileError(null);
       onClose?.();
     } catch {
       // Komunikat bierze się z addMessage.error
@@ -232,7 +236,10 @@ const MessageForm = ({ assignmentId, replyTo, onClose }: MessageFormProps) => {
                   <span className="truncate">{file.name}</span>
                   <button
                     type="button"
-                    onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== index))}
+                    onClick={() => {
+                      setFileError(null);
+                      setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+                    }}
                     className="text-slate-500 hover:text-red-600"
                   >
                     Usuń

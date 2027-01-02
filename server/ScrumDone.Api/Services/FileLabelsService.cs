@@ -34,7 +34,7 @@ namespace ScrumDone.Api.Services
 
             var normalizedName = dto.Name.Trim();
 
-            if (await _context.FileLabels.AnyAsync(l => l.Name == normalizedName))
+            if (await _context.FileLabels.AnyAsync(l => l.Name.ToLower() == normalizedName.ToLower()))
                 throw new ConflictException("There is already a label with this name");
 
             if (dto.HexColor == null)
@@ -74,7 +74,7 @@ namespace ScrumDone.Api.Services
             {
                 var normalizedName = dto.Name!.Trim();
 
-                if (await _context.FileLabels.AnyAsync(l => l.Name == normalizedName && l.Id != id))
+                if (await _context.FileLabels.AnyAsync(l => l.Name.ToLower() == normalizedName.ToLower() && l.Id != id))
                     throw new ConflictException("There is already a label with this name");
 
                 label.Name = normalizedName;
