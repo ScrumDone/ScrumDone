@@ -15,7 +15,6 @@ import ProjectFilesPage from './pages/projects/ProjectFilesPage'
 import ProjectKanbanPage from './pages/projects/ProjectKanbanPage'
 import ProjectCalendarPage from './pages/projects/ProjectCalendarPage'
 import ProjectSprintsPage from './pages/projects/ProjectSprintsPage'
-import ManagerHomePage from './pages/home/ManagerHomePage'
 import LoginPage from './pages/auth/LoginPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
@@ -45,7 +44,6 @@ const App: React.FC = () => {
         }
       >
         <Route path="/" element={<HomePage />} />
-        <Route path="/homepage-manager" element={<ManagerHomePage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
         <Route path="/projects/:projectId/tablica-kanban" element={<ProjectKanbanPage />} />
