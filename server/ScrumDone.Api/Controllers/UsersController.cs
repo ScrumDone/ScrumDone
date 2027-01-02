@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ScrumDone.Api.Services;
+using ScrumDone.Api.Utilities;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Users;
 using FluentValidation;
@@ -39,13 +40,13 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpGet]
-        [ProducesResponseType(typeof(PagedResultDto<UserSummaryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(PagedResultDto<UserListItemDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUsers(
             [FromQuery] UserQueryDto query,
             [FromServices] IValidator<UserQueryDto> validator)
         {
             await validator.ValidateAndThrowAsync(query);
-            return Ok(await _usersService.GetUsersAsync(query));
+            return Ok(await _usersService.GetUsersAsync(query, includeBlocked: User.IsInRole(AppRoles.Admin)));
         }
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
@@ -174,7 +175,22 @@ namespace ScrumDone.Api.Controllers
         public async Task<IActionResult> RemoveUser(
             [FromRoute] Guid id)
         {
-            await _usersService.BlockUserAsync(id);
+            if (User.GetUserId() is not Guid currentUserId)
+            {
+                return Unauthorized();
+            }
+
+            await _usersService.BlockUserAsync(id, currentUserId);
+            return Ok();
+        }
+
+        [Authorize(Roles = $"{AppRoles.Admin}")]
+        [HttpPut("{id:guid}/unblock")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UnblockUser([FromRoute] Guid id)
+        {
+            await _usersService.UnblockUserAsync(id);
             return Ok();
         }
 

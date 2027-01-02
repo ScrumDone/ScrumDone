@@ -10,7 +10,8 @@ namespace ScrumDone.Api.Services
 {
     public interface IUsersService
     {
-        Task<PagedResultDto<UserSummaryDto>> GetUsersAsync(UserQueryDto query);
+        /// <summary><paramref name="includeBlocked"/> = czy podać, kto jest zablokowany (tylko dla admina).</summary>
+        Task<PagedResultDto<UserListItemDto>> GetUsersAsync(UserQueryDto query, bool includeBlocked);
 
         Task<UserSummaryDto> GetUserAsync(Guid userId);
         
@@ -18,7 +19,11 @@ namespace ScrumDone.Api.Services
         
         Task<UserSummaryDto> EditUserAsAdminAsync(Guid userId, UserUpdateAsAdminDto dto);
 
-        Task BlockUserAsync(Guid userId);
+        /// <summary>Blokuje i wylogowuje konto. Własnego konta nie można zablokować (BadRequestException, 400).</summary>
+        Task BlockUserAsync(Guid userId, Guid currentUserId);
+
+        /// <summary>Przywraca możliwość logowania. Dla niezablokowanego konta nic nie zmienia.</summary>
+        Task UnblockUserAsync(Guid userId);
 
         /// <summary>Role użytkownika. Brak użytkownika = NotFoundException (404).</summary>
         Task<IEnumerable<RoleDto>> GetRolesOfUserAsync(Guid userId);

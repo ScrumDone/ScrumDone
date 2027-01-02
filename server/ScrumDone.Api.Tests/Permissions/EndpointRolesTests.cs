@@ -43,6 +43,7 @@ public class EndpointRolesTests
         new("GET", "api/users/{id}/profile-picture", Access.Everyone),
         new("PATCH", "api/users/{id}", Access.AdminOnly),
         new("PUT", "api/users/{id}/block", Access.AdminOnly),
+        new("PUT", "api/users/{id}/unblock", Access.AdminOnly),
         new("PUT", "api/users/{id}/roles", Access.AdminOnly),
 
         new("GET", "api/companies", Access.Managers),

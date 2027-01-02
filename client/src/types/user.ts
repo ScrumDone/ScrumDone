@@ -4,6 +4,12 @@ export type UserSummary = {
   profilePictureUrl?: string | null;
 };
 
+/** Użytkownik z listy GET /api/users. */
+export type UserListItem = UserSummary & {
+  /** Podawane tylko adminowi, dla innych null. */
+  isBlocked?: boolean | null;
+};
+
 export type UserQueryParams = {
   page?: number;
   limit?: number;

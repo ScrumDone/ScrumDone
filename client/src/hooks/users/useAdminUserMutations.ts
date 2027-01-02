@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { adminUpdateUser, blockUser, setUserRoles } from '../../api/users';
+import { adminUpdateUser, blockUser, setUserRoles, unblockUser } from '../../api/users';
 import type { UserAddRolesDto, UserUpdateAsAdminDto } from '../../types/user';
 import { userRolesQueryKey } from './useUserRoles';
 
@@ -19,6 +19,17 @@ export function useBlockUser() {
 
     return useMutation({
         mutationFn: (id: string) => blockUser(id),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: ['users'] });
+        },
+    });
+}
+
+export function useUnblockUser() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (id: string) => unblockUser(id),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['users'] });
         },
