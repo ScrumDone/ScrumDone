@@ -23,6 +23,7 @@ import { useUpdateCompanyNote } from '../../hooks/companies/useUpdateCompanyNote
 import { useDeleteCompanyNote } from '../../hooks/companies/useDeleteCompanyNote';
 import { useCompanyLogs } from '../../hooks/companies/useCompanyLogs';
 import { useCompanyContacts } from '../../hooks/companies/useCompanyContacts';
+import { useCurrentUser } from '../../hooks/users/useCurrentUser';
 import { useUsers } from '../../hooks/users/useUsers';
 import type { ContactPerson } from '../../types/contact';
 import type { CompanyNote, CooperationLog } from '../../types/company';
@@ -86,6 +87,7 @@ type CooperationHistoryItem = {
   type: string;
   description: string;
   dateLabel: string;
+  isEdited: boolean;
   author: string;
   changeFrom?: string;
   changeTo?: string;
@@ -99,6 +101,7 @@ type NoteItem = {
   author: string;
   avatarInitials: string;
   dateLabel: string;
+  isEdited: boolean;
   content: string;
 };
 
@@ -111,6 +114,7 @@ const toNoteItem = (note: CompanyNote): NoteItem => {
     author: authorName,
     avatarInitials: nameParts.map((part) => part.charAt(0)).join('').toUpperCase().slice(0, 2) || '??',
     dateLabel: formatBackendDate(note.createdAt),
+    isEdited: note.isEdited,
     content: note.content,
   };
 };
@@ -132,6 +136,7 @@ const mapCooperationLogToHistoryItem = (log: CooperationLog): CooperationHistory
       type,
       description: content || '—',
       dateLabel: formatBackendDate(log.createdAt),
+      isEdited: log.isEdited,
       author: log.author?.name?.trim() || 'Nieznany autor',
       participants,
       ...(meetingDate && /^\d{4}-\d{2}-\d{2}$/.test(meetingDate) ? { meetingDateLabel: formatMeetingDate(meetingDate) } : {}),
@@ -145,6 +150,7 @@ const mapCooperationLogToHistoryItem = (log: CooperationLog): CooperationHistory
     type,
     description: log.description?.trim() || '—',
     dateLabel: formatBackendDate(log.createdAt),
+    isEdited: log.isEdited,
     author: log.author?.name?.trim() || 'Nieznany autor',
     ...(changeFrom && changeTo ? { changeFrom, changeTo } : {}),
     Icon: changeFrom && changeTo ? UserRoundPen : MessageSquareText,
@@ -260,6 +266,7 @@ const CompanyDetailsContent: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'projects' | 'history' | 'notes'>('projects');
 
+  const { currentUser } = useCurrentUser();
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [newNoteText, setNewNoteText] = useState('');
   const [openNoteMenuId, setOpenNoteMenuId] = useState<string | null>(null);
@@ -743,17 +750,15 @@ const CompanyDetailsContent: React.FC = () => {
 
     const contentToSend = newNoteText.trim();
 
-    const now = new Date();
-    const months = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
-    const formattedDate = `${now.getDate().toString().padStart(2, '0')} ${months[now.getMonth()]} ${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-
-    const optimisticNote: NoteItem = {
+    const now = new Date().toISOString();
+    const optimisticNote = toNoteItem({
       id: `note-${Date.now()}`,
-      author: 'Artur Nowak',
-      avatarInitials: 'AN',
-      dateLabel: formattedDate,
       content: contentToSend,
-    };
+      isEdited: false,
+      author: currentUser ?? { id: '', name: '' },
+      createdAt: now,
+      updatedAt: now,
+    });
 
     setNotes((prev) => [optimisticNote, ...prev]);
     setNewNoteText('');
@@ -767,23 +772,8 @@ const CompanyDetailsContent: React.FC = () => {
       },
       {
         onSuccess: (createdNote: CompanyNote) => {
-          const backendAuthorName = createdNote.author?.name?.trim() || 'Nieznany autor';
-          const nameParts = backendAuthorName.split(' ').filter(Boolean);
-          const backendInitials =
-            nameParts.map((part) => part.charAt(0)).join('').toUpperCase().slice(0, 2) || '??';
-
           setNotes((prev) =>
-            prev.map((n) =>
-              n.id === optimisticNote.id
-                ? {
-                    ...n,
-                    id: createdNote.id,
-                    author: backendAuthorName,
-                    avatarInitials: backendInitials,
-                    dateLabel: formatBackendDate(createdNote.createdAt),
-                  }
-                : n,
-            ),
+            prev.map((n) => (n.id === optimisticNote.id ? toNoteItem(createdNote) : n)),
           );
         },
         onError: () => {
@@ -1082,6 +1072,7 @@ const CompanyDetailsContent: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <p className="font-segoe-ui text-[14px] leading-6 text-slate-500 antialiased lg:text-right">
                             {item.dateLabel}
+                            {item.isEdited ? <span className="text-slate-400"> (edytowano)</span> : null}
                           </p>
                           <CompanyRowActionMenu
                             ariaLabel="Opcje wpisu historii"
@@ -1148,7 +1139,10 @@ const CompanyDetailsContent: React.FC = () => {
                           </div>
                           <div className="flex flex-col">
                             <span className="text-sm text-gray-900 leading-none">{note.author}</span>
-                            <span className="text-xs font-normal text-gray-500 mt-1.5 leading-none">{note.dateLabel}</span>
+                            <span className="text-xs font-normal text-gray-500 mt-1.5 leading-none">
+                              {note.dateLabel}
+                              {note.isEdited ? <span className="text-slate-400"> (edytowano)</span> : null}
+                            </span>
                           </div>
                         </div>
                         <div

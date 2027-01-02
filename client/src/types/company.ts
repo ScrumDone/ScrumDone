@@ -68,6 +68,7 @@ export type CooperationLog = {
   description: string | null;
   oldValue: string | null;
   newValue: string | null;
+  isEdited: boolean;
   author: UserSummary;
   createdAt: string;
   updatedAt: string;
