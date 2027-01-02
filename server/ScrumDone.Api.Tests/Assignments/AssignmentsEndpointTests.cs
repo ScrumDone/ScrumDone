@@ -1056,6 +1056,179 @@ public class AssignmentsEndpointTests
     }
 
     // ─────────────────────────────────────────────────────────
+    // Time estimate and sprint rules — same for POST and PATCH
+    // ─────────────────────────────────────────────────────────
+
+    private record SprintSeedData(Guid ProjectId, Guid AssignmentId, Guid OwnSprintId, Guid OtherProjectSprintId);
+
+    /// <summary>Project with one assignment (5h, no sprint) and one sprint, plus a sprint of another project.</summary>
+    private static async Task<SprintSeedData> SeedWithSprintsAsync(ScrumDoneApiFactory app)
+    {
+        var assignmentId = Guid.NewGuid();
+        var ownSprintId = Guid.NewGuid();
+        var otherSprintId = Guid.NewGuid();
+        var otherProjectId = Guid.NewGuid();
+        var projectId = Guid.Empty;
+
+        await app.SeedDatabaseAsync(db =>
+        {
+            var seed = SeedBase(db);
+            projectId = seed.ProjectId;
+
+            db.Projects.Add(new Project { Id = otherProjectId, Name = "Other Project", Description = "", HexColor = "#BBBBBB" });
+            db.Sprints.AddRange(
+                new Sprint { Id = ownSprintId, ProjectId = seed.ProjectId },
+                new Sprint { Id = otherSprintId, ProjectId = otherProjectId });
+            db.Assignments.Add(new Assignment
+            {
+                Id = assignmentId,
+                Name = "Existing",
+                ProjectId = seed.ProjectId,
+                StatusId = seed.StatusId,
+                TimeEstimate = 5
+            });
+            return Task.CompletedTask;
+        });
+
+        return new SprintSeedData(projectId, assignmentId, ownSprintId, otherSprintId);
+    }
+
+    private static async Task<int> CountAssignmentsAsync(HttpClient client) =>
+        (await TestResponse.ReadJsonAsync<PagedResultDto<AssignmentListItemDto>>(await client.GetAsync("/api/assignments"))).TotalCount;
+
+    private static async Task<AssignmentDetailDto> GetAssignmentAsync(HttpClient client, Guid id) =>
+        await TestResponse.ReadJsonAsync<AssignmentDetailDto>(await client.GetAsync($"/api/assignments/{id}"));
+
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(-0.5)]
+    [InlineData(100.5)]
+    public async Task CreateAssignment_TimeEstimateOutOfRange_ReturnsBadRequest(double timeEstimate)
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var response = await client.PostAsJsonAsync("/api/assignments",
+            new AssignmentCreateDto { Name = "New", ProjectId = seed.ProjectId, TimeEstimate = (decimal)timeEstimate });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await TestResponse.ReadJsonAsync<ValidationProblemDetails>(response);
+        Assert.True(TestResponse.HasValidationError(problem, "TimeEstimate"));
+        Assert.Equal(1, await CountAssignmentsAsync(client));
+    }
+
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(-0.5)]
+    [InlineData(100.5)]
+    public async Task UpdateAssignment_TimeEstimateOutOfRange_ReturnsBadRequest(double timeEstimate)
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var response = await client.PatchAsJsonAsync($"/api/assignments/{seed.AssignmentId}", new { timeEstimate });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await TestResponse.ReadJsonAsync<ValidationProblemDetails>(response);
+        Assert.True(TestResponse.HasValidationError(problem, "TimeEstimate"));
+        Assert.Equal(5, (await GetAssignmentAsync(client, seed.AssignmentId)).TimeEstimate);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(100)]
+    public async Task CreateAndUpdateAssignment_TimeEstimateAtLimitsOrEmpty_IsSaved(int? timeEstimate)
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var createResponse = await client.PostAsJsonAsync("/api/assignments",
+            new AssignmentCreateDto { Name = "New", ProjectId = seed.ProjectId, TimeEstimate = timeEstimate });
+        var updateResponse = await client.PatchAsJsonAsync($"/api/assignments/{seed.AssignmentId}", new { timeEstimate });
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.Equal((decimal?)timeEstimate, (await TestResponse.ReadJsonAsync<AssignmentDetailDto>(createResponse)).TimeEstimate);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        Assert.Equal((decimal?)timeEstimate, (await GetAssignmentAsync(client, seed.AssignmentId)).TimeEstimate);
+    }
+
+    [Fact]
+    public async Task CreateAssignment_SprintFromOtherProject_ReturnsBadRequest()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var response = await client.PostAsJsonAsync("/api/assignments",
+            new AssignmentCreateDto { Name = "New", ProjectId = seed.ProjectId, SprintId = seed.OtherProjectSprintId });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
+        Assert.Equal("Sprint does not belong to the assignment's project.", problem.Detail);
+        Assert.Equal(1, await CountAssignmentsAsync(client));
+    }
+
+    [Fact]
+    public async Task UpdateAssignment_SprintFromOtherProject_ReturnsBadRequestAndChangesNothing()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var response = await client.PatchAsJsonAsync($"/api/assignments/{seed.AssignmentId}",
+            new { name = "Renamed", sprintId = seed.OtherProjectSprintId });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await TestResponse.ReadJsonAsync<ProblemDetails>(response);
+        Assert.Equal("Sprint does not belong to the assignment's project.", problem.Detail);
+
+        var assignment = await GetAssignmentAsync(client, seed.AssignmentId);
+        Assert.Null(assignment.SprintId);
+        Assert.Equal("Existing", assignment.Name);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateAssignment_NonExistentSprint_ReturnNotFound()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var createResponse = await client.PostAsJsonAsync("/api/assignments",
+            new AssignmentCreateDto { Name = "New", ProjectId = seed.ProjectId, SprintId = Guid.NewGuid() });
+        var updateResponse = await client.PatchAsJsonAsync($"/api/assignments/{seed.AssignmentId}", new { sprintId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.NotFound, createResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, updateResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateAssignment_SprintFromSameProject_IsSavedAndCanBeCleared()
+    {
+        using var app = new ScrumDoneApiFactory();
+        var seed = await SeedWithSprintsAsync(app);
+        using var client = await TestAuth.CreateAdminClientAsync(app);
+
+        var createResponse = await client.PostAsJsonAsync("/api/assignments",
+            new AssignmentCreateDto { Name = "New", ProjectId = seed.ProjectId, SprintId = seed.OwnSprintId });
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.Equal(seed.OwnSprintId, (await TestResponse.ReadJsonAsync<AssignmentDetailDto>(createResponse)).SprintId);
+
+        var updateResponse = await client.PatchAsJsonAsync($"/api/assignments/{seed.AssignmentId}", new { sprintId = seed.OwnSprintId });
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        Assert.Equal(seed.OwnSprintId, (await GetAssignmentAsync(client, seed.AssignmentId)).SprintId);
+
+        // null = back to backlog
+        var clearResponse = await client.PatchAsJsonAsync($"/api/assignments/{seed.AssignmentId}", new { sprintId = (Guid?)null });
+        Assert.Equal(HttpStatusCode.OK, clearResponse.StatusCode);
+        Assert.Null((await GetAssignmentAsync(client, seed.AssignmentId)).SprintId);
+    }
+
+    // ─────────────────────────────────────────────────────────
     // DELETE /api/assignments/{id}
     // ─────────────────────────────────────────────────────────
 

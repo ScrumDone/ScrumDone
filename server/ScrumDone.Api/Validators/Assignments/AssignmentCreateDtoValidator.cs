@@ -15,7 +15,7 @@ public sealed class AssignmentCreateDtoValidator : AbstractValidator<AssignmentC
             .MaximumLength(1000);
 
         RuleFor(x => x.TimeEstimate)
-            .LessThanOrEqualTo(100)
+            .InclusiveBetween(0, 100)
             .When(x => x.TimeEstimate.HasValue);
 
         //RuleFor(x => x.DueDate)

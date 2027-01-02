@@ -222,6 +222,11 @@ namespace ScrumDone.Api.Services
                     ?? throw new InvalidOperationException("Default assignment status is not configured.");
             }
 
+            if (dto.SprintId.HasValue)
+            {
+                await EnsureSprintBelongsToProjectAsync(dto.SprintId.Value, dto.ProjectId);
+            }
+
             var now = DateTimeOffset.UtcNow;
 
             var assignment = new Assignment
@@ -273,6 +278,11 @@ namespace ScrumDone.Api.Services
             if (dto.SetProperties.Contains(nameof(dto.PriorityId))) assignment.PriorityId = dto.PriorityId;
             if (dto.SetProperties.Contains(nameof(dto.SprintId)) && assignment.SprintId != dto.SprintId)
             {
+                if (dto.SprintId.HasValue)
+                {
+                    await EnsureSprintBelongsToProjectAsync(dto.SprintId.Value, assignment.ProjectId);
+                }
+
                 assignment.SprintId = dto.SprintId;
                 
                 if(dto.SprintId != null)
@@ -310,6 +320,20 @@ namespace ScrumDone.Api.Services
             await _context.SaveChangesAsync();
 
             return await GetAssignmentByIdAsync(assignment.Id);
+        }
+
+        private async Task EnsureSprintBelongsToProjectAsync(Guid sprintId, Guid projectId)
+        {
+            var sprint = await _context.Sprints
+                .Where(s => s.Id == sprintId)
+                .Select(s => new { s.ProjectId })
+                .FirstOrDefaultAsync()
+                ?? throw new NotFoundException(nameof(Sprint), sprintId);
+
+            if (sprint.ProjectId != projectId)
+            {
+                throw new BadRequestException("Sprint does not belong to the assignment's project.");
+            }
         }
 
         // Only for StandardUser
