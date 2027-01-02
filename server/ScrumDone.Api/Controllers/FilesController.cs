@@ -2,10 +2,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.DTOs.Users;
+using ScrumDone.Api.Middleware;
 using ScrumDone.Api.Services;
 using ScrumDone.Api.Utilities;
 
@@ -25,6 +27,7 @@ namespace ScrumDone.Api.Controllers
         // (multipart/form-data with one field named "file")
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPost]
+        [EnableRateLimiting(RateLimits.Uploads)]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(FilesService.MaxFileSizeBytes + 1024 * 1024)]   // a little extra for multipart overhead
         [ProducesResponseType(typeof(FileDto), StatusCodes.Status201Created)]
