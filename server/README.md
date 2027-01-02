@@ -12,7 +12,30 @@ First ensure correct .env file is present, then:
 `docker compose --env-file .env.staging up --build`
 
 **Production** for production deployment \
-`docker compose --env-file .env.production up --build`
+`docker compose --env-file .env.production up -d --build`
+
+## Database data:
+
+The data is stored in the docker volume `scrumdone-postgres-data`. It survives restarts, `docker compose down` and removing the containers.
+On a server start with `-d` and make docker start with the system, then the app comes back by itself after a reboot.
+
+- **`down -v` DELETES THE WHOLE DATABASE, never use it in production**
+- the volume keeps the user, password and database name it was created with. Switching to an `.env` file with different ones needs an empty volume (`down -v`).
+
+**Updating from a version without this volume (once per machine).** Without these steps the app starts with an empty database. \
+Run them in `/server`, with your own `.env` file:
+
+1. Before pulling the new version, stop the api and make a backup:
+    - `docker stop scrumdone-api`
+    - `docker exec scrumdone-postgres sh -c 'pg_dump -U $POSTGRES_USER -Fc -f /tmp/scrumdone.dump $POSTGRES_DB'`
+    - `docker cp scrumdone-postgres:/tmp/scrumdone.dump scrumdone.dump`
+2. Pull the new version and start only the database:
+    - `docker compose --env-file .env.production up -d --wait postgres`
+3. Restore the backup:
+    - `docker cp scrumdone.dump scrumdone-postgres:/tmp/scrumdone.dump`
+    - `docker exec scrumdone-postgres sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --exit-on-error /tmp/scrumdone.dump'`
+4. Start everything and check that the data is there. Keep the backup file in a safe place:
+    - `docker compose --env-file .env.production up -d --build`
 
 ## Build:
 
@@ -27,7 +50,7 @@ First ensure correct .env file is present, then:
 - test connection with endpoints like http://localhost:8080/api/utils/health
 
 ## When you're done testing or want to rebuild the image from scratch:
-- `docker compose --env-file .env.development down -v`
+- `docker compose --env-file .env.development down -v` (**deletes the database**, leave out `-v` to keep it)
 
 ## Rebuild api only for faster development:
 - `docker compose --env-file .env.development up --build scrumdone-api`
