@@ -495,12 +495,20 @@ namespace ScrumDone.Api.Services
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
 
+            var files = await _context.Files
+                .Where(f => f.AssignmentId == id || f.Message!.AssignmentId == id)
+                .ToListAsync();
+
+            _context.Files.RemoveRange(files);
+
             // the children become root tasks of their own trees. No status check is needed, because they have no parent any more.
             var children = await _context.Assignments.Where(a => a.ParentAssignmentId == id).ToListAsync();
             foreach (var child in children) child.ParentAssignmentId = null;
 
             _context.Assignments.Remove(assignment);
-            await _context.SaveChangesAsync();   
+            await _context.SaveChangesAsync();
+
+            await _filesService.DeleteObjectsAsync(files);
         }
 
         public async Task<AssignmentFamilyDto> GetFamilyAsync(Guid id, Guid? userId = null)

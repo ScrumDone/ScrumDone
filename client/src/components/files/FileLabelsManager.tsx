@@ -6,6 +6,7 @@ import {
   useFileLabels,
   useUpdateFileLabel,
 } from '../../hooks/files/useFileLabels'
+import { useManagerAccess } from '../../hooks/users/useManagerAccess'
 import type { FileLabelDto } from '../../types/file'
 import FileLabelChip from './FileLabelChip'
 
@@ -14,6 +15,8 @@ const FileLabelsManager = () => {
   const createLabel = useCreateFileLabel()
   const updateLabel = useUpdateFileLabel()
   const deleteLabel = useDeleteFileLabel()
+  // Etykiety są wspólne dla wszystkich plików, więc zmienia je i usuwa tylko admin i manager.
+  const canManageLabels = useManagerAccess() === 'allowed'
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<FileLabelDto | null>(null)
@@ -120,17 +123,23 @@ const FileLabelsManager = () => {
       <div className="flex flex-wrap gap-2">
         {labels.map((label) => (
           <div key={label.id} className="inline-flex items-center gap-1">
-            <button type="button" onClick={() => openRename(label)} aria-label={`Zmień nazwę etykiety ${label.name}`}>
+            {canManageLabels ? (
+              <>
+                <button type="button" onClick={() => openRename(label)} aria-label={`Zmień nazwę etykiety ${label.name}`}>
+                  <FileLabelChip label={label} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(label.id, label.name)}
+                  className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  aria-label={`Usuń etykietę ${label.name}`}
+                >
+                  <TrashIcon className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
               <FileLabelChip label={label} />
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleDelete(label.id, label.name)}
-              className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-              aria-label={`Usuń etykietę ${label.name}`}
-            >
-              <TrashIcon className="h-3.5 w-3.5" />
-            </button>
+            )}
           </div>
         ))}
         {!isLoading && labels.length === 0 ? (

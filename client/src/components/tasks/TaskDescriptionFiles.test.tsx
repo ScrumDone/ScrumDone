@@ -21,6 +21,7 @@ const oldFile = {
     assignmentId: 't1',
     messageId: null,
     labels: [],
+    canManage: true,
 }
 
 /** API z jednym plikiem zadania; DELETE drugi raz zwraca 404, jak backend. */

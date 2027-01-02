@@ -2,6 +2,9 @@ import { MAX_FILE_SIZE_BYTES } from '../types/file';
 
 export { MAX_FILE_SIZE_BYTES };
 
+/** Limit backendu (MessageCreateFormDtoValidator.MaxFiles). */
+export const MAX_MESSAGE_FILES = 10;
+
 export function getFileExtension(name: string): string {
   const parts = name.trim().split('.');
   if (parts.length < 2) return '';
