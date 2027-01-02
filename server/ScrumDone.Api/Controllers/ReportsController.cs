@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Reports;
+using ScrumDone.Api.Middleware;
 using ScrumDone.Api.Services;
 using ScrumDone.Api.Utilities;
 
@@ -103,6 +105,7 @@ namespace ScrumDone.Api.Controllers
         /// </summary>
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("workload")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetTeamWorkloadReport([FromQuery] Guid[]? userIds)
         {
@@ -116,6 +119,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("workload/{projectId:guid}")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportWorkloadDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetWorkloadReport([FromRoute] Guid projectId)
@@ -130,6 +134,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("sprints/{projectId:guid}")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportSprintsDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -150,6 +155,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("sprints-velocity/{projectId:guid}")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ReportVelocityDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -170,6 +176,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("completed-report")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<CompletedReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -189,6 +196,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("burnup-report/{sprintId:guid}")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<SprintBurnupReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetBurnupReport([FromRoute] Guid sprintId)
@@ -203,6 +211,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
         [HttpGet("risks-report")]
+        [EnableRateLimiting(RateLimits.ReportGeneration)]
         [ProducesResponseType(typeof(ReportEnvelopeDto<ProjectsAtRiskReportDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProjectsAtRiskReport(

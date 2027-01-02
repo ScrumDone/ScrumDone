@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ScrumDone.Api.Services;
 using ScrumDone.Api.Utilities;
 using ScrumDone.Api.DTOs.Common;
@@ -10,6 +11,7 @@ using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
 using ScrumDone.Api.Controllers.Consts;
+using ScrumDone.Api.Middleware;
 
 
 
@@ -95,6 +97,7 @@ namespace ScrumDone.Api.Controllers
 
         [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager},{AppRoles.Standard}")]
         [HttpPut("current/profile-picture")]
+        [EnableRateLimiting(RateLimits.Uploads)]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(ProfilePicturesService.MaxFileSizeBytes + 1024 * 1024)]
         [ProducesResponseType(typeof(UserSummaryDto), StatusCodes.Status200OK)]
