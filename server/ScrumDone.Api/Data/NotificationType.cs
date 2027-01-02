@@ -15,4 +15,21 @@ namespace ScrumDone.Api.Data
 
         public List<Notification> Notifications { get; set; } = new();
     }
+
+    // NotificationType.Name values, seeded in SeederProdDb
+    public static class NotificationTypeNames
+    {
+        public const string AssignmentAssigned = "AssignmentAssigned";
+        public const string AssignmentUnassigned = "AssignmentUnassigned";
+        public const string AssignmentDeleted = "AssignmentDeleted";
+        public const string AssignmentDueDateChanged = "AssignmentDueDateChanged";
+        public const string AssignmentBlocked = "AssignmentBlocked";
+        public const string AssignmentsDueTomorrow = "AssignmentsDueTomorrow";
+        public const string MessageCreated = "MessageCreated";
+        public const string MessageReply = "MessageReply";
+        public const string MessageReaction = "MessageReaction";
+        public const string ProjectMemberAdded = "ProjectMemberAdded";
+        public const string ProjectMemberRemoved = "ProjectMemberRemoved";
+        public const string FileShared = "FileShared";
+    }
 }

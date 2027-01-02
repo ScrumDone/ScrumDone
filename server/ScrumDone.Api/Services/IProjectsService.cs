@@ -12,7 +12,7 @@ namespace ScrumDone.Api.Services
 
         Task<ProjectDetailDto> GetProjectByIdAsync(Guid id, Guid userId, bool isStandardUser);
     
-        Task<ProjectDetailDto> CreateProjectAsync(ProjectCreateDto dto);
+        Task<ProjectDetailDto> CreateProjectAsync(ProjectCreateDto dto, Guid userId);
 
         Task<ProjectDetailDto> UpdateProjectAsync(Guid id, ProjectUpdateDto dto, Guid userId, bool isManager);
 

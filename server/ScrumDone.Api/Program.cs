@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Scrumdone.Api.Services;
 using ScrumDone.Api.Data;
+using ScrumDone.Api.Hubs;
 using ScrumDone.Api.Middleware;
 using ScrumDone.Api.Services;
 using ScrumDone.Api.Validators;
@@ -35,8 +36,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("LocalConnection")));
 
 builder.Services.AddHostedService<ExpiredReportsCleanupService>();
+builder.Services.AddHostedService<DeadlineReminderService>();
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
 
 builder.Services.Configure<SchemaGenerationOptions>(o =>
 {
@@ -136,6 +139,7 @@ builder.Services.AddTransient<IProfilePicturesService, ProfilePicturesService>()
 builder.Services.AddTransient<IAuthService, AuthService>();
 builder.Services.AddTransient<IMessagesService, MessagesService>();
 builder.Services.AddTransient<IReportsService, ReportsService>();
+builder.Services.AddTransient<INotificationsService, NotificationsService>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -224,5 +228,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<LiveHub>("/hubs/live");
 
 app.Run();

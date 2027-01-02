@@ -45,6 +45,12 @@ Every new endpoint must be added to the matrix in `ScrumDone.Api.Tests/Permissio
 - Files go to S3-compatible storage through `IAmazonS3`.
 - On startup (except in `Testing`) the API migrates and seeds the initial admin and reference data (`SeederProdDb`); Development and Staging also get demo data (`SeederDb`).
 
+### Notifications and live updates
+
+- Services call `INotificationsService.NotifyAsync` **after** saving their change. It skips the acting user and blocked users, groups unread notifications of the same type and resource into one, and only logs its own failures. Notifications carry no text: a type (`NotificationTypeNames`, seeded in `SeederProdDb`) and `Items` with everything mentioned, so the client can write the text and open each item (rules on `NotificationItemDto`). Notify only when the event changes what someone has to do or is addressed to them personally.
+- `Hubs/LiveHub` (`/hubs/live`) is the only SignalR hub. Stored notifications are pushed by user id. Messages and reactions of an assignment go to clients that called `JoinAssignment` and are not stored. Event names are in `LiveEvents`.
+- `DeadlineReminderService` sends one summary per user per day for tasks due tomorrow (Europe/Warsaw).
+
 ### Tests
 
 xunit integration tests through `WebApplicationFactory` (`Common/ScrumDoneApiFactory`), one factory per test, with a fake S3 client. `Common/TestAuth` creates logged-in clients and `Permissions/PermissionSeed` seeds a project.

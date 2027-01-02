@@ -54,6 +54,10 @@ namespace ScrumDone.Api.DTOs.Messages
         public required string Emoji { get; set; }
     }
 
+    // sent to clients that have the assignment open, see LiveEvents
+    public record MessageEditedDto(Guid Id, string Text, DateTimeOffset UpdatedAt);
+    public record ReactionEventDto(Guid MessageId, string Emoji, Guid UserId);
+
     public class ReactionsDto
     {
         public required List<ReactionCount> reactionCounts { get; set; } 

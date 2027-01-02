@@ -102,6 +102,10 @@ public class EndpointRolesTests
         new("POST", "api/messages/{id}/reactions", Access.Everyone),
         new("DELETE", "api/messages/{id}/reactions", Access.Everyone),
 
+        new("GET", "api/notifications", Access.Everyone),
+        new("PUT", "api/notifications/{id}/read", Access.Everyone),
+        new("PUT", "api/notifications/read-all", Access.Everyone),
+
         new("POST", "api/files", Access.Everyone),
         new("GET", "api/files", Access.Everyone),
         new("GET", "api/files/{id}", Access.Everyone),

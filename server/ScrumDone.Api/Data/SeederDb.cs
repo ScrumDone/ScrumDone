@@ -606,89 +606,38 @@ public class DatabaseSeeder
         var messageFiles = fileMessageFaker.Generate(4);
         context.Files.AddRange(messageFiles);
 
-        Func<Notification, List<Guid>> getValidUserIdsForResource = (n) => 
-        {
-            if (n.ResourceType == NotificationResourceType.Project && n.ResourceId.HasValue)
-            {
-                var project = projects.First(p => p.Id == n.ResourceId.Value);
-                return project.TeamMembers.Select(tm => tm.UserId).ToList();
-            }
-            if (n.ResourceType == NotificationResourceType.Assignment && n.ResourceId.HasValue)
-            {
-                var assignment = assignments.First(a => a.Id == n.ResourceId.Value);
-                var project = projects.First(p => p.Id == assignment.ProjectId);
-                return project.TeamMembers.Select(tm => tm.UserId).ToList();
-            }
-
-            return users.Select(u => u.Id).ToList(); 
-        };
-
         var notificationFaker = new Faker<Notification>("pl")
             .RuleFor(n => n.Id, f => f.Random.Guid())
-            .RuleFor(n => n.Message, f => f.Lorem.Sentence(3, 5))
             .RuleFor(n => n.IsRead, f => f.Random.Bool(0.3f))
-            .RuleFor(n => n.NotificationTypeId, f => f.PickRandom(notificationTypes).Id)
-            .RuleFor(n => n.ResourceType, f => f.PickRandom<NotificationResourceType>())
-            .RuleFor(n => n.ResourceId, (f, n) => 
-            {
-                return n.ResourceType switch
-                {
-                    NotificationResourceType.Assignment => f.PickRandom(assignments).Id,
-                    NotificationResourceType.Project => f.PickRandom(projects).Id,
-                    _ => null
-                };
-            })
-            
-            .RuleFor(n => n.NotifiedId, (f, n) => 
-            {
-                var validUserIds = getValidUserIdsForResource(n);
-                
-                if (!validUserIds.Any()) validUserIds = users.Select(u => u.Id).ToList();
-
-                return f.PickRandom(validUserIds);
-            })
-            
-            .RuleFor(n => n.AuthorId, (f, n) => 
-            {
-                if (f.Random.Bool(0.2f)) return null; 
-
-                var validUserIds = getValidUserIdsForResource(n);
-                
-                var potentialAuthors = validUserIds.Where(id => id != n.NotifiedId).ToList();
-
-                return potentialAuthors.Any() ? f.PickRandom(potentialAuthors) : null;
-            })
-            
-            .RuleFor(n => n.SecondResourceId, (f, n) => 
-            {
-                if (n.ResourceType == NotificationResourceType.Assignment && n.ResourceId.HasValue)
-                {
-                    var relatedMessages = messages.Where(m => m.AssignmentId == n.ResourceId).ToList();
-
-                    if (relatedMessages.Any())
-                    {
-                        return f.PickRandom(relatedMessages).Id;
-                    }
-                }
-                return null;
-            })
-            .RuleFor(n => n.SecondResourceType, (f, n) => 
-            {
-                if (n.SecondResourceId != null)
-                {
-                    return NotificationResourceType.Message;
-                }
-                return null;
-            })
             .RuleFor(n => n.CreatedAt, f => now)
-            .RuleFor(l => l.UpdatedAt, f =>
+            .RuleFor(n => n.IsDeleted, f => false)
+            .FinishWith((f, n) =>
             {
-                if (f.Random.Bool())
-                    return now;
-                else    
-                    return DateTimeOffset.Now;
-            })
-            .RuleFor(n => n.IsDeleted, f => false);
+                // assignment, comment or project
+                var kind = f.Random.Int(0, 2);
+                var message = f.PickRandom(messages);
+                var assignment = kind == 1 ? assignments.First(a => a.Id == message.AssignmentId) : f.PickRandom(assignments);
+                var project = projects.First(p => p.Id == assignment.ProjectId);
+
+                var (typeName, item) = kind switch
+                {
+                    0 => (NotificationTypeNames.AssignmentAssigned, new NotificationItem
+                        { ResourceType = NotificationResourceType.Assignment, ResourceId = assignment.Id, Name = assignment.Name }),
+                    1 => (NotificationTypeNames.MessageCreated, new NotificationItem
+                        { ResourceType = NotificationResourceType.Message, ResourceId = message.Id, Name = assignment.Name, AssignmentId = assignment.Id }),
+                    _ => (NotificationTypeNames.ProjectMemberAdded, new NotificationItem
+                        { ResourceType = NotificationResourceType.Project, ResourceId = project.Id, Name = project.Name })
+                };
+
+                n.NotificationTypeId = notificationTypes.First(t => t.Name == typeName).Id;
+                n.ResourceId = item.AssignmentId ?? item.ResourceId;
+                n.Items = [item];
+
+                var userIds = project.TeamMembers.Select(tm => tm.UserId).ToList();
+                if (userIds.Count == 0) userIds = users.Select(u => u.Id).ToList();
+                n.NotifiedId = f.PickRandom(userIds);
+                n.AuthorId = userIds.Where(id => id != n.NotifiedId).Select(id => (Guid?)id).FirstOrDefault();
+            });
 
         var notifications = notificationFaker.Generate(30);
         context.Notifications.AddRange(notifications);

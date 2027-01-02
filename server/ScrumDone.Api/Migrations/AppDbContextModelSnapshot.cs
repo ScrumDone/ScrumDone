@@ -784,10 +784,6 @@ namespace ScrumDone.Api.Migrations
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<Guid>("NotificationTypeId")
                         .HasColumnType("uuid");
 
@@ -796,15 +792,6 @@ namespace ScrumDone.Api.Migrations
 
                     b.Property<Guid?>("ResourceId")
                         .HasColumnType("uuid");
-
-                    b.Property<int>("ResourceType")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid?>("SecondResourceId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int?>("SecondResourceType")
-                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -815,7 +802,7 @@ namespace ScrumDone.Api.Migrations
 
                     b.HasIndex("NotificationTypeId");
 
-                    b.HasIndex("NotifiedId");
+                    b.HasIndex("NotifiedId", "IsRead");
 
                     b.ToTable("Notifications");
                 });
@@ -1492,7 +1479,40 @@ namespace ScrumDone.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsMany("ScrumDone.Api.Data.NotificationItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("NotificationId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<Guid?>("AssignmentId");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<Guid?>("ProjectId");
+
+                            b1.Property<Guid?>("ResourceId");
+
+                            b1.Property<string>("ResourceType")
+                                .IsRequired();
+
+                            b1.HasKey("NotificationId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Notifications");
+
+                            b1
+                                .ToJson("Items")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("NotificationId");
+                        });
+
                     b.Navigation("Author");
+
+                    b.Navigation("Items");
 
                     b.Navigation("NotificationType");
 

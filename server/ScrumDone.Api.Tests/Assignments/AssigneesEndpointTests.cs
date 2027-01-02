@@ -50,11 +50,18 @@ public class AssigneesEndpointTests
         return new SeedData(projectId, statusId, priorityId);
     }
 
+    // both are members of every project seeded so far, only members can be assigned
     private static async Task<(Guid User1, Guid User2)> SeedTwoUsers(AppDbContext db)
     {
         var user1 = new User { Id = Guid.NewGuid(), Name = "Alice", Email = "test1@example.com", UserName = "test1example.com" };
         var user2 = new User { Id = Guid.NewGuid(), Name = "Bob", Email = "test2@example.com", UserName = "test2example.com" };
         db.Users.AddRange(user1, user2);
+        foreach (var project in db.Projects.Local)
+        {
+            project.TeamMembers.AddRange([
+                new ProjectUserMTMRelation { UserId = user1.Id },
+                new ProjectUserMTMRelation { UserId = user2.Id }]);
+        }
         await db.SaveChangesAsync();
         return (user1.Id, user2.Id);
     }

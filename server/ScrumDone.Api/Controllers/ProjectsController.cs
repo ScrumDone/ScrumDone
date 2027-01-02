@@ -72,8 +72,13 @@ namespace ScrumDone.Api.Controllers
             [FromBody] ProjectCreateDto dto,
             [FromServices] IValidator<ProjectCreateDto> validator)
         {
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
             await validator.ValidateAndThrowAsync(dto);
-            var result = await _projectsService.CreateProjectAsync(dto);
+            var result = await _projectsService.CreateProjectAsync(dto, userId);
             return CreatedAtAction(nameof(GetProject), new {id = result.Id}, result);
         }
 
