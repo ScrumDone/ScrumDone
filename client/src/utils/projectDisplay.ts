@@ -140,6 +140,10 @@ export const getProjectStageCounts = (project: ProjectListItem): ProjectStageCou
   return { done, inProgress, blocked };
 };
 
+/** Zakończony = ma zadania i wszystkie są w Done. Nowe albo cofnięte zadanie znowu czyni go niezakończonym. */
+export const isProjectFinished = (project: ProjectListItem): boolean =>
+  project.assignmentCount > 0 && getProjectStageCounts(project).done === project.assignmentCount;
+
 export const computeProjectProgress = (project: ProjectListItem): number => {
   if (project.assignmentCount === 0) {
     return 0;

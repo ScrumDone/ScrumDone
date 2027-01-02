@@ -5,7 +5,6 @@ import TopBar from '../../components/layout/TopBar'
 import ReportGenerateModal from '../../components/reports/ReportGenerateModal'
 import ReportQuickStats from '../../components/reports/ReportQuickStats'
 import SavedReportsList from '../../components/reports/SavedReportsList'
-import { reportsQuickStats } from '../../data/reports'
 
 const ReportsPage: React.FC = () => {
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false)
@@ -34,14 +33,11 @@ const ReportsPage: React.FC = () => {
                         </button>
                     </div>
 
-                    <div className="mb-3 flex items-baseline gap-3">
-                        <h2 className="font-segoe-ui text-[18px] leading-7 font-normal text-slate-900 antialiased">
-                            Szybki podgląd
-                        </h2>
-                        <span className="text-xs leading-4 text-slate-500">stan na dziś</span>
-                    </div>
+                    <h2 className="mb-3 font-segoe-ui text-[18px] leading-7 font-normal text-slate-900 antialiased">
+                        Szybki podgląd
+                    </h2>
 
-                    <ReportQuickStats stats={reportsQuickStats} />
+                    <ReportQuickStats />
 
                     <h2 className="mb-3 mt-7 font-segoe-ui text-[18px] leading-7 font-normal text-slate-900 antialiased">
                         Zapisane raporty

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteAssignment } from '../../api/assignments';
 import { withAssignmentsApiLog } from '../../utils/assignmentsApiDebug';
+import { invalidateReportData } from '../reports/invalidateReportData';
 
 export function useDeleteAssignment() {
   const queryClient = useQueryClient();
@@ -13,6 +14,7 @@ export function useDeleteAssignment() {
         console.log('[Kanban] Zadanie usunięte:', id);
       }
       queryClient.invalidateQueries({ queryKey: ['assignments'] });
+      invalidateReportData(queryClient);
     },
   });
 }

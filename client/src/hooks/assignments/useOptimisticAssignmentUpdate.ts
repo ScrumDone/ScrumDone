@@ -9,6 +9,7 @@ import {
   restoreAssignmentQueries,
   snapshotAssignmentQueries,
 } from '../../utils/kanbanAssignmentCache';
+import { invalidateReportData } from '../reports/invalidateReportData';
 
 type AssignmentUpdateVariables = { id: string };
 
@@ -113,6 +114,7 @@ export function useOptimisticAssignmentUpdate<TVariables extends AssignmentUpdat
             }
           : updated,
       );
+      invalidateReportData(queryClient);
     },
 
     onError: (_error, variables, context) => {
