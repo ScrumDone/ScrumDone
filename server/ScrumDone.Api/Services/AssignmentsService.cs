@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualBasic;
+using ScrumDone.Api.Controllers.Consts;
 using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Assignments;
 using ScrumDone.Api.DTOs.Common;
@@ -11,6 +12,7 @@ using ScrumDone.Api.DTOs.Files;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.DTOs.Users;
 using ScrumDone.Api.Exceptions;
+using ScrumDone.Api.Hubs;
 using ScrumDone.Api.Mappers;
 using System.ComponentModel;
 using System.Net.NetworkInformation;
@@ -23,11 +25,17 @@ namespace ScrumDone.Api.Services
     {
         private readonly AppDbContext _context;
         private readonly IFilesService _filesService;
+        private readonly INotificationsService _notificationsService;
+        private readonly AssignmentBroadcaster _broadcaster;
 
-        public AssignmentsService(AppDbContext context, IFilesService filesService)
+        public AssignmentsService(
+            AppDbContext context, IFilesService filesService,
+            INotificationsService notificationsService, AssignmentBroadcaster broadcaster)
         {
             _context = context;
             _filesService = filesService;
+            _notificationsService = notificationsService;
+            _broadcaster = broadcaster;
         }
 
         public const int MaxFamilySize = 100;               // must not exceed the maximum page size
@@ -107,6 +115,33 @@ namespace ScrumDone.Api.Services
 
             task.ParentAssignmentId = newParentId;
             return newParent;
+        }
+
+        private async Task EnsureProjectMembersAsync(Guid projectId, IReadOnlyCollection<Guid> userIds)
+        {
+            var memberCount = await _context.ProjectUserMTMTable
+                .CountAsync(m => m.ProjectId == projectId && userIds.Contains(m.UserId));
+
+            if (memberCount != userIds.Count)
+                throw new BadRequestException("Every assignee must be a member of the project.");
+        }
+
+        private Task NotifyAboutAssignmentAsync(string typeName, Guid id, string name, IEnumerable<Guid> userIds, Guid authorId) =>
+            _notificationsService.NotifyAsync(typeName, userIds, authorId, id,
+                new NotificationItem { ResourceType = NotificationResourceType.Assignment, ResourceId = id, Name = name });
+
+        private async Task NotifyIfBlockedAsync(AssignmentDetailDto task, Guid userId)
+        {
+            if (task.Status.Name != BlockedStatusName) return;
+
+            var managerIds = await _context.ProjectUserMTMTable
+                .Where(m => m.ProjectId == task.ProjectId
+                            && _context.UserRoles.Any(ur => ur.UserId == m.UserId
+                                && _context.Roles.Any(r => r.Id == ur.RoleId && r.Name == AppRoles.Manager)))
+                .Select(m => m.UserId)
+                .ToListAsync();
+
+            await NotifyAboutAssignmentAsync(NotificationTypeNames.AssignmentBlocked, task.Id, task.Name, managerIds, userId);
         }
 
         private async Task<Assignment?> LoadParentAsync(Assignment task) =>
@@ -313,7 +348,7 @@ namespace ScrumDone.Api.Services
             return assignment;
         }
 
-        public async Task<AssignmentDetailDto> CreateAssignmentAsync(AssignmentCreateDto dto)
+        public async Task<AssignmentDetailDto> CreateAssignmentAsync(AssignmentCreateDto dto, Guid userId)
         {
             AssignmentStatus status;
 
@@ -334,6 +369,9 @@ namespace ScrumDone.Api.Services
             {
                 await EnsureSprintBelongsToProjectAsync(dto.SprintId.Value, dto.ProjectId);
             }
+
+            var assigneeIds = dto.AssigneeIds?.ToList() ?? [];
+            await EnsureProjectMembersAsync(dto.ProjectId, assigneeIds);
 
             var now = DateTimeOffset.UtcNow;
 
@@ -365,11 +403,11 @@ namespace ScrumDone.Api.Services
                 PriorityId = dto.PriorityId,
                 CompletedAt = status.Name == "Done" ? now : null,
                 AddedToSprintAt = dto.SprintId.HasValue ? now : null,
-                Assignees = dto.AssigneeIds?.Select(aId => new AssignmentUserMTMRelation
+                Assignees = assigneeIds.Select(aId => new AssignmentUserMTMRelation
                 {
                     UserId = aId
                     //AssignmentId = Id
-                }).ToList() ?? [],
+                }).ToList(),
                 Labels = dto.LabelIds?.Select(lId => new AssignmentAssignmentLabelMTMRelation
                 {
                     AssignmentLabelId = lId
@@ -380,19 +418,27 @@ namespace ScrumDone.Api.Services
             _context.Assignments.Add(assignment);
             await _context.SaveChangesAsync();
 
+            await NotifyAboutAssignmentAsync(
+                NotificationTypeNames.AssignmentAssigned, assignment.Id, assignment.Name, assigneeIds, userId);
+
             // I think extra roundtrip justified here bacause of many relationships created
             // Side benefit is adding fault tolerance
             // Eliminate this db hit by calling all needed data right away in case of performance issues
-            return await GetAssignmentByIdAsync(assignment.Id);
+            var result = await GetAssignmentByIdAsync(assignment.Id);
+            await NotifyIfBlockedAsync(result, userId);
+
+            return result;
         }
 
-        public async Task<AssignmentDetailDto> UpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto)
+        public async Task<AssignmentDetailDto> UpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto, Guid userId)
         {
             var now = DateTimeOffset.UtcNow;
             
             var assignment = await _context.Assignments
                 .FirstOrDefaultAsync(t => t.Id == id)
                 ?? throw new NotFoundException(nameof(Assignment), id);
+
+            var dueDateChanged = dto.SetProperties.Contains(nameof(dto.DueDate)) && assignment.DueDate != dto.DueDate;
 
             if (dto.SetProperties.Contains(nameof(dto.Name))) assignment.Name = dto.Name!;
             if (dto.SetProperties.Contains(nameof(dto.Description))) assignment.Description = dto.Description;
@@ -443,7 +489,16 @@ namespace ScrumDone.Api.Services
             await _context.SaveChangesAsync();
             if (transaction != null) await transaction.CommitAsync();
 
-            return await GetAssignmentByIdAsync(assignment.Id);
+            var result = await GetAssignmentByIdAsync(assignment.Id);
+
+            if (statusChanged) await NotifyIfBlockedAsync(result, userId);
+            if (dueDateChanged && result.Status.Name != "Done")
+            {
+                await NotifyAboutAssignmentAsync(NotificationTypeNames.AssignmentDueDateChanged, result.Id, result.Name,
+                    result.Assignees.Select(a => a.Id), userId);
+            }
+
+            return result;
         }
 
         private async Task EnsureSprintBelongsToProjectAsync(Guid sprintId, Guid projectId)
@@ -480,17 +535,21 @@ namespace ScrumDone.Api.Services
             if (dto.SetProperties.Contains(nameof(dto.SprintId))) throw new UnauthorizedAccessException();
             if (dto.SetProperties.Contains(nameof(dto.ParentAssignmentId))) throw new UnauthorizedAccessException();
 
-            if (dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId)
+            var statusChanged = dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId;
+            if (statusChanged)
                 await ApplyStatusAsync(assignment, dto.StatusId!.Value, await LoadParentAsync(assignment));
 
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
 
             await _context.SaveChangesAsync();
 
-            return await GetAssignmentByIdAsync(assignment.Id);
+            var result = await GetAssignmentByIdAsync(assignment.Id);
+            if (statusChanged) await NotifyIfBlockedAsync(result, userId);
+
+            return result;
         }
 
-        public async Task DeleteAssignmentAsync(Guid id)
+        public async Task DeleteAssignmentAsync(Guid id, Guid userId)
         {
             var assignment = await _context.Assignments
                 .FirstOrDefaultAsync(t => t.Id == id)
@@ -506,10 +565,22 @@ namespace ScrumDone.Api.Services
             var children = await _context.Assignments.Where(a => a.ParentAssignmentId == id).ToListAsync();
             foreach (var child in children) child.ParentAssignmentId = null;
 
+            var assigneeIds = await _context.AssignmentUserMTMTable
+                .Where(a => a.AssignmentId == id)
+                .Select(a => a.UserId)
+                .ToListAsync();
+
             _context.Assignments.Remove(assignment);
             await _context.SaveChangesAsync();
 
             await _filesService.DeleteObjectsAsync(files);
+
+            // the assignment cannot be opened anymore, its project can
+            await _notificationsService.NotifyAsync(NotificationTypeNames.AssignmentDeleted, assigneeIds, userId, null,
+                new NotificationItem
+                {
+                    ResourceType = NotificationResourceType.Assignment, Name = assignment.Name, ProjectId = assignment.ProjectId
+                });
         }
 
         public async Task<AssignmentFamilyDto> GetFamilyAsync(Guid id, Guid? userId = null)
@@ -558,7 +629,7 @@ namespace ScrumDone.Api.Services
             return new AssignmentFamilyDto(root.Id, nodes.Count, MaxFamilySize, nodes);
         }
 
-        public async Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto)
+        public async Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto, Guid userId)
         {
             var assignment = await _context.Assignments
                 .Include(t => t.Assignees)
@@ -576,11 +647,16 @@ namespace ScrumDone.Api.Services
                 .Any(a => a.UserId == uid))
                 .ToList();
 
+            await EnsureProjectMembersAsync(assignment.ProjectId, toAdd);
+
             foreach (var uid in toAdd)
                 assignment.Assignees.Add(new AssignmentUserMTMRelation { UserId = uid });
 
+            var removedIds = toRemove.Select(a => a.UserId).ToList();
             await _context.SaveChangesAsync();
 
+            await NotifyAboutAssignmentAsync(NotificationTypeNames.AssignmentAssigned, id, assignment.Name, toAdd, userId);
+            await NotifyAboutAssignmentAsync(NotificationTypeNames.AssignmentUnassigned, id, assignment.Name, removedIds, userId);
 
             // load users for return
             var users = await _context.Users
@@ -705,7 +781,7 @@ namespace ScrumDone.Api.Services
             _context.Messages.Add(message);
             await _context.SaveChangesAsync();
 
-            return message.ToDto(authorId);
+            return await AnnounceMessageAsync(message);
         }
 
         public async Task<MessageDto> CreateMessageWithFilesAsync(
@@ -714,7 +790,38 @@ namespace ScrumDone.Api.Services
             var message = await BuildMessageAsync(id, dto, authorId);
             await _filesService.SaveMessageWithFilesAsync(message, files, ct);
 
-            return message.ToDto(authorId);
+            return await AnnounceMessageAsync(message);
+        }
+
+        // Sends the saved message to everyone who has the assignment open and notifies those it concerns.
+        private async Task<MessageDto> AnnounceMessageAsync(Message message)
+        {
+            var id = message.AssignmentId;
+            var result = message.ToDto(message.AuthorId);
+            await _broadcaster.SendAsync(id, LiveEvents.MessageCreated, result);
+
+            var assignment = await _context.Assignments
+                .Where(a => a.Id == id)
+                .Select(a => new { a.Name, AssigneeIds = a.Assignees.Select(u => u.UserId).ToList() })
+                .FirstAsync();
+
+            // the author of the parent message, unless they have left the project
+            var repliedToIds = await _context.Messages
+                .Where(m => m.Id == message.ParentMessageId && m.Assignment.Project.TeamMembers.Any(tm => tm.UserId == m.AuthorId))
+                .Select(m => m.AuthorId)
+                .ToListAsync();
+
+            // all assignees hear about every comment and reply, but one person never twice about the same one
+            var item = new NotificationItem
+            {
+                ResourceType = NotificationResourceType.Message, ResourceId = message.Id, Name = assignment.Name, AssignmentId = id
+            };
+            await _notificationsService.NotifyAsync(
+                NotificationTypeNames.MessageReply, repliedToIds, message.AuthorId, id, item);
+            await _notificationsService.NotifyAsync(
+                NotificationTypeNames.MessageCreated, assignment.AssigneeIds.Except(repliedToIds), message.AuthorId, id, item);
+
+            return result;
         }
 
         // Checks access and the parent message; the caller saves the result.

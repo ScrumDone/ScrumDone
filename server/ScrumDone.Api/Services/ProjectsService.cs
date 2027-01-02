@@ -16,11 +16,13 @@ namespace ScrumDone.Api.Services
     public class ProjectsService : IProjectsService
     {
         private readonly AppDbContext _context;
+        private readonly INotificationsService _notificationsService;
         private readonly IFilesService _filesService;
 
-        public ProjectsService(AppDbContext context, IFilesService filesService)
+        public ProjectsService(AppDbContext context, INotificationsService notificationsService, IFilesService filesService)
         {
             _context = context;
+            _notificationsService = notificationsService;
             _filesService = filesService;
         }
         public async Task<PagedResultDto<ProjectListItemDto>> GetProjectsAsync(ProjectQueryDto query, Guid userId, bool isStandardUser) // I could add Guid? standardUserGuid and then filter only their projects
@@ -101,12 +103,12 @@ namespace ScrumDone.Api.Services
             return project.ToDetailDto();
         }
     
-        public async Task<ProjectDetailDto> CreateProjectAsync(ProjectCreateDto dto)
+        public async Task<ProjectDetailDto> CreateProjectAsync(ProjectCreateDto dto, Guid userId)
         {       
-            foreach(var userId in dto.TeamMemberIds)
+            foreach(var memberId in dto.TeamMemberIds)
             {
-                if (!await _context.Users.AnyAsync(u => u.Id == userId))
-                    throw new NotFoundException(nameof(User), userId);
+                if (!await _context.Users.AnyAsync(u => u.Id == memberId))
+                    throw new NotFoundException(nameof(User), memberId);
             }
 
             if (dto.HexColor == null)
@@ -168,6 +170,8 @@ namespace ScrumDone.Api.Services
                     .ThenInclude(tm => tm.User)
                 .AsSplitQuery()
                 .FirstAsync(p => p.Id == newProject.Id);
+
+            await NotifyAddedToProjectAsync(newProject, dto.TeamMemberIds, userId);
 
             return createdProject.ToDetailDto();
         }
@@ -350,8 +354,15 @@ namespace ScrumDone.Api.Services
             project.TeamMembers.Add(new ProjectUserMTMRelation {ProjectId = id, UserId = addedUserId});
             await _context.SaveChangesAsync();
 
+            await NotifyAddedToProjectAsync(project, [addedUserId], userId);
+
             return user.ToSummaryDto();
         }
+
+        private Task NotifyAddedToProjectAsync(Project project, IEnumerable<Guid> memberIds, Guid userId) =>
+            _notificationsService.NotifyAsync(
+                NotificationTypeNames.ProjectMemberAdded, memberIds, userId, project.Id,
+                new NotificationItem { ResourceType = NotificationResourceType.Project, ResourceId = project.Id, Name = project.Name });
 
         public async Task RemoveUserFromProjectAsync(Guid id, Guid removedUserId, Guid userId, bool isManager)
         {
@@ -396,6 +407,10 @@ namespace ScrumDone.Api.Services
             project.TeamMembers.Remove(member);
             await _context.SaveChangesAsync();
 
+            // one notification for the project, none for its tasks. Nothing to open, the access is gone.
+            await _notificationsService.NotifyAsync(
+                NotificationTypeNames.ProjectMemberRemoved, [removedUserId], userId, null,
+                new NotificationItem { ResourceType = NotificationResourceType.Project, Name = project.Name });
             return;
         }
 

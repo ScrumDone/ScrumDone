@@ -56,6 +56,16 @@ namespace ScrumDone.Api.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Notification>()
+                .HasIndex(n => new { n.NotifiedId, n.IsRead });
+
+            modelBuilder.Entity<Notification>()
+                .OwnsMany(n => n.Items, items =>
+                {
+                    items.ToJson();
+                    items.Property(i => i.ResourceType).HasConversion<string>();
+                });
+
+            modelBuilder.Entity<Notification>()
                 .HasOne(n => n.Notified)
                 .WithMany(u => u.ReceivedNotifications)
                 .HasForeignKey(n => n.NotifiedId)

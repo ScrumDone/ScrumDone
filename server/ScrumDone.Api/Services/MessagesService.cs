@@ -5,6 +5,7 @@ using ScrumDone.Api.Data;
 using ScrumDone.Api.DTOs.Common;
 using ScrumDone.Api.DTOs.Messages;
 using ScrumDone.Api.Exceptions;
+using ScrumDone.Api.Hubs;
 using ScrumDone.Api.Mappers;
 
 namespace ScrumDone.Api.Services
@@ -13,11 +14,17 @@ namespace ScrumDone.Api.Services
     {
         private readonly AppDbContext _context;
         private readonly IFilesService _filesService;
+        private readonly INotificationsService _notificationsService;
+        private readonly AssignmentBroadcaster _broadcaster;
 
-        public MessagesService(AppDbContext context, IFilesService filesService)
+        public MessagesService(
+            AppDbContext context, IFilesService filesService,
+            INotificationsService notificationsService, AssignmentBroadcaster broadcaster)
         {
             _context = context;
             _filesService = filesService;
+            _notificationsService = notificationsService;
+            _broadcaster = broadcaster;
         }
 
         public async Task<MessageDto> UpdateMessageAsync(Guid id, MessageUpdateDto dto, Guid userId)
@@ -34,6 +41,8 @@ namespace ScrumDone.Api.Services
             message.IsEdited = true;
 
             await _context.SaveChangesAsync();
+            await BroadcastAsync(message.AssignmentId, LiveEvents.MessageUpdated,
+                new MessageEditedDto(message.Id, message.Text, message.UpdatedAt));
 
             return message.ToDto(userId);
         }
@@ -53,6 +62,7 @@ namespace ScrumDone.Api.Services
             _context.Files.RemoveRange(files);
             _context.Messages.Remove(message);
             await _context.SaveChangesAsync();
+            await BroadcastAsync(message.AssignmentId, LiveEvents.MessageDeleted, message.Id);
 
             await _filesService.DeleteObjectsAsync(files);
         }
@@ -94,11 +104,41 @@ namespace ScrumDone.Api.Services
                 .FirstOrDefaultAsync(m => m.Id == messageId)
                 ?? throw new NotFoundException(nameof(Message), messageId);
 
+            await BroadcastAsync(message.AssignmentId, LiveEvents.ReactionAdded,
+                new ReactionEventDto(messageId, dto.Emoji, authorId));
+            await NotifyAboutReactionAsync(message, authorId);
+
             return message.ToDto(authorId);
+        }
+
+        private Task BroadcastAsync(Guid assignmentId, string eventName, object data) =>
+            _broadcaster.SendAsync(assignmentId, eventName, data);
+
+        private async Task NotifyAboutReactionAsync(Message message, Guid userId)
+        {
+            // the author may have left the project in the meantime
+            var assignmentName = await _context.Assignments
+                .Where(a => a.Id == message.AssignmentId && a.Project.TeamMembers.Any(tm => tm.UserId == message.AuthorId))
+                .Select(a => a.Name)
+                .FirstOrDefaultAsync();
+            if (assignmentName == null) return;
+
+            await _notificationsService.NotifyAsync(
+                NotificationTypeNames.MessageReaction, [message.AuthorId], userId, message.AssignmentId,
+                new NotificationItem
+                {
+                    ResourceType = NotificationResourceType.Message, ResourceId = message.Id,
+                    Name = assignmentName, AssignmentId = message.AssignmentId
+                });
         }
 
         public async Task RemoveReactionAsync(Guid Id, Guid userId, ReactionRemoveDto dto)
         {
+            var assignmentId = await _context.Messages
+                .Where(m => m.Id == Id)
+                .Select(m => m.AssignmentId)
+                .FirstOrDefaultAsync();
+
             var reaction = await _context.Reactions
                 .FirstOrDefaultAsync(
                 m => m.Emoji == dto.Emoji 
@@ -108,6 +148,7 @@ namespace ScrumDone.Api.Services
 
             _context.Reactions.Remove(reaction);
             await _context.SaveChangesAsync();
+            await BroadcastAsync(assignmentId, LiveEvents.ReactionRemoved, new ReactionEventDto(Id, dto.Emoji, userId));
             return;
         }
     }

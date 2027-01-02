@@ -104,7 +104,12 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(dto);
 
-            var result = await _assignmentsService.CreateAssignmentAsync(dto);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _assignmentsService.CreateAssignmentAsync(dto, userId);
 
             return CreatedAtAction(
                 nameof(GetAssignment),
@@ -137,7 +142,7 @@ namespace ScrumDone.Api.Controllers
         
             else
             {
-                return Ok(await _assignmentsService.UpdateAssignmentAsync(id, dto));
+                return Ok(await _assignmentsService.UpdateAssignmentAsync(id, dto, userId));
             }
         }
 
@@ -147,7 +152,12 @@ namespace ScrumDone.Api.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteAssignment([FromRoute] Guid id)
         {
-            await _assignmentsService.DeleteAssignmentAsync(id);
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            await _assignmentsService.DeleteAssignmentAsync(id, userId);
             return NoContent();
         }
 
@@ -198,7 +208,12 @@ namespace ScrumDone.Api.Controllers
         {
             await validator.ValidateAndThrowAsync(dto);
 
-            return Ok(await _assignmentsService.UpdateAssigneesAsync(id, dto));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(await _assignmentsService.UpdateAssigneesAsync(id, dto, userId));
         }
 
         // /assignments/{id:guid}/labels

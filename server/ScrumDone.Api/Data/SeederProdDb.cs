@@ -15,6 +15,29 @@ public class DatabaseProdSeeder
             }
         }
 
+        foreach (var (name, hexColor) in new[]
+        {
+            (NotificationTypeNames.AssignmentAssigned, "#0b7880"),
+            (NotificationTypeNames.AssignmentUnassigned, "#0b7880"),
+            (NotificationTypeNames.AssignmentDeleted, "#0b7880"),
+            (NotificationTypeNames.AssignmentDueDateChanged, "#2357b8"),
+            (NotificationTypeNames.AssignmentBlocked, "#0b7880"),
+            (NotificationTypeNames.AssignmentsDueTomorrow, "#2357b8"),
+            (NotificationTypeNames.MessageCreated, "#2045ac"),
+            (NotificationTypeNames.MessageReply, "#2045ac"),
+            (NotificationTypeNames.MessageReaction, "#2045ac"),
+            (NotificationTypeNames.ProjectMemberAdded, "#7c3aed"),
+            (NotificationTypeNames.ProjectMemberRemoved, "#7c3aed"),
+            (NotificationTypeNames.FileShared, "#b45309")
+        })
+        {
+            if (!context.NotificationTypes.Any(t => t.Name == name))
+            {
+                context.NotificationTypes.Add(new NotificationType { Id = Guid.NewGuid(), Name = name, HexColor = hexColor });
+            }
+        }
+        await context.SaveChangesAsync();
+
         if(context.AssignmentStatuses.Any())
         {
             return;
@@ -41,14 +64,6 @@ public class DatabaseProdSeeder
             new AssignmentPriority { Id = Guid.NewGuid(), Name = "High", HexColor = "#FB2C36", CreatedAt = now, Order = 2 }
         };
         context.AssignmentPriorities.AddRange(priorities);
-
-        var notificationTypes = new List<NotificationType>
-        {
-            new NotificationType { Id = Guid.NewGuid(), Name = "Message", HexColor = "#2045ac", CreatedAt = now, IsDeleted=false },
-            new NotificationType { Id = Guid.NewGuid(), Name = "Assignment", HexColor = "#0b7880", CreatedAt = now, IsDeleted=false },
-            new NotificationType { Id = Guid.NewGuid(), Name = "Deadline", HexColor = "#2357b8", CreatedAt = now, IsDeleted=false }
-        };
-        context.NotificationTypes.AddRange(notificationTypes); 
 
         await context.SaveChangesAsync();
 

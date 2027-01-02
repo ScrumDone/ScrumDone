@@ -6,17 +6,12 @@ namespace ScrumDone.Api.Data
     public class Notification : IHasCreatedAt, IHasUpdatedAt, IHasSoftDelete
     {
         public Guid Id { get; set; }
-        public string Message { get; set; }
         public bool IsRead { get; set; }
-        //public string RelevantUrl { get; set; }
 
-        // Type of a relevant resource refined in Enum
-        public NotificationResourceType ResourceType { get; set; }
-        // The ID of that entity
+        // Unread notifications of the same type and resource are grouped into one, null = never grouped
         public Guid? ResourceId { get; set; }
-        // Optional Relevant entity like comment of a task
-        public Guid? SecondResourceId { get; set; }
-        public NotificationResourceType? SecondResourceType { get; set; }
+        // Everything the notification mentions, stored as json
+        public List<NotificationItem> Items { get; set; } = new();
 
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
@@ -31,12 +26,25 @@ namespace ScrumDone.Api.Data
         public User Notified { get; set; }
     }
 
+    public class NotificationItem
+    {
+        public NotificationResourceType ResourceType { get; set; }
+        // null = cannot be opened anymore
+        public Guid? ResourceId { get; set; }
+        // kept here, because the resource may be deleted later. Messages have the name of their assignment.
+        public string Name { get; set; }
+        // where a message or file is, or the project of a deleted assignment
+        public Guid? AssignmentId { get; set; }
+        public Guid? ProjectId { get; set; }
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum NotificationResourceType
     {
-        None,
         Assignment,
         Project,
-        Message
+        Message,
+        File
     }
 
     [JsonConverter(typeof(JsonStringEnumConverter))]

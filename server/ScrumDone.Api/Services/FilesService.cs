@@ -39,9 +39,13 @@ namespace ScrumDone.Api.Services
         private readonly IAmazonS3 _s3;
         private readonly AppDbContext _context;
         private readonly ILogger<FilesService> _logger;
+        private readonly INotificationsService _notificationsService;
 
-        public FilesService(AppDbContext context, IAmazonS3 s3, IOptions<StorageOptions> options, ILogger<FilesService> logger)
+        public FilesService(
+            AppDbContext context, IAmazonS3 s3, IOptions<StorageOptions> options, ILogger<FilesService> logger,
+            INotificationsService notificationsService)
         {
+            _notificationsService = notificationsService;
             _logger = logger;
             _options = options.Value;
             _s3 = s3;
@@ -329,6 +333,7 @@ namespace ScrumDone.Api.Services
 
             var addIds = dto.Add.Distinct().ToList();
             var removeIds = dto.Remove.Distinct().ToHashSet();
+            var newIds = new List<Guid>();
 
             if (addIds.Count > 0)
             {
@@ -349,7 +354,8 @@ namespace ScrumDone.Api.Services
                 }
 
                 var existingIds = file.PermitedUsers.Select(r => r.UserId).ToHashSet();
-                foreach (var targetId in addIds.Where(targetId => targetId != file.AuthorId && !existingIds.Contains(targetId)))
+                newIds = addIds.Where(targetId => targetId != file.AuthorId && !existingIds.Contains(targetId)).ToList();
+                foreach (var targetId in newIds)
                 {
                     file.PermitedUsers.Add(new FileAccessMTMRelation { UserId = targetId });
                 }
@@ -362,6 +368,19 @@ namespace ScrumDone.Api.Services
             }
 
             await _context.SaveChangesAsync();
+
+            // a public file was already visible to them
+            if (!file.IsPublic)
+            {
+                await _notificationsService.NotifyAsync(
+                    NotificationTypeNames.FileShared, newIds.Except(removeIds), userId, file.Id,
+                    new NotificationItem
+                    {
+                        ResourceType = NotificationResourceType.File, ResourceId = file.Id, Name = file.OldFileName,
+                        AssignmentId = file.AssignmentId ?? file.Message?.AssignmentId, ProjectId = file.ProjectId
+                    });
+            }
+
             return await LoadAccessUsersAsync(file.Id);
         }
 
