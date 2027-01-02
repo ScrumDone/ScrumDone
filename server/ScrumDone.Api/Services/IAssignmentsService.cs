@@ -23,7 +23,7 @@ namespace ScrumDone.Api.Services
 
         Task DeleteAssignmentAsync(Guid id);
 
-        Task<AssignmentFamilyDto> GetFamilyAsync(Guid id);
+        Task<AssignmentFamilyDto> GetFamilyAsync(Guid id, Guid? userId = null);
 
         Task<IEnumerable<UserSummaryDto>> UpdateAssigneesAsync(Guid id, AssignmentAssigneesUpdateDto dto);
         Task<IEnumerable<AssignmentLabelDto>> UpdateLabelsAsync(Guid id, AssignmentLabelsUpdateDto dto, Guid? userId = null);

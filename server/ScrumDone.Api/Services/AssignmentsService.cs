@@ -105,6 +105,31 @@ namespace ScrumDone.Api.Services
             return newParent;
         }
 
+        private async Task<Assignment?> LoadParentAsync(Assignment task) =>
+            task.ParentAssignmentId is { } parentId
+                ? await _context.Assignments.Include(a => a.Status).FirstAsync(a => a.Id == parentId)
+                : null;
+
+        // checks the status against the parent and the subtasks, then sets it if it differs. The caller saves.
+        private async Task ApplyStatusAsync(Assignment task, Guid statusId, Assignment? parent)
+        {
+            var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == statusId)
+                ?? throw new NotFoundException(nameof(AssignmentStatus), statusId);
+
+            if (parent != null)
+                EnsureNotAhead(parent.Name, parent.Status, task.Name, status);
+
+            if (task.StatusId == status.Id) return;
+
+            var children = await _context.Assignments.AsNoTracking().Include(a => a.Status)
+                .Where(a => a.ParentAssignmentId == task.Id).ToListAsync();
+            foreach (var child in children)
+                EnsureNotAhead(task.Name, status, child.Name, child.Status);
+
+            task.StatusId = status.Id;
+            task.CompletedAt = status.Name == "Done" ? DateTimeOffset.UtcNow : null;
+        }
+
         public async Task<PagedResultDto<AssignmentListItemDto>> GetAssignmentsAsync(AssignmentQueryDto dto, Guid? userId = null)
         {
             var q = _context.Assignments
@@ -373,36 +398,25 @@ namespace ScrumDone.Api.Services
             var parentChanged = dto.SetProperties.Contains(nameof(dto.ParentAssignmentId))
                                 && assignment.ParentAssignmentId != dto.ParentAssignmentId;
 
+            // parent changes within a project run one at a time, otherwise two concurrent ones could form a cycle
+            await using var transaction = parentChanged ? await _context.Database.BeginTransactionAsync() : null;
+            if (parentChanged)
+                await _context.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtext({assignment.ProjectId.ToString()}))");
+
             if (statusChanged || parentChanged)
             {
-                // the task's status AFTER this request
-                var statusId = statusChanged ? dto.StatusId!.Value : assignment.StatusId;
-                var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == statusId)
-                    ?? throw new NotFoundException(nameof(AssignmentStatus), statusId);
-
                 var parent = parentChanged
                     ? await MoveUnderAsync(assignment, dto.ParentAssignmentId)
-                    : assignment.ParentAssignmentId is { } pid
-                        ? await _context.Assignments.Include(a => a.Status).FirstAsync(a => a.Id == pid)
-                        : null;
+                    : await LoadParentAsync(assignment);
 
-                if (parent != null)
-                    EnsureNotAhead(parent.Name, parent.Status, assignment.Name, status);
-
-                if (statusChanged)
-                {
-                    var children = await _context.Assignments.AsNoTracking().Include(a => a.Status)
-                        .Where(a => a.ParentAssignmentId == id).ToListAsync();
-                    foreach (var child in children)
-                        EnsureNotAhead(assignment.Name, status, child.Name, child.Status);
-
-                    assignment.StatusId = status.Id;
-                    assignment.CompletedAt = status.Name == "Done" ? now : null;
-                }
+                // the task's status AFTER this request
+                await ApplyStatusAsync(assignment, statusChanged ? dto.StatusId!.Value : assignment.StatusId, parent);
             }
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
 
             await _context.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
 
             return await GetAssignmentByIdAsync(assignment.Id);
         }
@@ -410,8 +424,6 @@ namespace ScrumDone.Api.Services
         // Only for StandardUser
         public async Task<AssignmentDetailDto> MinimalUpdateAssignmentAsync(Guid id, AssignmentUpdateDto dto, Guid userId)
         {
-            var now = DateTimeOffset.UtcNow;
-            
             if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
             {
                 throw new UnauthorizedAccessException();
@@ -429,37 +441,9 @@ namespace ScrumDone.Api.Services
             if (dto.SetProperties.Contains(nameof(dto.SprintId))) throw new UnauthorizedAccessException();
             if (dto.SetProperties.Contains(nameof(dto.ParentAssignmentId))) throw new UnauthorizedAccessException();
 
-            var statusChanged = dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId;
-            var parentChanged = dto.SetProperties.Contains(nameof(dto.ParentAssignmentId))
-                                && assignment.ParentAssignmentId != dto.ParentAssignmentId;
+            if (dto.SetProperties.Contains(nameof(dto.StatusId)) && assignment.StatusId != dto.StatusId)
+                await ApplyStatusAsync(assignment, dto.StatusId!.Value, await LoadParentAsync(assignment));
 
-            if (statusChanged || parentChanged)
-            {
-                // the task's status AFTER this request
-                var statusId = statusChanged ? dto.StatusId!.Value : assignment.StatusId;
-                var status = await _context.AssignmentStatuses.FirstOrDefaultAsync(s => s.Id == statusId)
-                    ?? throw new NotFoundException(nameof(AssignmentStatus), statusId);
-
-                var parent = parentChanged
-                    ? await MoveUnderAsync(assignment, dto.ParentAssignmentId)
-                    : assignment.ParentAssignmentId is { } pid
-                        ? await _context.Assignments.Include(a => a.Status).FirstAsync(a => a.Id == pid)
-                        : null;
-
-                if (parent != null)
-                    EnsureNotAhead(parent.Name, parent.Status, assignment.Name, status);
-
-                if (statusChanged)
-                {
-                    var children = await _context.Assignments.AsNoTracking().Include(a => a.Status)
-                        .Where(a => a.ParentAssignmentId == id).ToListAsync();
-                    foreach (var child in children)
-                        EnsureNotAhead(assignment.Name, status, child.Name, child.Status);
-
-                    assignment.StatusId = status.Id;
-                    assignment.CompletedAt = status.Name == "Done" ? now : null;
-                }
-            }
             //if (dto.SetProperties.Contains(nameof(dto.ProjectId))) assignment.ProjectId = dto.ProjectId!.Value;
 
             await _context.SaveChangesAsync();
@@ -481,8 +465,16 @@ namespace ScrumDone.Api.Services
             await _context.SaveChangesAsync();   
         }
 
-        public async Task<AssignmentFamilyDto> GetFamilyAsync(Guid id)
+        public async Task<AssignmentFamilyDto> GetFamilyAsync(Guid id, Guid? userId = null)
         {
+            if (userId is not null)
+            {
+                if (!await _context.Assignments.AnyAsync(a => a.Id == id && a.Project.TeamMembers.Any(tm => tm.UserId == userId)))
+                {
+                    throw new UnauthorizedAccessException();
+                }
+            }
+
             var rows = await LoadFamilyRowsAsync(id);
             if (rows.Count == 0) throw new NotFoundException(nameof(Assignment), id);
 

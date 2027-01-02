@@ -154,7 +154,20 @@ namespace ScrumDone.Api.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAssignmentFamily([FromRoute] Guid id)
         {
-            return Ok(await _assignmentsService.GetFamilyAsync(id));
+            if (User.GetUserId() is not Guid userId)
+            {
+                return Unauthorized();
+            }
+
+            if (User.IsInRole(AppRoles.Standard))
+            {
+                return Ok(await _assignmentsService.GetFamilyAsync(id, userId));
+            }
+
+            else
+            {
+                return Ok(await _assignmentsService.GetFamilyAsync(id));
+            }
         }
 
         //[HttpGet("{id:guid}/subtasks")]

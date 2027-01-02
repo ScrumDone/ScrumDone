@@ -8,11 +8,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using ScrumDone.Api.Data;
 
 namespace ScrumDone.Api.Tests.Common;
 
-internal sealed class ScrumDoneApiFactory : WebApplicationFactory<Program>
+// InMemory by default; pass PostgresFixture.ConnectionString to run on a real Postgres
+internal sealed class ScrumDoneApiFactory(string? postgresConnectionString = null) : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"ScrumDoneTests-{Guid.NewGuid()}";
 
@@ -34,8 +36,22 @@ internal sealed class ScrumDoneApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
 
             services.AddDbContext<AppDbContext>(options =>
-                options.UseInMemoryDatabase(_databaseName)
-                       .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+            {
+                if (postgresConnectionString is null)
+                {
+                    options.UseInMemoryDatabase(_databaseName)
+                           .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning));
+                }
+                else
+                {
+                    // no pooling, so that the databases of finished tests don't keep connections open
+                    options.UseNpgsql(new NpgsqlConnectionStringBuilder(postgresConnectionString)
+                    {
+                        Database = _databaseName,
+                        Pooling = false
+                    }.ConnectionString);
+                }
+            });
 
             services.RemoveAll<IAmazonS3>();
             services.AddSingleton<IAmazonS3, FakeS3Client>();
