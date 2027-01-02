@@ -25,8 +25,6 @@ namespace ScrumDone.Api.Services
         {
             var baseQuery = _context.Projects
                 .AsNoTracking()
-                .OrderByDescending(p => p.IsActive)
-                    .ThenByDescending(p => p.Name)
                 .Include(p => p.TeamMembers)
                 .Include(p => p.Assignments)
                     .ThenInclude(a => a.Status)
@@ -62,7 +60,8 @@ namespace ScrumDone.Api.Services
             var total = await baseQuery.CountAsync();
 
             var ProjectsFromDb = await baseQuery
-                .OrderByDescending(p => p.Name)
+                .OrderByDescending(p => p.IsActive)
+                .ThenBy(p => p.Name)
                 .ThenBy(p => p.Id)
                 .Skip((query.Page - 1) * query.Limit)
                 .Take(query.Limit)

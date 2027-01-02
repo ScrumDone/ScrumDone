@@ -25,7 +25,7 @@ namespace ScrumDone.Api.Services
         {
             var total = await _context.Companies.CountAsync();
             var companies = await _context.Companies
-                .OrderByDescending(c => c.Name)
+                .OrderBy(c => c.Name)
                 .ThenBy(c => c.Id)
                 .Skip((query.Page - 1) * (query.Limit))
                 .Take(query.Limit)
