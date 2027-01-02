@@ -9,6 +9,7 @@ namespace ScrumDone.Api.DTOs.Companies
         string? Description,
         string? OldValue,
         string? NewValue,
+        bool IsEdited,
         UserSummaryDto Author,
         DateTimeOffset CreatedAt,
         DateTimeOffset UpdatedAt
